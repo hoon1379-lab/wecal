@@ -43,6 +43,7 @@ export function EventDetail({
   } | null>(null);
   const [voteBusy, setVoteBusy] = useState(false);
   const voteGen = useRef(0);
+  const keepOpen = useRef(false);
 
   const serverResponses = state.responses.filter((r) => r.eventId === event.id);
   const mine = serverResponses.find((r) => r.userId === state.currentUserId);
@@ -87,6 +88,7 @@ export function EventDetail({
 
   async function vote(status: "CONFIRMED" | "DECLINED", guestCount = 0) {
     const gen = ++voteGen.current;
+    keepOpen.current = true;
     setOptimisticVote({
       status,
       guestCount: status === "CONFIRMED" ? guestCount : 0,
@@ -109,6 +111,7 @@ export function EventDetail({
         toast.error(json.error ?? "참석 여부를 바꾸지 못했습니다.");
         return;
       }
+      keepOpen.current = true;
       onState(json.state);
       const me = json.state.responses.find(
         (r: { eventId: string; userId: string; status: AttendanceStatus; guestCount?: number }) =>
@@ -133,6 +136,9 @@ export function EventDetail({
       toast.error("참석 여부를 바꾸지 못했습니다.");
     } finally {
       if (gen === voteGen.current) setVoteBusy(false);
+      window.setTimeout(() => {
+        keepOpen.current = false;
+      }, 400);
     }
   }
 
@@ -140,7 +146,7 @@ export function EventDetail({
     <Dialog
       open
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next && !keepOpen.current) onClose();
       }}
     >
       <DialogContent
