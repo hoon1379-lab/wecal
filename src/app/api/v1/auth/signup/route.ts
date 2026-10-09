@@ -1,4 +1,4 @@
-import { signUpAccount } from "@/lib/repository";
+import { signUpAccount } from "@/lib/accounts";
 import { writeSessionToken } from "@/lib/session";
 
 export async function POST(request: Request) {

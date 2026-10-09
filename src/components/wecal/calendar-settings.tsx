@@ -69,7 +69,7 @@ export function CalendarSettings({
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
                           {member.name}
-                          {mine ? <span className="ml-1 text-xs font-normal text-[#1677FF]">나</span> : null}
+                          {mine ? <span className="ml-1 text-xs font-normal text-[#1677FF]">· 나</span> : null}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {mine ? ROLE_LABEL[calendar.role] : "멤버"}

@@ -1,6 +1,7 @@
 import { SignupScreen } from "@/components/wecal/signup-screen";
 import { WecalApp } from "@/components/wecal/wecal-app";
-import { findAccountByToken, getAppState } from "@/lib/repository";
+import { findAccountByToken } from "@/lib/accounts";
+import { getAppState } from "@/lib/repository";
 import { readSessionToken } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
