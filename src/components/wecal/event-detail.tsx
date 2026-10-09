@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -34,12 +34,33 @@ export function EventDetail({
   onClose: () => void;
 }) {
   const canEdit = calendar.canWrite && !calendar.isIcal;
-  const responses = state.responses.filter((r) => r.eventId === event.id);
-  const mine = responses.find((r) => r.userId === state.currentUserId);
+  const [optimisticVote, setOptimisticVote] = useState<{
+    status: AttendanceStatus;
+    guestCount: number;
+  } | null>(null);
+  const [voteBusy, setVoteBusy] = useState(false);
+  const voteGen = useRef(0);
+
+  const serverResponses = state.responses.filter((r) => r.eventId === event.id);
+  const mine = serverResponses.find((r) => r.userId === state.currentUserId);
+  const responses = optimisticVote
+    ? [
+        ...serverResponses.filter((r) => r.userId !== state.currentUserId),
+        {
+          pollId: event.pollId ?? mine?.pollId ?? "",
+          eventId: event.id,
+          userId: state.currentUserId,
+          status: optimisticVote.status,
+          guestCount: optimisticVote.guestCount,
+        },
+      ]
+    : serverResponses;
   const confirmed = responses.filter((r) => r.status === "CONFIRMED");
   const wait = responses.filter((r) => r.status === "WAITLIST");
   const declined = responses.filter((r) => r.status === "DECLINED");
-  const seats = confirmedSeats(event, state.responses);
+  const seats = confirmedSeats(event, responses);
+  const mineStatus = optimisticVote?.status ?? mine?.status ?? null;
+  const myGuests = optimisticVote?.guestCount ?? mine?.guestCount ?? 0;
   const posted = [
     event,
     ...sameSlotSiblings(state.events, event),
@@ -61,12 +82,12 @@ export function EventDetail({
     )
     .filter(Boolean);
 
-  const [optimisticVote, setOptimisticVote] = useState<AttendanceStatus | null>(null);
-  const [voteBusy, setVoteBusy] = useState(false);
-  const mineStatus = optimisticVote ?? mine?.status ?? null;
-
   async function vote(status: "CONFIRMED" | "DECLINED", guestCount = 0) {
-    setOptimisticVote(status);
+    const gen = ++voteGen.current;
+    setOptimisticVote({
+      status,
+      guestCount: status === "CONFIRMED" ? guestCount : 0,
+    });
     setVoteBusy(true);
     try {
       const res = await fetch(`/api/v1/events/${event.id}/rsvp`, {
@@ -75,25 +96,39 @@ export function EventDetail({
         body: JSON.stringify({ status, guestCount }),
       });
       const json = await res.json();
+      if (gen !== voteGen.current) return;
       if (!res.ok) {
-        setOptimisticVote(mine?.status ?? null);
+        setOptimisticVote(
+          mine
+            ? { status: mine.status, guestCount: mine.guestCount ?? 0 }
+            : null,
+        );
         toast.error(json.error ?? "참석 여부를 바꾸지 못했습니다.");
         return;
       }
       onState(json.state);
       const me = json.state.responses.find(
-        (r: { eventId: string; userId: string }) =>
+        (r: { eventId: string; userId: string; status: AttendanceStatus; guestCount?: number }) =>
           r.eventId === event.id && r.userId === state.currentUserId,
       );
-      setOptimisticVote(me?.status ?? status);
+      setOptimisticVote(
+        me
+          ? { status: me.status, guestCount: me.guestCount ?? 0 }
+          : { status, guestCount: status === "CONFIRMED" ? guestCount : 0 },
+      );
       if (me?.status === "WAITLIST") toast.message("정원 초과 · 대기 1번으로 등록되었습니다.");
       else if (status === "CONFIRMED") toast.success("참석으로 바꿨습니다.");
       else toast.success("불참으로 바꿨습니다.");
     } catch {
-      setOptimisticVote(mine?.status ?? null);
+      if (gen !== voteGen.current) return;
+      setOptimisticVote(
+        mine
+          ? { status: mine.status, guestCount: mine.guestCount ?? 0 }
+          : null,
+      );
       toast.error("참석 여부를 바꾸지 못했습니다.");
     } finally {
-      setVoteBusy(false);
+      if (gen === voteGen.current) setVoteBusy(false);
     }
   }
 
@@ -128,16 +163,14 @@ export function EventDetail({
               <div className="mt-2 flex gap-2">
                 <VoteChoice
                   label="참석"
-                  active={mineStatus === "CONFIRMED"}
-                  disabled={voteBusy}
+                  active={mineStatus === "CONFIRMED" && (!event.allowGuest || myGuests === 0)}
                   tone="attend"
                   onClick={() => void vote("CONFIRMED", 0)}
                 />
                 {event.allowGuest ? (
                   <VoteChoice
                     label="참석 +1"
-                    active={mineStatus === "CONFIRMED" && (mine?.guestCount ?? 0) > 0}
-                    disabled={voteBusy}
+                    active={mineStatus === "CONFIRMED" && myGuests > 0}
                     tone="attend"
                     onClick={() => void vote("CONFIRMED", 1)}
                   />
@@ -145,21 +178,19 @@ export function EventDetail({
                 <VoteChoice
                   label="불참"
                   active={mineStatus === "DECLINED"}
-                  disabled={voteBusy}
                   tone="decline"
                   onClick={() => void vote("DECLINED")}
                 />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {voteBusy
-                  ? "바꾸는 중..."
-                  : mineStatus === "CONFIRMED"
-                    ? "지금 상태: 참석. 불참을 누르면 바로 바뀝니다."
-                    : mineStatus === "WAITLIST"
-                      ? "지금 상태: 대기. 참석·불참을 다시 고를 수 있습니다."
-                      : mineStatus === "DECLINED"
-                        ? "지금 상태: 불참. 참석을 누르면 바로 바뀝니다."
-                        : "아직 응답이 없습니다. 참석 또는 불참을 고르세요."}
+                {mineStatus === "CONFIRMED"
+                  ? "지금 상태: 참석. 불참을 누르면 바로 바뀝니다."
+                  : mineStatus === "WAITLIST"
+                    ? "지금 상태: 대기. 참석·불참을 다시 고를 수 있습니다."
+                    : mineStatus === "DECLINED"
+                      ? "지금 상태: 불참. 참석을 누르면 바로 바뀝니다."
+                      : "아직 응답이 없습니다. 참석 또는 불참을 고르세요."}
+                {voteBusy ? " 저장 중..." : ""}
               </p>
               <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
                 <List title="확정" ids={confirmed.map((r) => r.userId)} state={state} extra={confirmed} />
@@ -237,27 +268,23 @@ export function EventDetail({
 function VoteChoice({
   label,
   active,
-  disabled,
   tone,
   onClick,
 }: {
   label: string;
   active: boolean;
-  disabled?: boolean;
   tone: "attend" | "decline";
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      disabled={disabled}
       onClick={onClick}
       className={cn(
         "h-11 flex-1 touch-manipulation rounded-lg border text-sm font-semibold",
         active && tone === "attend" && "border-blue-600 bg-[#1677FF] text-white",
         active && tone === "decline" && "border-zinc-900 bg-zinc-900 text-white",
         !active && "border-input bg-white text-foreground",
-        disabled && "opacity-70",
       )}
     >
       {label}

@@ -481,7 +481,7 @@ export async function rsvpApp(
     );
     assertNoError(insert.error, "승격 알림 저장 실패");
   }
-  return { ...result, state: await getAppState() };
+  return { ...result, state: result.state };
 }
 
 export async function pokeApp(calendarId: string, userId: string) {
