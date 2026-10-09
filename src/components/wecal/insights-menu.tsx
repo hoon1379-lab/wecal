@@ -122,7 +122,7 @@ export function InsightsMenu({
             {section === "polls" ? (
               <PollOverview state={state} onState={onState} />
             ) : null}
-            {section === "dues" ? <DuesOverview state={state} /> : null}
+            {section === "dues" ? <DuesOverview state={state} onState={onState} /> : null}
             {section === "attendance" ? <AttendanceOverview state={state} /> : null}
           </div>
         </SheetContent>
@@ -338,7 +338,14 @@ function PollOverview({
   );
 }
 
-function DuesOverview({ state }: { state: AppState }) {
+function DuesOverview({
+  state,
+  onState,
+}: {
+  state: AppState;
+  onState: (state: AppState) => void;
+}) {
+  const [pokingId, setPokingId] = useState<string | null>(null);
   const calendars = state.calendars.filter((calendar) =>
     state.dues.some((dues) => dues.calendarId === calendar.id),
   );
@@ -346,20 +353,25 @@ function DuesOverview({ state }: { state: AppState }) {
     <section>
       <h3 className="font-semibold">캘린더별 회비 현황</h3>
       <p className="text-xs text-muted-foreground">
-        이번 달 납부율과 모금액을 캘린더별로 비교합니다.
+        미납자 이름은 방장과 부관리자만 봅니다. 사용 이력 공개는 캘린더마다 고릅니다.
       </p>
       <div className="mt-4 space-y-3">
         {calendars.length === 0 ? (
           <EmptyState text="회비를 사용하는 캘린더가 없습니다." />
         ) : null}
         {calendars.map((calendar) => {
-          const rows = state.dues.filter(
-            (dues) => dues.calendarId === calendar.id,
-          );
+          const officer = calendar.role === "OWNER" || calendar.role === "ADMIN";
+          const rows = state.dues.filter((dues) => dues.calendarId === calendar.id);
           const paid = rows.filter((dues) => dues.paid);
+          const unpaid = rows.filter(
+            (dues) => !dues.paid && !dues.userId.startsWith("hidden:"),
+          );
           const collected = paid.reduce((sum, dues) => sum + dues.amount, 0);
           const target = rows.reduce((sum, dues) => sum + dues.amount, 0);
           const rate = rows.length ? Math.round((paid.length / rows.length) * 100) : 0;
+          const expenses = state.expenses.filter(
+            (expense) => expense.calendarId === calendar.id,
+          );
           return (
             <article key={calendar.id} className="rounded-lg border p-3">
               <div className="flex items-center justify-between">
@@ -381,6 +393,60 @@ function DuesOverview({ state }: { state: AppState }) {
                   {collected.toLocaleString()} / {target.toLocaleString()}원
                 </span>
               </div>
+              {officer ? (
+                <div className="mt-3 space-y-2">
+                  <p className="text-xs font-semibold">미납자</p>
+                  {unpaid.length === 0 ? (
+                    <p className="text-xs text-emerald-700">미납 없음</p>
+                  ) : (
+                    <p className="text-xs">
+                      {unpaid
+                        .map(
+                          (dues) =>
+                            state.members.find((member) => member.id === dues.userId)?.name,
+                        )
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  )}
+                  <Button
+                    size="xs"
+                    disabled={pokingId === calendar.id || unpaid.length === 0}
+                    onClick={async () => {
+                      setPokingId(calendar.id);
+                      const res = await fetch("/api/v1/kye/poke-unpaid", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ calendarId: calendar.id }),
+                      });
+                      const json = await res.json();
+                      setPokingId(null);
+                      if (!res.ok) {
+                        toast.error(json.error ?? "콕콕 찌르기에 실패했습니다.");
+                        return;
+                      }
+                      if (json.state) onState(json.state);
+                      toast.success(
+                        json.pokedCount
+                          ? `미납자 ${json.pokedCount}명에게 콕콕 찔렀습니다.`
+                          : "미납자가 없습니다.",
+                      );
+                    }}
+                  >
+                    미납자 콕콕 찌르기
+                  </Button>
+                  {expenses.length > 0 ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      사용 이력 {expenses.length}건 ·{" "}
+                      {calendar.shareDuesHistory ? "회원 공개" : "운영진만"}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  미납자 이름은 방장·부관리자에게만 보입니다.
+                </p>
+              )}
             </article>
           );
         })}

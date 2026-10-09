@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { AppState, Calendar } from "@/lib/types";
 
@@ -12,6 +14,10 @@ const SAMPLE_CSV = `거래일시,구분,거래금액,거래 후 잔액,내용
 
 const SAMPLE_SMS = `[카카오뱅크] 김철수님 50,000원 입금
 [토스] 이영희님 50000원 입금`;
+
+function isOfficer(calendar: Calendar) {
+  return calendar.role === "OWNER" || calendar.role === "ADMIN";
+}
 
 export function DuesPanel({
   state,
@@ -24,16 +30,25 @@ export function DuesPanel({
 }) {
   const [csv, setCsv] = useState(SAMPLE_CSV);
   const [sms, setSms] = useState(SAMPLE_SMS);
+  const [poking, setPoking] = useState(false);
+  const [expenseTitle, setExpenseTitle] = useState("");
+  const [expenseAmount, setExpenseAmount] = useState("");
+  const [expenseDate, setExpenseDate] = useState("2026-10-09");
   const month = "2026-10";
+  const officer = isOfficer(calendar);
   const rows = state.dues.filter((d) => d.calendarId === calendar.id && d.month === month);
   const paid = rows.filter((d) => d.paid);
-  const unpaid = rows.filter((d) => !d.paid);
+  const unpaid = rows.filter((d) => !d.paid && !d.userId.startsWith("hidden:"));
   const total = rows.reduce((s, d) => s + d.amount, 0);
   const collected = paid.reduce((s, d) => s + d.amount, 0);
   const rate = rows.length ? Math.round((paid.length / rows.length) * 100) : 0;
   const recipient = state.members.find((m) => m.id === calendar.kyeRecipientId);
-  const isAdmin = calendar.role === "OWNER" || calendar.role === "ADMIN";
   const mePaid = rows.find((d) => d.userId === state.currentUserId)?.paid;
+  const expenses = state.expenses
+    .filter((expense) => expense.calendarId === calendar.id)
+    .sort((a, b) => b.spentOn.localeCompare(a.spentOn));
+  const spent = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+  const canSeeHistory = officer || calendar.shareDuesHistory;
 
   async function poke(userId: string) {
     const res = await fetch("/api/v1/kye/poke", {
@@ -42,8 +57,33 @@ export function DuesPanel({
       body: JSON.stringify({ calendarId: calendar.id, userId }),
     });
     const json = await res.json();
+    if (!res.ok) {
+      toast.error(json.error ?? "콕콕 찌르기에 실패했습니다.");
+      return;
+    }
     if (json.state) onState(json.state);
-    toast.success("카카오톡으로 콕 찌르기를 보냈습니다.");
+    toast.success("미납자에게 콕콕 찌르기를 보냈습니다.");
+  }
+
+  async function pokeAll() {
+    setPoking(true);
+    const res = await fetch("/api/v1/kye/poke-unpaid", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendarId: calendar.id }),
+    });
+    const json = await res.json();
+    setPoking(false);
+    if (!res.ok) {
+      toast.error(json.error ?? "콕콕 찌르기에 실패했습니다.");
+      return;
+    }
+    if (json.state) onState(json.state);
+    toast.success(
+      json.pokedCount
+        ? `미납자 ${json.pokedCount}명에게 콕콕 찔렀습니다.`
+        : "미납자가 없습니다.",
+    );
   }
 
   async function uploadCsv() {
@@ -66,6 +106,42 @@ export function DuesPanel({
     const json = await res.json();
     if (json.state) onState(json.state);
     toast.success(`알림 파싱 완료: ${json.matched.join(", ") || "없음"}`);
+  }
+
+  async function saveExpense() {
+    const res = await fetch("/api/v1/dues/expenses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        calendarId: calendar.id,
+        title: expenseTitle,
+        amount: Number(expenseAmount),
+        spentOn: expenseDate,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      toast.error(json.error ?? "사용 이력을 저장하지 못했습니다.");
+      return;
+    }
+    if (json.state) onState(json.state);
+    setExpenseTitle("");
+    setExpenseAmount("");
+    toast.success("회비 사용 이력을 기록했습니다.");
+  }
+
+  async function setShare(share: boolean) {
+    const res = await fetch(`/api/v1/calendars/${calendar.id}/dues-history`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ share }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      toast.error(json.error ?? "공개 설정을 저장하지 못했습니다.");
+      return;
+    }
+    if (json.state) onState(json.state);
   }
 
   return (
@@ -97,24 +173,35 @@ export function DuesPanel({
             <p>납부 {paid.length}/{rows.length}</p>
           </div>
         </div>
-        {isAdmin ? (
-          <ul className="mt-3 space-y-1 text-xs">
-            {unpaid.length === 0 ? <li className="text-emerald-700">미납 없음</li> : null}
-            {unpaid.map((d) => {
-              const m = state.members.find((x) => x.id === d.userId);
-              return (
-                <li key={d.userId} className="flex items-center justify-between gap-2">
-                  <span>{m?.name}</span>
-                  <Button size="xs" variant="outline" onClick={() => poke(d.userId)}>
-                    콕 찌르기
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+        {officer ? (
+          <div className="mt-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold">미납자 {unpaid.length}명</p>
+              <Button size="xs" disabled={poking || unpaid.length === 0} onClick={pokeAll}>
+                미납자 콕콕 찌르기
+              </Button>
+            </div>
+            <ul className="space-y-1 text-xs">
+              {unpaid.length === 0 ? <li className="text-emerald-700">미납 없음</li> : null}
+              {unpaid.map((d) => {
+                const m = state.members.find((x) => x.id === d.userId);
+                return (
+                  <li key={d.userId} className="flex items-center justify-between gap-2">
+                    <span>{m?.name}</span>
+                    <Button size="xs" variant="outline" onClick={() => poke(d.userId)}>
+                      콕콕
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ) : (
           <p className="mt-3 text-xs">
             총액 {total.toLocaleString()}원 · 본인 {mePaid ? "납부 완료" : "미납"}
+            <span className="mt-1 block text-muted-foreground">
+              미납자 이름은 방장과 부관리자만 볼 수 있습니다.
+            </span>
           </p>
         )}
         <div className="mt-3 flex flex-col gap-1">
@@ -137,7 +224,77 @@ export function DuesPanel({
         </div>
       </div>
 
-      {isAdmin && calendar.type === "KYE" ? (
+      {canSeeHistory ? (
+        <div className="rounded-xl border bg-white p-4">
+          <p className="text-sm font-semibold">회비 사용 이력</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            사용 {spent.toLocaleString()}원
+            {officer
+              ? calendar.shareDuesHistory
+                ? " · 회원에게 공개 중"
+                : " · 방장·부관리자만 보는 중"
+              : ""}
+          </p>
+          {officer ? (
+            <label className="mt-3 flex items-center justify-between gap-2 text-xs">
+              회원에게 사용 이력 공개
+              <Switch
+                checked={Boolean(calendar.shareDuesHistory)}
+                onCheckedChange={(value) => setShare(Boolean(value))}
+              />
+            </label>
+          ) : null}
+          <ul className="mt-3 space-y-2 text-xs">
+            {expenses.length === 0 ? (
+              <li className="text-muted-foreground">기록된 사용 이력이 없습니다.</li>
+            ) : null}
+            {expenses.map((expense) => {
+              const who = state.members.find((member) => member.id === expense.createdBy);
+              return (
+                <li key={expense.id} className="rounded-md border px-2 py-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{expense.title}</span>
+                    <span>{expense.amount.toLocaleString()}원</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {expense.spentOn}
+                    {who ? ` · ${who.name}` : ""}
+                    {expense.memo ? ` · ${expense.memo}` : ""}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+          {officer ? (
+            <div className="mt-3 space-y-2">
+              <Input
+                value={expenseTitle}
+                placeholder="사용 내역"
+                onChange={(event) => setExpenseTitle(event.target.value)}
+              />
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  value={expenseAmount}
+                  placeholder="금액"
+                  onChange={(event) => setExpenseAmount(event.target.value)}
+                />
+                <Input
+                  type="date"
+                  value={expenseDate}
+                  onChange={(event) => setExpenseDate(event.target.value)}
+                />
+              </div>
+              <Button size="sm" className="w-full" onClick={saveExpense}>
+                사용 이력 추가
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {officer && calendar.type === "KYE" ? (
         <div className="space-y-2 rounded-xl border bg-white p-4">
           <p className="text-sm font-semibold">통장 Fallback</p>
           <p className="text-[11px] text-muted-foreground">

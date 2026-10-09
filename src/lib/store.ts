@@ -319,6 +319,7 @@ function seed(): AppState {
     events,
     responses,
     dues,
+    expenses: [],
     notifications: [
       {
         id: "ntf_seed",
@@ -377,7 +378,10 @@ export function poke(calendarId: string, userId: string) {
   const cal = state.calendars.find((c) => c.id === calendarId);
   const member = state.members.find((m) => m.id === userId);
   if (!cal || !member) return { error: "대상을 찾을 수 없습니다" };
-  const msg = `💌 총무님이 회비 확인을 기다리고 있어요! [원클릭 송금하기] (${member.name})`;
+  if (cal.role !== "OWNER" && cal.role !== "ADMIN") {
+    return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다" };
+  }
+  const msg = `💌 회비 미납 콕콕. 총무님이 입금을 기다리고 있어요! [원클릭 송금하기] (${member.name})`;
   state = {
     ...state,
     notifications: [

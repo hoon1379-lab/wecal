@@ -66,6 +66,7 @@ export async function getAppState(): Promise<AppState> {
     remindersResult,
     settingsResult,
     accountsResult,
+    expensesResult,
   ] = await Promise.all([
     supabase
       .from("members")
@@ -77,7 +78,7 @@ export async function getAppState(): Promise<AppState> {
       .select("*")
       .eq("workspace_id", workspaceId)
       .order("created_at"),
-    supabase.from("calendar_members").select("calendar_id,member_id"),
+    supabase.from("calendar_members").select("calendar_id,member_id,role"),
     supabase
       .from("events")
       .select("*")
@@ -99,6 +100,7 @@ export async function getAppState(): Promise<AppState> {
       .eq("workspace_id", workspaceId)
       .single(),
     supabase.from("accounts").select("member_id,provider,session_token"),
+    supabase.from("dues_expenses").select("*").order("spent_on", { ascending: false }),
   ]);
 
   assertNoError(membersResult.error, "멤버 조회 실패");
@@ -111,6 +113,7 @@ export async function getAppState(): Promise<AppState> {
   assertNoError(remindersResult.error, "사전 알림 조회 실패");
   assertNoError(settingsResult.error, "설정 조회 실패");
   assertNoError(accountsResult.error, "계정 조회 실패");
+  assertNoError(expensesResult.error, "회비 사용 이력 조회 실패");
 
   const accounts = accountsResult.data ?? [];
   const token = await readSessionToken();
@@ -129,23 +132,30 @@ export async function getAppState(): Promise<AppState> {
     provider: providerByMember.get(row.id),
   }));
   const links = calendarMembersResult.data ?? [];
-  const calendars: Calendar[] = (calendarsResult.data ?? []).map((row) => ({
-    id: row.id,
-    name: row.name,
-    type: row.type,
-    color: row.color,
-    role: row.role,
-    canWrite: row.can_write,
-    isIcal: row.is_ical,
-    memberIds: links
-      .filter((link) => link.calendar_id === row.id)
-      .map((link) => link.member_id),
-    duesAmount: row.dues_amount ?? undefined,
-    kyeRecipientMonth: row.kye_recipient_month ?? undefined,
-    kyeRecipientId: row.kye_recipient_id ?? undefined,
-    kyeDay: row.kye_day ?? undefined,
-    icalUrl: row.ical_url ?? undefined,
-  }));
+  const calendars: Calendar[] = (calendarsResult.data ?? []).map((row) => {
+    const memberships = links.filter((link) => link.calendar_id === row.id);
+    const mine = memberships.find((link) => link.member_id === viewerId);
+    const memberRoles = Object.fromEntries(
+      memberships.map((link) => [link.member_id, (link.role ?? "MEMBER") as Calendar["role"]]),
+    );
+    return {
+      id: row.id,
+      name: row.name,
+      type: row.type,
+      color: row.color,
+      role: (mine?.role ?? "VIEWER") as Calendar["role"],
+      canWrite: row.can_write,
+      isIcal: row.is_ical,
+      memberIds: memberships.map((link) => link.member_id),
+      memberRoles,
+      duesAmount: row.dues_amount ?? undefined,
+      kyeRecipientMonth: row.kye_recipient_month ?? undefined,
+      kyeRecipientId: row.kye_recipient_id ?? undefined,
+      kyeDay: row.kye_day ?? undefined,
+      icalUrl: row.ical_url ?? undefined,
+      shareDuesHistory: Boolean(row.share_dues_history),
+    };
+  });
   const events: CalendarEvent[] = (eventsResult.data ?? []).map((row) => ({
     id: row.id,
     calendarId: row.calendar_id,
@@ -174,14 +184,36 @@ export async function getAppState(): Promise<AppState> {
     status: row.status,
     guestCount: row.guest_count,
   }));
-  const dues: DuesRecord[] = (duesResult.data ?? []).map((row) => ({
-    calendarId: row.calendar_id,
-    month: row.month,
-    userId: row.user_id,
-    paid: row.paid,
-    amount: row.amount,
-    matchedFrom: row.matched_from ?? undefined,
-  }));
+  let hiddenCount = 0;
+  const dues: DuesRecord[] = (duesResult.data ?? []).map((row) => {
+    const calendar = calendars.find((item) => item.id === row.calendar_id);
+    const officer = calendar?.role === "OWNER" || calendar?.role === "ADMIN";
+    const hidden = !officer && !row.paid && row.user_id !== viewerId;
+    hiddenCount += hidden ? 1 : 0;
+    return {
+      calendarId: row.calendar_id,
+      month: row.month,
+      userId: hidden ? `hidden:${hiddenCount}` : row.user_id,
+      paid: row.paid,
+      amount: row.amount,
+      matchedFrom: hidden ? undefined : (row.matched_from ?? undefined),
+    };
+  });
+  const expenses = (expensesResult.data ?? [])
+    .filter((row) => {
+      const calendar = calendars.find((item) => item.id === row.calendar_id);
+      const officer = calendar?.role === "OWNER" || calendar?.role === "ADMIN";
+      return officer || Boolean(calendar?.shareDuesHistory);
+    })
+    .map((row) => ({
+      id: row.id,
+      calendarId: row.calendar_id,
+      title: row.title,
+      amount: row.amount,
+      spentOn: String(row.spent_on).slice(0, 10),
+      memo: row.memo ?? undefined,
+      createdBy: row.created_by,
+    }));
 
   return {
     currentUserId: viewerId,
@@ -190,6 +222,7 @@ export async function getAppState(): Promise<AppState> {
     events,
     responses,
     dues,
+    expenses,
     notifications: (notificationsResult.data ?? []).map((row) => ({
       id: row.id,
       channel: row.channel,
@@ -368,8 +401,19 @@ export async function pokeApp(calendarId: string, userId: string) {
   const calendar = state.calendars.find((item) => item.id === calendarId);
   const member = state.members.find((item) => item.id === userId);
   if (!calendar || !member) return { error: "대상을 찾을 수 없습니다" };
+  if (calendar.role !== "OWNER" && calendar.role !== "ADMIN") {
+    return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다", state };
+  }
+  const unpaid = state.dues.some(
+    (record) =>
+      record.calendarId === calendarId &&
+      record.userId === userId &&
+      !record.paid &&
+      record.month === "2026-10",
+  );
+  if (!unpaid) return { error: "이번 달 미납자가 아닙니다", state };
   const workspaceId = await getWorkspaceId();
-  const message = `💌 총무님이 회비 확인을 기다리고 있어요! [원클릭 송금하기] (${member.name})`;
+  const message = `💌 회비 미납 콕콕. 총무님이 입금을 기다리고 있어요! [원클릭 송금하기] (${member.name})`;
   const { error } = await getSupabase().from("notifications").insert({
     id: nid("ntf"),
     workspace_id: workspaceId,
@@ -497,6 +541,7 @@ export async function inviteMemberApp(calendarId: string, name: string) {
   const { error } = await getSupabase().from("calendar_members").insert({
     calendar_id: calendarId,
     member_id: member.id,
+    role: "MEMBER",
   });
   assertNoError(error, "초대 저장 실패");
   return { ok: true as const, member, state: await getAppState() };
@@ -528,7 +573,8 @@ export async function createCalendarApp(input: CreateCalendarInput) {
 
   const memberInsert = await getSupabase().from("calendar_members").insert({
     calendar_id: calendarId,
-    member_id: CURRENT_USER_ID,
+    member_id: (await getAppState()).currentUserId,
+    role: "OWNER",
   });
   if (memberInsert.error) {
     await getSupabase().from("calendars").delete().eq("id", calendarId);
@@ -575,4 +621,96 @@ export async function setShowLunarApp(showLunar: boolean) {
     .eq("workspace_id", workspaceId);
   assertNoError(error, "설정 저장 실패");
   return { showLunar };
+}
+
+function duesOfficer(role: string | undefined) {
+  return role === "OWNER" || role === "ADMIN";
+}
+
+export async function pokeUnpaidApp(calendarId: string) {
+  if (!isSupabaseConfigured()) {
+    return { error: "회비 알림을 저장할 수 없습니다", state: memory.getState() };
+  }
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar || !duesOfficer(calendar.role)) {
+    return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다", state };
+  }
+  const unpaid = state.dues.filter(
+    (record) =>
+      record.calendarId === calendarId &&
+      record.month === "2026-10" &&
+      !record.paid &&
+      !record.userId.startsWith("hidden:"),
+  );
+  if (unpaid.length === 0) {
+    return { pokedCount: 0, names: [] as string[], state };
+  }
+  const names = unpaid.map(
+    (record) => state.members.find((member) => member.id === record.userId)?.name ?? record.userId,
+  );
+  const createdAt = new Date().toISOString();
+  const workspaceId = await getWorkspaceId();
+  const { error } = await getSupabase().from("notifications").insert(
+    unpaid.map((record, index) => ({
+      id: nid("ntf"),
+      workspace_id: workspaceId,
+      channel: "KAKAO",
+      calendar_id: calendarId,
+      created_at: createdAt,
+      title: "회비 미납 콕콕",
+      message: `💌 회비 미납 콕콕. ${names[index]}님, 이번 달 회비 입금을 기다리고 있어요. [원클릭 송금하기]`,
+    })),
+  );
+  assertNoError(error, "미납 콕콕 저장 실패");
+  return { pokedCount: unpaid.length, names, state: await getAppState() };
+}
+
+export async function addDuesExpenseApp(input: {
+  calendarId: string;
+  title: string;
+  amount: number;
+  spentOn: string;
+  memo?: string;
+}) {
+  const title = input.title.trim();
+  if (!title || title.length > 80) return { error: "사용 내역은 1자에서 80자까지 입력해 주세요" };
+  if (!Number.isInteger(input.amount) || input.amount <= 0) {
+    return { error: "사용 금액을 입력해 주세요" };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.spentOn)) {
+    return { error: "사용일을 선택해 주세요" };
+  }
+  if (!isSupabaseConfigured()) return { error: "사용 이력을 저장할 수 없습니다" };
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === input.calendarId);
+  if (!calendar || !duesOfficer(calendar.role)) {
+    return { error: "방장과 부관리자만 사용 이력을 기록할 수 있습니다", state };
+  }
+  const { error } = await getSupabase().from("dues_expenses").insert({
+    id: nid("exp"),
+    calendar_id: input.calendarId,
+    title,
+    amount: input.amount,
+    spent_on: input.spentOn,
+    memo: input.memo?.trim() || null,
+    created_by: state.currentUserId,
+  });
+  assertNoError(error, "회비 사용 이력 저장 실패");
+  return { ok: true as const, state: await getAppState() };
+}
+
+export async function setShareDuesHistoryApp(calendarId: string, share: boolean) {
+  if (!isSupabaseConfigured()) return { error: "설정을 저장할 수 없습니다" };
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar || !duesOfficer(calendar.role)) {
+    return { error: "방장과 부관리자만 공개 범위를 바꿀 수 있습니다", state };
+  }
+  const { error } = await getSupabase()
+    .from("calendars")
+    .update({ share_dues_history: share })
+    .eq("id", calendarId);
+  assertNoError(error, "회비 공개 설정 저장 실패");
+  return { ok: true as const, state: await getAppState() };
 }

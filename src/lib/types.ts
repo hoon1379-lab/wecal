@@ -35,6 +35,8 @@ export interface Calendar {
   kyeRecipientId?: string;
   kyeDay?: number;
   icalUrl?: string;
+  shareDuesHistory?: boolean;
+  memberRoles?: Record<string, Role>;
 }
 
 export interface CreateCalendarInput {
@@ -82,6 +84,16 @@ export interface DuesRecord {
   matchedFrom?: string;
 }
 
+export interface DuesExpense {
+  id: string;
+  calendarId: string;
+  title: string;
+  amount: number;
+  spentOn: string;
+  memo?: string;
+  createdBy: string;
+}
+
 export interface AppNotification {
   id: string;
   channel: "KAKAO" | "PUSH";
@@ -109,6 +121,7 @@ export interface AppState {
   events: CalendarEvent[];
   responses: PollResponse[];
   dues: DuesRecord[];
+  expenses: DuesExpense[];
   notifications: AppNotification[];
   reminders: EventReminder[];
   settings: AppSettings;
@@ -196,8 +209,8 @@ export const TYPE_DOT: Record<Exclude<CalendarType, "ICAL">, string> = {
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
-  OWNER: "소유자",
-  ADMIN: "운영자",
+  OWNER: "방장",
+  ADMIN: "부관리자",
   MEMBER: "멤버",
   VIEWER: "보기",
 };

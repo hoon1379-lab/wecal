@@ -72,7 +72,7 @@ export function CalendarSettings({
                           {mine ? <span className="ml-1 text-xs font-normal text-[#1677FF]">· 나</span> : null}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {mine ? ROLE_LABEL[calendar.role] : "멤버"}
+                          {ROLE_LABEL[calendar.memberRoles?.[member.id] ?? (mine ? calendar.role : "MEMBER")]}
                           {member.provider ? ` · ${PROVIDER_LABEL[member.provider]} 가입` : ""}
                         </p>
                       </div>
