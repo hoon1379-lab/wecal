@@ -405,8 +405,8 @@ export function updateEvent(
   const event = state.events.find((item) => item.id === eventId);
   if (!event) return { error: "일정을 찾을 수 없습니다." };
   const calendar = state.calendars.find((item) => item.id === event.calendarId);
-  if (!calendar || calendar.isIcal || !calendar.canWrite) {
-    return { error: "이 일정은 수정할 수 없습니다." };
+  if (!calendar || calendar.isIcal || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
+    return { error: "방장과 부관리자만 일정을 수정할 수 있습니다." };
   }
   const title = patch.title?.trim() ?? event.title;
   if (!title) return { error: "제목을 입력해 주세요." };

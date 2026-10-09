@@ -242,6 +242,10 @@ export const ROLE_LABEL: Record<Role, string> = {
   VIEWER: "보기",
 };
 
+export function isOfficerRole(role: Role) {
+  return role === "OWNER" || role === "ADMIN";
+}
+
 export const TYPE_LABEL: Record<CalendarType, string> = {
   KYE: "계모임",
   CLUB: "동호회",

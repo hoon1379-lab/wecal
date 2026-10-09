@@ -15,7 +15,7 @@ import { eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import type { AppState, AttendanceStatus, Calendar, CalendarEvent, UpdateEventInput } from "@/lib/types";
 import { POLL_TYPES } from "@/lib/events";
-import { REMINDER_OPTIONS, WORK_TYPE_LABEL } from "@/lib/types";
+import { isOfficerRole, REMINDER_OPTIONS, WORK_TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function EventDetail({
@@ -33,7 +33,10 @@ export function EventDetail({
   onOpenEvent?: (eventId: string) => void;
   onClose: () => void;
 }) {
-  const canEdit = calendar.canWrite && !calendar.isIcal;
+  const canEdit = isOfficerRole(calendar.role) && !calendar.isIcal;
+  const canVote = event.hasPoll && calendar.role !== "VIEWER" && !calendar.isIcal;
+  const [editing, setEditing] = useState(false);
+  const [revoting, setRevoting] = useState(false);
   const [optimisticVote, setOptimisticVote] = useState<{
     status: AttendanceStatus;
     guestCount: number;
@@ -116,6 +119,7 @@ export function EventDetail({
           ? { status: me.status, guestCount: me.guestCount ?? 0 }
           : { status, guestCount: status === "CONFIRMED" ? guestCount : 0 },
       );
+      setRevoting(false);
       if (me?.status === "WAITLIST") toast.message("정원 초과 · 대기 1번으로 등록되었습니다.");
       else if (status === "CONFIRMED") toast.success("참석으로 바꿨습니다.");
       else toast.success("불참으로 바꿨습니다.");
@@ -141,58 +145,74 @@ export function EventDetail({
     >
       <DialogContent
         overlayClassName="z-[80] bg-black/40"
-        className="z-[90] flex max-h-[90vh] w-[min(100%-1.5rem,32rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+        className="z-[90] flex max-h-[68vh] w-[min(100%-2.5rem,20.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xs"
       >
-        <DialogHeader className="border-b px-4 py-3">
-          <DialogTitle>{canEdit ? "일정 수정하기" : event.title}</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="border-b px-3 py-2.5">
+          <DialogTitle className="text-[15px] leading-snug">{event.title}</DialogTitle>
+          <DialogDescription className="text-xs">
             {calendar.name} · {formatKoreanDate(eventDateKey(event.startTime))} · {eventTimeLabel(event)}
             {event.location ? ` · ${event.location}` : ""}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
           {event.hasPoll ? (
-            <section className="rounded-lg bg-zinc-50 px-3 py-3">
-              <p className="text-sm font-semibold">내 참석</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+            <section className="rounded-lg bg-zinc-50 px-2.5 py-2.5">
+              <p className="text-xs font-semibold">내 참석</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
                 참석 {seats}
                 {event.capacityLimit ? `/${event.capacityLimit}` : ""} · 불참 {declined.length} · 대기{" "}
                 {wait.length}
               </p>
-              <div className="mt-2 flex gap-2">
-                <VoteChoice
-                  label="참석"
-                  active={mineStatus === "CONFIRMED" && (!event.allowGuest || myGuests === 0)}
-                  tone="attend"
-                  onClick={() => void vote("CONFIRMED", 0)}
-                />
-                {event.allowGuest ? (
-                  <VoteChoice
-                    label="참석 +1"
-                    active={mineStatus === "CONFIRMED" && myGuests > 0}
-                    tone="attend"
-                    onClick={() => void vote("CONFIRMED", 1)}
-                  />
-                ) : null}
-                <VoteChoice
-                  label="불참"
-                  active={mineStatus === "DECLINED"}
-                  tone="decline"
-                  onClick={() => void vote("DECLINED")}
-                />
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="mt-1.5 text-xs">
                 {mineStatus === "CONFIRMED"
-                  ? "지금 상태: 참석. 불참을 누르면 바로 바뀝니다."
+                  ? myGuests > 0
+                    ? `지금 상태: 참석 +${myGuests}`
+                    : "지금 상태: 참석"
                   : mineStatus === "WAITLIST"
-                    ? "지금 상태: 대기. 참석·불참을 다시 고를 수 있습니다."
+                    ? "지금 상태: 대기"
                     : mineStatus === "DECLINED"
-                      ? "지금 상태: 불참. 참석을 누르면 바로 바뀝니다."
-                      : "아직 응답이 없습니다. 참석 또는 불참을 고르세요."}
-                {voteBusy ? " 저장 중..." : ""}
+                      ? "지금 상태: 불참"
+                      : "아직 응답이 없습니다."}
+                {voteBusy ? " · 저장 중..." : ""}
               </p>
-              <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+              {canVote && (!mineStatus || revoting) ? (
+                <div className="mt-2 flex gap-1.5">
+                  <VoteChoice
+                    label="참석"
+                    active={mineStatus === "CONFIRMED" && (!event.allowGuest || myGuests === 0)}
+                    tone="attend"
+                    onClick={() => void vote("CONFIRMED", 0)}
+                  />
+                  {event.allowGuest ? (
+                    <VoteChoice
+                      label="+1"
+                      active={mineStatus === "CONFIRMED" && myGuests > 0}
+                      tone="attend"
+                      onClick={() => void vote("CONFIRMED", 1)}
+                    />
+                  ) : null}
+                  <VoteChoice
+                    label="불참"
+                    active={mineStatus === "DECLINED"}
+                    tone="decline"
+                    onClick={() => void vote("DECLINED")}
+                  />
+                </div>
+              ) : null}
+              {canVote && mineStatus && !revoting ? (
+                <button
+                  type="button"
+                  className="mt-2 h-9 w-full touch-manipulation rounded-lg bg-[#1677FF] text-sm font-semibold text-white"
+                  onClick={() => setRevoting(true)}
+                >
+                  재투표
+                </button>
+              ) : null}
+              {!canVote && event.hasPoll ? (
+                <p className="mt-1.5 text-[11px] text-muted-foreground">보기 권한에서는 투표할 수 없습니다.</p>
+              ) : null}
+              <div className="mt-2 grid grid-cols-3 gap-1.5 text-[11px]">
                 <List title="확정" ids={confirmed.map((r) => r.userId)} state={state} extra={confirmed} />
                 <List title="대기" ids={wait.map((r) => r.userId)} state={state} />
                 <List title="불참" ids={declined.map((r) => r.userId)} state={state} />
@@ -202,7 +222,7 @@ export function EventDetail({
 
           {posted.length > 1 ? (
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-xs text-muted-foreground">등록 캘린더</span>
+              <span className="text-[11px] text-muted-foreground">등록 캘린더</span>
               {posted.map((item) => (
                 <button
                   key={item.event.id}
@@ -220,41 +240,55 @@ export function EventDetail({
             </div>
           ) : null}
           {event.recurrenceNote ? (
-            <p className="text-xs text-blue-700">🔁 {event.recurrenceNote}</p>
+            <p className="text-[11px] text-blue-700">🔁 {event.recurrenceNote}</p>
           ) : null}
           {event.workType ? (
-            <p className="text-xs text-violet-700">{WORK_TYPE_LABEL[event.workType]}</p>
+            <p className="text-[11px] text-violet-700">{WORK_TYPE_LABEL[event.workType]}</p>
           ) : null}
           {event.visibility === "BUSY" ? (
-            <p className="text-xs text-zinc-500">타인에게는 ‘바쁨’만 보입니다.</p>
+            <p className="text-[11px] text-zinc-500">타인에게는 ‘바쁨’만 보입니다.</p>
           ) : null}
           {reminders.length ? (
-            <p className="text-xs text-blue-700">🔔 {reminders.join(" · ")}</p>
+            <p className="text-[11px] text-blue-700">🔔 {reminders.join(" · ")}</p>
           ) : null}
 
-          {canEdit ? (
-            <EventEditForm event={event} calendar={calendar} onSaved={onState} />
-          ) : (
-            <div>
-              <p className="text-lg font-bold">{event.title}</p>
-              {event.location ? <p className="text-sm">{event.location}</p> : null}
-            </div>
-          )}
+          {canEdit && !editing ? (
+            <button
+              type="button"
+              className="h-9 w-full touch-manipulation rounded-lg border border-input bg-white text-sm font-semibold"
+              onClick={() => setEditing(true)}
+            >
+              일정 수정하기
+            </button>
+          ) : null}
+          {canEdit && editing ? (
+            <EventEditForm
+              event={event}
+              calendar={calendar}
+              onSaved={(next) => {
+                onState(next);
+                setEditing(false);
+              }}
+            />
+          ) : null}
         </div>
 
-        <DialogFooter className="mx-0 mb-0 mt-auto flex-row justify-stretch bg-white">
+        <DialogFooter className="mx-0 mb-0 mt-auto flex-row justify-stretch bg-white p-2.5">
           <button
             type="button"
-            className="h-11 flex-1 rounded-lg border border-input bg-white text-sm font-semibold"
-            onClick={onClose}
+            className="h-9 flex-1 rounded-lg border border-input bg-white text-sm font-semibold"
+            onClick={() => {
+              if (editing) setEditing(false);
+              else onClose();
+            }}
           >
-            {canEdit ? "닫기" : "확인"}
+            {editing ? "수정 닫기" : "닫기"}
           </button>
-          {canEdit ? (
+          {canEdit && editing ? (
             <button
               type="submit"
               form="event-edit-form"
-              className="h-11 flex-1 rounded-lg bg-[#1677FF] text-sm font-semibold text-white"
+              className="h-9 flex-1 rounded-lg bg-[#1677FF] text-sm font-semibold text-white"
             >
               저장하기
             </button>
@@ -281,7 +315,7 @@ function VoteChoice({
       type="button"
       onClick={onClick}
       className={cn(
-        "h-11 flex-1 touch-manipulation rounded-lg border text-sm font-semibold",
+        "h-9 flex-1 touch-manipulation rounded-lg border text-sm font-semibold",
         active && tone === "attend" && "border-blue-600 bg-[#1677FF] text-white",
         active && tone === "decline" && "border-zinc-900 bg-zinc-900 text-white",
         !active && "border-input bg-white text-foreground",
@@ -460,7 +494,7 @@ function NativeInput(props: ComponentProps<"input">) {
     <input
       {...props}
       className={cn(
-        "h-11 w-full rounded-lg border border-input bg-white px-3 text-base text-foreground outline-none",
+        "h-9 w-full rounded-lg border border-input bg-white px-2.5 text-sm text-foreground outline-none",
         "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
         props.className,
       )}
@@ -482,7 +516,7 @@ function ToggleChip({
       type="button"
       onClick={() => onChange(!checked)}
       className={cn(
-        "h-11 w-full touch-manipulation rounded-lg border px-3 text-sm font-semibold",
+        "h-9 w-full touch-manipulation rounded-lg border px-2.5 text-xs font-semibold",
         checked
           ? "border-blue-400 bg-blue-50 text-blue-800"
           : "border-input bg-white text-muted-foreground",
