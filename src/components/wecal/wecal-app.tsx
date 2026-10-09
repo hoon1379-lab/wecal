@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,6 +26,8 @@ import { EventDetail } from "./event-detail";
 import { WidgetGallery } from "./widgets";
 import { InsightsMenu } from "./insights-menu";
 import { CreateCalendarDialog } from "./create-calendar-dialog";
+import { CalendarSettings } from "./calendar-settings";
+import { PROVIDER_LABEL } from "@/lib/auth-providers";
 import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
 import { eventDateKey, eventTimeLabel, monthTitle } from "@/lib/format";
 import {
@@ -41,6 +44,7 @@ import { TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function WecalApp({ initial }: { initial: AppState }) {
+  const router = useRouter();
   const [state, setState] = useState(initial);
   const [active, setActive] = useState(ALL_ID);
   const [view, setView] = useState<"month" | "week">("month");
@@ -63,6 +67,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState("박민수");
   const [inviteCalendarId, setInviteCalendarId] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertId, setConvertId] = useState<string | null>(null);
   const today = todayKey();
@@ -177,6 +182,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
     setActive(ALL_ID);
   }
 
+  async function logout() {
+    await fetch("/api/v1/auth/logout", { method: "POST" });
+    router.refresh();
+  }
+
   function handleCalendarCreated(nextState: AppState, calendarId: string) {
     setState(nextState);
     setSelectedCalendarIds((current) => new Set(current).add(calendarId));
@@ -185,6 +195,13 @@ export function WecalApp({ initial }: { initial: AppState }) {
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
+      <CalendarSettings
+        calendar={activeCal ?? null}
+        state={state}
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        onInvite={() => openInvite(activeCal?.id)}
+      />
       <EventModal
         key={`${modal ? "open" : "closed"}-${modalDate ?? "default"}`}
         open={modal}
@@ -214,7 +231,12 @@ export function WecalApp({ initial }: { initial: AppState }) {
       <div className="lg:hidden">
         <header className="sticky top-0 z-20 space-y-2 border-b bg-white px-3 py-3">
           <div className="flex items-center justify-between">
-            <h1 className="text-base font-bold">WeCal</h1>
+            <div>
+              <h1 className="text-base font-bold">WeCal</h1>
+              <button type="button" className="text-[11px] text-muted-foreground" onClick={logout}>
+                로그아웃
+              </button>
+            </div>
             <div className="flex items-center gap-1">
               <div className="flex rounded-lg bg-zinc-100 p-0.5 text-xs">
                 <button
@@ -230,6 +252,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
                   주간
                 </button>
               </div>
+              {activeCal ? (
+                <Button size="sm" variant="outline" onClick={() => setSettingsOpen(true)}>
+                  설정
+                </Button>
+              ) : null}
               <Button size="sm" variant="outline" onClick={() => openInvite()}>
                 초대
               </Button>
@@ -421,6 +448,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
             />
             음력 표기
           </label>
+          <AccountFooter state={state} onLogout={logout} />
         </aside>
 
         <main className="min-w-0 p-6">
@@ -456,6 +484,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
               <Button className="bg-[#1677FF] text-white hover:bg-blue-600" onClick={() => openEventModal()}>
                 + 일정 일괄 등록
               </Button>
+              {activeCal ? (
+                <Button variant="outline" onClick={() => setSettingsOpen(true)}>
+                  캘린더 설정
+                </Button>
+              ) : null}
               <Button variant="outline" onClick={() => openInvite()}>
                 멤버 초대
               </Button>
@@ -627,6 +660,21 @@ export function WecalApp({ initial }: { initial: AppState }) {
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function AccountFooter({ state, onLogout }: { state: AppState; onLogout: () => void }) {
+  const me = state.members.find((member) => member.id === state.currentUserId);
+  return (
+    <div className="mt-6 rounded-lg border px-3 py-3 text-xs">
+      <p className="font-semibold">{me?.name ?? "가입 멤버"}</p>
+      <p className="text-muted-foreground">
+        {me?.provider ? `${PROVIDER_LABEL[me.provider]}로 가입` : "가입한 계정"}
+      </p>
+      <button type="button" className="mt-2 font-semibold text-[#1677FF]" onClick={onLogout}>
+        로그아웃
+      </button>
     </div>
   );
 }

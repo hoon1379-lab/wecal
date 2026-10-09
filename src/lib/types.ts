@@ -12,10 +12,13 @@ export type AttendanceStatus = "CONFIRMED" | "WAITLIST" | "DECLINED";
 export type Role = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
 export type ReminderOffset = 10080 | 2880 | 1440 | 720 | 240 | 120 | 60 | 30 | 10;
 
+export type AuthProvider = "kakao" | "google" | "naver" | "apple";
+
 export interface Member {
   id: string;
   name: string;
   isMe?: boolean;
+  provider?: AuthProvider;
 }
 
 export interface Calendar {
@@ -190,6 +193,13 @@ export const TYPE_DOT: Record<Exclude<CalendarType, "ICAL">, string> = {
   CLUB: "#eab308",
   SMALL: "#f97316",
   WORK: "#8b5cf6",
+};
+
+export const ROLE_LABEL: Record<Role, string> = {
+  OWNER: "소유자",
+  ADMIN: "운영자",
+  MEMBER: "멤버",
+  VIEWER: "보기",
 };
 
 export const TYPE_LABEL: Record<CalendarType, string> = {

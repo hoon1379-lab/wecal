@@ -1,9 +1,11 @@
 import { applyRsvp, bulkCreate, nid } from "./events";
+import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
 import type {
   AppState,
   AttendanceStatus,
+  AuthProvider,
   BulkCreateRequest,
   BulkCreateResponse,
   Calendar,
@@ -63,6 +65,7 @@ export async function getAppState(): Promise<AppState> {
     notificationsResult,
     remindersResult,
     settingsResult,
+    accountsResult,
   ] = await Promise.all([
     supabase
       .from("members")
@@ -95,6 +98,7 @@ export async function getAppState(): Promise<AppState> {
       .select("show_lunar")
       .eq("workspace_id", workspaceId)
       .single(),
+    supabase.from("accounts").select("member_id,provider,session_token"),
   ]);
 
   assertNoError(membersResult.error, "멤버 조회 실패");
@@ -106,11 +110,23 @@ export async function getAppState(): Promise<AppState> {
   assertNoError(notificationsResult.error, "알림 조회 실패");
   assertNoError(remindersResult.error, "사전 알림 조회 실패");
   assertNoError(settingsResult.error, "설정 조회 실패");
+  assertNoError(accountsResult.error, "계정 조회 실패");
+
+  const accounts = accountsResult.data ?? [];
+  const token = await readSessionToken();
+  const sessionAccount = token
+    ? accounts.find((account) => account.session_token === token)
+    : undefined;
+  const viewerId = sessionAccount?.member_id ?? CURRENT_USER_ID;
+  const providerByMember = new Map(
+    accounts.map((account) => [account.member_id, account.provider as AuthProvider]),
+  );
 
   const members: Member[] = (membersResult.data ?? []).map((row) => ({
     id: row.id,
     name: row.name,
-    isMe: row.is_me,
+    isMe: row.id === viewerId,
+    provider: providerByMember.get(row.id),
   }));
   const links = calendarMembersResult.data ?? [];
   const calendars: Calendar[] = (calendarsResult.data ?? []).map((row) => ({
@@ -168,7 +184,7 @@ export async function getAppState(): Promise<AppState> {
   }));
 
   return {
-    currentUserId: CURRENT_USER_ID,
+    currentUserId: viewerId,
     members,
     calendars,
     events,
@@ -559,4 +575,101 @@ export async function setShowLunarApp(showLunar: boolean) {
     .eq("workspace_id", workspaceId);
   assertNoError(error, "설정 저장 실패");
   return { showLunar };
+}
+
+const AUTH_PROVIDERS: AuthProvider[] = ["kakao", "google", "naver", "apple"];
+
+export async function findAccountByToken(token: string) {
+  if (!token || !isSupabaseConfigured()) return null;
+  const { data, error } = await getSupabase()
+    .from("accounts")
+    .select("member_id,display_name,provider")
+    .eq("session_token", token)
+    .maybeSingle();
+  assertNoError(error, "세션 조회 실패");
+  if (!data) return null;
+  return {
+    memberId: data.member_id as string,
+    name: data.display_name as string,
+    provider: data.provider as AuthProvider,
+  };
+}
+
+export async function signUpAccount(provider: string, rawName: string) {
+  const name = rawName.trim();
+  if (!AUTH_PROVIDERS.includes(provider as AuthProvider)) {
+    return { error: "지원하지 않는 가입 방법입니다." };
+  }
+  if (name.length < 1 || name.length > 20) {
+    return { error: "이름은 1자에서 20자까지 입력해 주세요." };
+  }
+  if (!isSupabaseConfigured()) {
+    return { error: "회원가입 저장소를 사용할 수 없습니다." };
+  }
+
+  const supabase = getSupabase();
+  const workspaceId = await getWorkspaceId();
+  const { data: existing, error: findError } = await supabase
+    .from("accounts")
+    .select("member_id,provider,session_token")
+    .eq("workspace_id", workspaceId)
+    .eq("provider", provider)
+    .eq("display_name", name)
+    .maybeSingle();
+  assertNoError(findError, "계정 조회 실패");
+  if (existing) {
+    return {
+      token: existing.session_token as string,
+      memberId: existing.member_id as string,
+      name,
+      provider: existing.provider as AuthProvider,
+    };
+  }
+
+  const { data: sameName, error: memberFindError } = await supabase
+    .from("members")
+    .select("id")
+    .eq("workspace_id", workspaceId)
+    .eq("name", name)
+    .maybeSingle();
+  assertNoError(memberFindError, "멤버 조회 실패");
+
+  let memberId = sameName?.id as string | undefined;
+  if (memberId) {
+    const linked = await supabase
+      .from("accounts")
+      .select("session_token,provider")
+      .eq("member_id", memberId)
+      .maybeSingle();
+    assertNoError(linked.error, "계정 조회 실패");
+    if (linked.data) {
+      return {
+        token: linked.data.session_token as string,
+        memberId,
+        name,
+        provider: linked.data.provider as AuthProvider,
+      };
+    }
+  } else {
+    memberId = nid("user");
+    const { error } = await supabase.from("members").insert({
+      id: memberId,
+      workspace_id: workspaceId,
+      name,
+      is_me: false,
+    });
+    assertNoError(error, "멤버 저장 실패");
+  }
+
+  const token = crypto.randomUUID();
+  const { error } = await supabase.from("accounts").insert({
+    id: nid("acct"),
+    workspace_id: workspaceId,
+    member_id: memberId,
+    provider,
+    display_name: name,
+    session_token: token,
+  });
+  assertNoError(error, "계정 저장 실패");
+  return { token, memberId, name, provider: provider as AuthProvider };
 }
