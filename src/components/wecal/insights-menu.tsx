@@ -1,0 +1,445 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { BarChart3, CalendarDays, Menu, ReceiptText, Vote } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { confirmedSeats } from "@/lib/events";
+import { eventDateKey, eventTimeLabel } from "@/lib/format";
+import type { AppState, CalendarEvent } from "@/lib/types";
+import { TYPE_LABEL } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+type MenuSection = "calendars" | "polls" | "dues" | "attendance";
+
+const sections: Array<{
+  id: MenuSection;
+  label: string;
+  icon: typeof CalendarDays;
+}> = [
+  { id: "calendars", label: "캘린더", icon: CalendarDays },
+  { id: "polls", label: "투표", icon: Vote },
+  { id: "dues", label: "회비", icon: ReceiptText },
+  { id: "attendance", label: "참석", icon: BarChart3 },
+];
+
+export function InsightsMenu({
+  state,
+  selectedCalendarIds,
+  onCalendarSelectionChange,
+}: {
+  state: AppState;
+  selectedCalendarIds: Set<string>;
+  onCalendarSelectionChange: (ids: Set<string>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [section, setSection] = useState<MenuSection>("calendars");
+
+  function toggleCalendar(id: string, checked: boolean) {
+    const next = new Set(selectedCalendarIds);
+    if (checked) next.add(id);
+    else next.delete(id);
+    onCalendarSelectionChange(next);
+  }
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setOpen(true)}
+        aria-label="현황 및 캘린더 메뉴 열기"
+        className="gap-1.5 bg-white"
+      >
+        <Menu className="size-4" />
+        <span className="hidden sm:inline">현황 메뉴</span>
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent className="w-[92vw] gap-0 sm:max-w-xl">
+          <SheetHeader className="border-b">
+            <SheetTitle>WeCal 현황 메뉴</SheetTitle>
+            <SheetDescription>
+              표시 캘린더와 투표·회비·참석 현황을 확인합니다.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="grid grid-cols-4 border-b bg-zinc-50 p-1">
+            {sections.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSection(item.id)}
+                  className={cn(
+                    "flex flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px]",
+                    section === item.id
+                      ? "bg-white font-semibold text-blue-700 shadow-sm"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  <Icon className="size-4" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            {section === "calendars" ? (
+              <CalendarSelector
+                state={state}
+                selected={selectedCalendarIds}
+                onToggle={toggleCalendar}
+                onAll={(checked) =>
+                  onCalendarSelectionChange(
+                    checked
+                      ? new Set(state.calendars.map((calendar) => calendar.id))
+                      : new Set(),
+                  )
+                }
+              />
+            ) : null}
+            {section === "polls" ? <PollOverview state={state} /> : null}
+            {section === "dues" ? <DuesOverview state={state} /> : null}
+            {section === "attendance" ? <AttendanceOverview state={state} /> : null}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
+function CalendarSelector({
+  state,
+  selected,
+  onToggle,
+  onAll,
+}: {
+  state: AppState;
+  selected: Set<string>;
+  onToggle: (id: string, checked: boolean) => void;
+  onAll: (checked: boolean) => void;
+}) {
+  const allChecked = selected.size === state.calendars.length;
+  return (
+    <section>
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-semibold">표시할 캘린더</h3>
+          <p className="text-xs text-muted-foreground">
+            전체 요약 화면에 겹쳐 표시할 캘린더를 선택하세요.
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-xs">
+          <Checkbox
+            checked={allChecked}
+            onCheckedChange={(value) => onAll(Boolean(value))}
+          />
+          전체
+        </label>
+      </div>
+      <div className="mt-4 space-y-2">
+        {state.calendars.map((calendar) => (
+          <label
+            key={calendar.id}
+            className="flex cursor-pointer items-center gap-3 rounded-lg border bg-white p-3"
+          >
+            <Checkbox
+              checked={selected.has(calendar.id)}
+              onCheckedChange={(value) =>
+                onToggle(calendar.id, Boolean(value))
+              }
+            />
+            <span
+              className="size-3 shrink-0 rounded-full"
+              style={{ background: calendar.color }}
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">
+                {calendar.name}
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                {TYPE_LABEL[calendar.type]}
+                {calendar.isIcal ? " · 읽기 전용" : ""}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="mt-3 rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-800">
+        {selected.size}개 캘린더가 전체 요약에 표시됩니다.
+      </p>
+    </section>
+  );
+}
+
+function PollOverview({ state }: { state: AppState }) {
+  const polls = state.events
+    .filter((event) => event.hasPoll)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  return (
+    <section>
+      <h3 className="font-semibold">투표 현황</h3>
+      <p className="text-xs text-muted-foreground">
+        일정별 참석·불참·대기 응답입니다.
+      </p>
+      <div className="mt-4 space-y-3">
+        {polls.length === 0 ? (
+          <EmptyState text="진행 중인 투표가 없습니다." />
+        ) : null}
+        {polls.map((event) => {
+          const responses = state.responses.filter(
+            (response) => response.eventId === event.id,
+          );
+          const confirmed = confirmedSeats(event, state.responses);
+          const declined = responses.filter(
+            (response) => response.status === "DECLINED",
+          ).length;
+          const waitlist = responses.filter(
+            (response) => response.status === "WAITLIST",
+          ).length;
+          const calendar = state.calendars.find(
+            (item) => item.id === event.calendarId,
+          );
+          const capacity = event.capacityLimit ?? Math.max(confirmed, 1);
+          return (
+            <article key={event.id} className="rounded-lg border p-3">
+              <div className="flex items-start gap-2">
+                <span
+                  className="mt-1 size-2 rounded-full"
+                  style={{ background: calendar?.color }}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{event.title}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {calendar?.name} · {eventDateKey(event.startTime)} ·{" "}
+                    {eventTimeLabel(event)}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+                <StatPill label="참석" value={confirmed} tone="green" />
+                <StatPill label="불참" value={declined} tone="red" />
+                <StatPill label="대기" value={waitlist} tone="amber" />
+              </div>
+              {event.capacityLimit ? (
+                <div className="mt-3">
+                  <Progress value={(confirmed / capacity) * 100} />
+                  <p className="mt-1 text-right text-[10px] text-muted-foreground">
+                    정원 {confirmed}/{event.capacityLimit}
+                  </p>
+                </div>
+              ) : null}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function DuesOverview({ state }: { state: AppState }) {
+  const calendars = state.calendars.filter((calendar) =>
+    state.dues.some((dues) => dues.calendarId === calendar.id),
+  );
+  return (
+    <section>
+      <h3 className="font-semibold">캘린더별 회비 현황</h3>
+      <p className="text-xs text-muted-foreground">
+        이번 달 납부율과 모금액을 캘린더별로 비교합니다.
+      </p>
+      <div className="mt-4 space-y-3">
+        {calendars.length === 0 ? (
+          <EmptyState text="회비를 사용하는 캘린더가 없습니다." />
+        ) : null}
+        {calendars.map((calendar) => {
+          const rows = state.dues.filter(
+            (dues) => dues.calendarId === calendar.id,
+          );
+          const paid = rows.filter((dues) => dues.paid);
+          const collected = paid.reduce((sum, dues) => sum + dues.amount, 0);
+          const target = rows.reduce((sum, dues) => sum + dues.amount, 0);
+          const rate = rows.length ? Math.round((paid.length / rows.length) * 100) : 0;
+          return (
+            <article key={calendar.id} className="rounded-lg border p-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="size-2.5 rounded-full"
+                    style={{ background: calendar.color }}
+                  />
+                  <p className="text-sm font-semibold">{calendar.name}</p>
+                </div>
+                <span className="text-sm font-bold text-emerald-700">{rate}%</span>
+              </div>
+              <Progress className="mt-3" value={rate} />
+              <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+                <span>
+                  납부 {paid.length}/{rows.length}명
+                </span>
+                <span>
+                  {collected.toLocaleString()} / {target.toLocaleString()}원
+                </span>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function AttendanceOverview({ state }: { state: AppState }) {
+  const years = useMemo(() => {
+    const found = new Set(
+      state.events
+        .filter((event) => event.hasPoll)
+        .map((event) => Number(event.startTime.slice(0, 4))),
+    );
+    return [...found].sort((a, b) => b - a);
+  }, [state.events]);
+  const [selectedYear, setSelectedYear] = useState(years[0] ?? 2026);
+  const events = state.events.filter(
+    (event) =>
+      event.hasPoll && Number(event.startTime.slice(0, 4)) === selectedYear,
+  );
+  const quarters = [1, 2, 3, 4].map((quarter) =>
+    attendanceStats(state, events, quarter),
+  );
+  const annual = attendanceStats(state, events);
+
+  return (
+    <section>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-semibold">내 참석 현황</h3>
+          <p className="text-xs text-muted-foreground">
+            분기별 응답과 연간 참석률입니다.
+          </p>
+        </div>
+        <select
+          className="rounded-md border bg-white px-2 py-1 text-xs"
+          value={selectedYear}
+          onChange={(event) => setSelectedYear(Number(event.target.value))}
+        >
+          {(years.length ? years : [2026]).map((year) => (
+            <option key={year} value={year}>
+              {year}년
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="mt-4 rounded-xl bg-zinc-900 p-4 text-white">
+        <p className="text-xs text-zinc-400">{selectedYear} 연간 참석률</p>
+        <div className="mt-1 flex items-end justify-between">
+          <p className="text-3xl font-black">{annual.rate}%</p>
+          <p className="text-xs text-zinc-300">
+            참석 {annual.confirmed} · 불참 {annual.declined} · 미응답{" "}
+            {annual.unanswered}
+          </p>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
+          <div
+            className="h-full rounded-full bg-blue-400"
+            style={{ width: `${annual.rate}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {quarters.map((stats, index) => (
+          <article key={index} className="rounded-lg border p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">{index + 1}분기</p>
+              <span className="text-sm font-bold text-blue-700">{stats.rate}%</span>
+            </div>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              참석 {stats.confirmed} · 불참 {stats.declined} · 대기{" "}
+              {stats.waitlist}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              미응답 {stats.unanswered} / 총 {stats.total}건
+            </p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function attendanceStats(
+  state: AppState,
+  events: CalendarEvent[],
+  quarter?: number,
+) {
+  const scoped = quarter
+    ? events.filter(
+        (event) =>
+          Math.floor((Number(event.startTime.slice(5, 7)) - 1) / 3) + 1 ===
+          quarter,
+      )
+    : events;
+  const statuses = scoped.map(
+    (event) =>
+      state.responses.find(
+        (response) =>
+          response.eventId === event.id &&
+          response.userId === state.currentUserId,
+      )?.status,
+  );
+  const confirmed = statuses.filter((status) => status === "CONFIRMED").length;
+  const declined = statuses.filter((status) => status === "DECLINED").length;
+  const waitlist = statuses.filter((status) => status === "WAITLIST").length;
+  const unanswered = statuses.filter((status) => !status).length;
+  const answered = confirmed + declined + waitlist;
+  return {
+    confirmed,
+    declined,
+    waitlist,
+    unanswered,
+    total: scoped.length,
+    rate: answered ? Math.round((confirmed / answered) * 100) : 0,
+  };
+}
+
+function StatPill({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "green" | "red" | "amber";
+}) {
+  const styles = {
+    green: "bg-emerald-50 text-emerald-700",
+    red: "bg-red-50 text-red-700",
+    amber: "bg-amber-50 text-amber-700",
+  };
+  return (
+    <div className={cn("rounded-md px-2 py-1.5", styles[tone])}>
+      <span className="block font-bold">{value}</span>
+      {label}
+    </div>
+  );
+}
+
+function EmptyState({ text }: { text: string }) {
+  return (
+    <p className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+      {text}
+    </p>
+  );
+}

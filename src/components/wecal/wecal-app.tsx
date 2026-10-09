@@ -23,6 +23,7 @@ import { WeekView } from "./week-view";
 import { DuesPanel } from "./dues-panel";
 import { EventDetail } from "./event-detail";
 import { WidgetGallery } from "./widgets";
+import { InsightsMenu } from "./insights-menu";
 import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
 import { eventDateKey, eventTimeLabel, monthTitle } from "@/lib/format";
 import {
@@ -54,6 +55,9 @@ export function WecalApp({ initial }: { initial: AppState }) {
     WORK: true,
   });
   const [hideIcal, setHideIcal] = useState(false);
+  const [selectedCalendarIds, setSelectedCalendarIds] = useState(
+    () => new Set(initial.calendars.map((calendar) => calendar.id)),
+  );
   const [mobileTab, setMobileTab] = useState<"cal" | "vote" | "dues" | "group">("cal");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState("박민수");
@@ -69,6 +73,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
 
   const visibleCalendars = state.calendars.filter((c) => {
     if (active !== ALL_ID) return c.id === active;
+    if (!selectedCalendarIds.has(c.id)) return false;
     if (c.type === "ICAL") return !hideIcal;
     return layers[c.type];
   });
@@ -150,6 +155,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
     setModal(true);
   }
 
+  function updateCalendarSelection(ids: Set<string>) {
+    setSelectedCalendarIds(ids);
+    setActive(ALL_ID);
+  }
+
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
       <EventModal
@@ -182,19 +192,26 @@ export function WecalApp({ initial }: { initial: AppState }) {
         <header className="sticky top-0 z-20 space-y-2 border-b bg-white px-3 py-3">
           <div className="flex items-center justify-between">
             <h1 className="text-base font-bold">WeCal</h1>
-            <div className="flex rounded-lg bg-zinc-100 p-0.5 text-xs">
-              <button
-                className={cn("rounded-md px-2 py-1", view === "month" && "bg-white shadow")}
-                onClick={() => setView("month")}
-              >
-                월간
-              </button>
-              <button
-                className={cn("rounded-md px-2 py-1", view === "week" && "bg-white shadow")}
-                onClick={() => setView("week")}
-              >
-                주간
-              </button>
+            <div className="flex items-center gap-1">
+              <div className="flex rounded-lg bg-zinc-100 p-0.5 text-xs">
+                <button
+                  className={cn("rounded-md px-2 py-1", view === "month" && "bg-white shadow")}
+                  onClick={() => setView("month")}
+                >
+                  월간
+                </button>
+                <button
+                  className={cn("rounded-md px-2 py-1", view === "week" && "bg-white shadow")}
+                  onClick={() => setView("week")}
+                >
+                  주간
+                </button>
+              </div>
+              <InsightsMenu
+                state={state}
+                selectedCalendarIds={selectedCalendarIds}
+                onCalendarSelectionChange={updateCalendarSelection}
+              />
             </div>
           </div>
           <div className="flex gap-1 overflow-x-auto pb-1">
@@ -398,6 +415,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
               <Button className="bg-[#1677FF] text-white hover:bg-blue-600" onClick={() => openEventModal()}>
                 + 일정 일괄 등록
               </Button>
+              <InsightsMenu
+                state={state}
+                selectedCalendarIds={selectedCalendarIds}
+                onCalendarSelectionChange={updateCalendarSelection}
+              />
             </div>
           </div>
 
