@@ -26,7 +26,7 @@ export function UpcomingPollBanner({
       <div className="rounded-xl border bg-white px-3 py-2.5">
         <p className="text-[11px] font-semibold tracking-wide text-[#1677FF]">다가오는 일정</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          다음 주까지 아직 투표하지 않은 일정이 없습니다. 이미 남긴 참석은 그 일정을 눌러 바꿀 수 있습니다.
+          다음 주에 아직 투표하지 않은 일정이 없습니다. 이미 남긴 참석은 그 일정을 눌러 바꿀 수 있습니다.
         </p>
       </div>
     );

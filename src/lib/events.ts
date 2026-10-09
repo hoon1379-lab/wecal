@@ -305,8 +305,9 @@ export function sameSlotSiblings(events: CalendarEvent[], event: CalendarEvent) 
 }
 
 /** 전체 요약에서 같은 제목·같은 시각으로 여러 캘린더에 넣은 일정을 한 줄로 묶는다. */
-export function upcomingHorizonEnd(fromDateKey: string) {
-  return addDays(startOfWeek(fromDateKey), 13);
+export function upcomingHorizon(fromDateKey: string) {
+  const start = addDays(startOfWeek(fromDateKey), 7);
+  return { start, end: addDays(start, 6) };
 }
 
 export function nextUpcomingPoll(
@@ -315,7 +316,7 @@ export function nextUpcomingPoll(
   userId: string,
   fromDateKey: string,
 ) {
-  const until = upcomingHorizonEnd(fromDateKey);
+  const { start, end } = upcomingHorizon(fromDateKey);
   const voted = new Set(
     responses
       .filter((response) => response.userId === userId)
@@ -325,7 +326,7 @@ export function nextUpcomingPoll(
     .filter((event) => {
       if (!event.hasPoll) return false;
       const day = eventDateKey(event.startTime);
-      return day >= fromDateKey && day <= until;
+      return day >= start && day <= end;
     })
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
   return (
