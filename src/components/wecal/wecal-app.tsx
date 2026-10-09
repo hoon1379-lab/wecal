@@ -29,6 +29,7 @@ import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { ImprovePanel } from "./improve-panel";
 import { UpcomingPollBanner } from "./upcoming-poll";
+import { WeCalMark } from "./wecal-mark";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
 import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
 import { eventDateKey, eventTimeLabel, monthTitle } from "@/lib/format";
@@ -250,7 +251,7 @@ export function WecalApp({
         <header className="sticky top-0 z-20 space-y-2 border-b bg-white px-3 py-3">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-base font-bold">WeCal</h1>
+              <WeCalMark as="h1" className="text-base font-bold" />
               <button type="button" className="text-[11px] text-muted-foreground" onClick={logout}>
                 로그아웃
               </button>
@@ -431,7 +432,11 @@ export function WecalApp({
       {/* Desktop */}
       <div className="hidden min-h-screen lg:grid lg:grid-cols-[240px_1fr_288px]">
         <aside className="border-r bg-white p-4">
-          <p className="text-lg font-black tracking-tight">WeCal</p>
+          <WeCalMark
+            as="p"
+            className="text-lg font-black tracking-tight"
+            iconClassName="size-6"
+          />
           <p className="text-xs text-muted-foreground">모임·그룹 특화 공유 캘린더</p>
           <nav className="mt-6 space-y-1">
             <SideItem

@@ -5,6 +5,7 @@ import {
   BarChart3,
   BellRing,
   CalendarDays,
+  Crown,
   Menu,
   ReceiptText,
   Vote,
@@ -20,9 +21,19 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { WeCalMark } from "@/components/wecal/wecal-mark";
+import {
+  overallAttendance,
+  periodLabel,
+  personalAttendance,
+  pollEventsInPeriod,
+  voteKing,
+  type AttendanceCounts,
+  type AttendancePeriod,
+} from "@/lib/attendance";
 import { confirmedSeats } from "@/lib/events";
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
-import type { AppState, CalendarEvent } from "@/lib/types";
+import type { AppState } from "@/lib/types";
 import { TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -76,7 +87,10 @@ export function InsightsMenu({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-[92vw] gap-0 sm:max-w-xl">
           <SheetHeader className="border-b">
-            <SheetTitle>WeCal 현황 메뉴</SheetTitle>
+            <SheetTitle className="flex items-center gap-2">
+              <WeCalMark />
+              <span>현황 메뉴</span>
+            </SheetTitle>
             <SheetDescription>
               표시 캘린더와 투표·회비·참석 현황을 확인합니다.
             </SheetDescription>
@@ -435,17 +449,29 @@ function DuesOverview({
                   >
                     미납자 콕콕 찌르기
                   </Button>
-                  {expenses.length > 0 ? (
-                    <p className="text-[11px] text-muted-foreground">
-                      사용 이력 {expenses.length}건 ·{" "}
-                      {calendar.shareDuesHistory ? "회원 공개" : "운영진만"}
-                    </p>
-                  ) : null}
+                  <ExpenseHistory
+                    state={state}
+                    expenses={expenses}
+                    shareLabel={calendar.shareDuesHistory ? "회원 공개" : "운영진만"}
+                  />
                 </div>
               ) : (
-                <p className="mt-2 text-[11px] text-muted-foreground">
-                  미납자 이름은 방장·부관리자에게만 보입니다.
-                </p>
+                <div className="mt-2 space-y-2">
+                  <p className="text-[11px] text-muted-foreground">
+                    미납자 이름은 방장·부관리자에게만 보입니다.
+                  </p>
+                  {calendar.shareDuesHistory ? (
+                    <ExpenseHistory
+                      state={state}
+                      expenses={expenses}
+                      shareLabel="회원 공개"
+                    />
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      사용 이력은 방장·부관리자만 봅니다.
+                    </p>
+                  )}
+                </div>
               )}
             </article>
           );
@@ -465,22 +491,28 @@ function AttendanceOverview({ state }: { state: AppState }) {
     return [...found].sort((a, b) => b - a);
   }, [state.events]);
   const [selectedYear, setSelectedYear] = useState(years[0] ?? 2026);
-  const events = state.events.filter(
-    (event) =>
-      event.hasPoll && Number(event.startTime.slice(0, 4)) === selectedYear,
-  );
-  const quarters = [1, 2, 3, 4].map((quarter) =>
-    attendanceStats(state, events, quarter),
-  );
-  const annual = attendanceStats(state, events);
+  const [period, setPeriod] = useState<AttendancePeriod>("year");
+  const yearlyEvents = pollEventsInPeriod(state.events, selectedYear, "year");
+  const yearly = overallAttendance(state, yearlyEvents);
+  const selectedEvents = pollEventsInPeriod(state.events, selectedYear, period);
+  const selectedOverall = overallAttendance(state, selectedEvents);
+  const mine = personalAttendance(state, selectedEvents);
+  const king = voteKing(state, selectedEvents);
+  const quarters = ([1, 2, 3, 4] as const).map((quarter) => ({
+    quarter,
+    stats: overallAttendance(
+      state,
+      pollEventsInPeriod(state.events, selectedYear, quarter),
+    ),
+  }));
 
   return (
     <section>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold">내 참석 현황</h3>
+          <h3 className="font-semibold">참석 현황</h3>
           <p className="text-xs text-muted-foreground">
-            분기별 응답과 연간 참석률입니다.
+            총괄 참석율은 응답한 사람만 모수로 셉니다. 미응답은 불참이 아닙니다.
           </p>
         </div>
         <select
@@ -496,77 +528,195 @@ function AttendanceOverview({ state }: { state: AppState }) {
         </select>
       </div>
 
-      <div className="mt-4 rounded-xl bg-zinc-900 p-4 text-white">
-        <p className="text-xs text-zinc-400">{selectedYear} 연간 참석률</p>
-        <div className="mt-1 flex items-end justify-between">
-          <p className="text-3xl font-black">{annual.rate}%</p>
-          <p className="text-xs text-zinc-300">
-            참석 {annual.confirmed} · 불참 {annual.declined} · 미응답{" "}
-            {annual.unanswered}
-          </p>
-        </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
-          <div
-            className="h-full rounded-full bg-blue-400"
-            style={{ width: `${annual.rate}%` }}
-          />
-        </div>
+      <RateCard
+        tone="dark"
+        title={`${selectedYear}년 총괄 참석율`}
+        stats={yearly}
+      />
+
+      <div className="mt-3 grid grid-cols-5 gap-1 rounded-lg bg-zinc-100 p-1">
+        {(
+          [
+            ["year", "연간"],
+            [1, "1분기"],
+            [2, "2분기"],
+            [3, "3분기"],
+            [4, "4분기"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={String(value)}
+            type="button"
+            onClick={() => setPeriod(value)}
+            className={cn(
+              "rounded-md px-1 py-1.5 text-[11px] font-medium",
+              period === value
+                ? "bg-white text-blue-700 shadow-sm"
+                : "text-muted-foreground",
+            )}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
+      <article className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <div className="flex items-center gap-2 text-amber-800">
+          <Crown className="size-4" />
+          <p className="text-xs font-semibold">
+            {periodLabel(selectedYear, period)} 투표왕
+          </p>
+        </div>
+        {king ? (
+          <div className="mt-2">
+            <p className="text-lg font-black text-amber-950">{king.name}</p>
+            <p className="text-[11px] text-amber-800">
+              투표 {king.votes}건 · 참석 {king.confirmed}건
+            </p>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-amber-900">
+            이 기간에 투표한 사람이 아직 없습니다.
+          </p>
+        )}
+      </article>
+
+      {period !== "year" ? (
+        <RateCard
+          tone="light"
+          title={`${periodLabel(selectedYear, period)} 총괄 참석율`}
+          stats={selectedOverall}
+        />
+      ) : null}
+
+      <article className="mt-3 rounded-lg border p-3">
+        <p className="text-xs font-semibold">내 참석</p>
+        <p className="mt-1 text-2xl font-black text-blue-700">{mine.rate}%</p>
+        <RateCopy stats={mine} />
+      </article>
+
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {quarters.map((stats, index) => (
-          <article key={index} className="rounded-lg border p-3">
+        {quarters.map(({ quarter, stats }) => (
+          <button
+            key={quarter}
+            type="button"
+            onClick={() => setPeriod(quarter)}
+            className={cn(
+              "rounded-lg border p-3 text-left",
+              period === quarter && "border-blue-400 bg-blue-50",
+            )}
+          >
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold">{index + 1}분기</p>
+              <p className="text-sm font-semibold">{quarter}분기</p>
               <span className="text-sm font-bold text-blue-700">{stats.rate}%</span>
             </div>
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              참석 {stats.confirmed} · 불참 {stats.declined} · 대기{" "}
-              {stats.waitlist}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              미응답 {stats.unanswered} / 총 {stats.total}건
-            </p>
-          </article>
+            <RateCopy stats={stats} />
+          </button>
         ))}
       </div>
     </section>
   );
 }
 
-function attendanceStats(
-  state: AppState,
-  events: CalendarEvent[],
-  quarter?: number,
-) {
-  const scoped = quarter
-    ? events.filter(
-        (event) =>
-          Math.floor((Number(event.startTime.slice(5, 7)) - 1) / 3) + 1 ===
-          quarter,
-      )
-    : events;
-  const statuses = scoped.map(
-    (event) =>
-      state.responses.find(
-        (response) =>
-          response.eventId === event.id &&
-          response.userId === state.currentUserId,
-      )?.status,
+function RateCard({
+  title,
+  stats,
+  tone,
+}: {
+  title: string;
+  stats: AttendanceCounts;
+  tone: "dark" | "light";
+}) {
+  const dark = tone === "dark";
+  return (
+    <div
+      className={cn(
+        "mt-4 rounded-xl p-4",
+        dark ? "bg-zinc-900 text-white" : "border bg-white",
+      )}
+    >
+      <p className={cn("text-xs", dark ? "text-zinc-400" : "text-muted-foreground")}>
+        {title}
+      </p>
+      <div className="mt-1 flex items-end justify-between gap-3">
+        <p className="text-3xl font-black">{stats.rate}%</p>
+        <p className={cn("text-right text-xs", dark ? "text-zinc-300" : "text-muted-foreground")}>
+          모수 {stats.pool}건
+        </p>
+      </div>
+      <div
+        className={cn(
+          "mt-3 h-2 overflow-hidden rounded-full",
+          dark ? "bg-white/20" : "bg-zinc-100",
+        )}
+      >
+        <div
+          className="h-full rounded-full bg-blue-400"
+          style={{ width: `${stats.rate}%` }}
+        />
+      </div>
+      <p className={cn("mt-2 text-[11px]", dark ? "text-zinc-400" : "text-muted-foreground")}>
+        참석 {stats.confirmed} · 불참 {stats.declined} · 대기 {stats.waitlist} ·
+        미응답 {stats.unanswered}건은 모수에서 제외
+      </p>
+    </div>
   );
-  const confirmed = statuses.filter((status) => status === "CONFIRMED").length;
-  const declined = statuses.filter((status) => status === "DECLINED").length;
-  const waitlist = statuses.filter((status) => status === "WAITLIST").length;
-  const unanswered = statuses.filter((status) => !status).length;
-  const answered = confirmed + declined + waitlist;
-  return {
-    confirmed,
-    declined,
-    waitlist,
-    unanswered,
-    total: scoped.length,
-    rate: answered ? Math.round((confirmed / answered) * 100) : 0,
-  };
+}
+
+function RateCopy({ stats }: { stats: AttendanceCounts }) {
+  return (
+    <p className="mt-2 text-[11px] text-muted-foreground">
+      참석 {stats.confirmed} · 불참 {stats.declined} · 대기 {stats.waitlist}
+      <span className="block">
+        미응답 {stats.unanswered}건 제외 · 모수 {stats.pool}건
+      </span>
+    </p>
+  );
+}
+
+function ExpenseHistory({
+  state,
+  expenses,
+  shareLabel,
+}: {
+  state: AppState;
+  expenses: AppState["expenses"];
+  shareLabel: string;
+}) {
+  const rows = [...expenses].sort((a, b) => b.spentOn.localeCompare(a.spentOn));
+  const spent = rows.reduce((sum, expense) => sum + expense.amount, 0);
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold">
+        사용 이력 {rows.length}건 · {shareLabel}
+      </p>
+      <p className="text-[11px] text-muted-foreground">
+        사용 {spent.toLocaleString()}원
+      </p>
+      {rows.length === 0 ? (
+        <p className="text-[11px] text-muted-foreground">기록된 사용 이력이 없습니다.</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {rows.map((expense) => {
+            const who = state.members.find((member) => member.id === expense.createdBy);
+            return (
+              <li key={expense.id} className="rounded-md border bg-white px-2 py-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">{expense.title}</span>
+                  <span>{expense.amount.toLocaleString()}원</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {expense.spentOn}
+                  {who ? ` · ${who.name}` : ""}
+                  {expense.memo ? ` · ${expense.memo}` : ""}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function StatPill({

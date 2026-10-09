@@ -9,6 +9,7 @@ import {
   formatWon,
   type BillingPlan,
 } from "@/lib/billing-plans";
+import { WeCalMark } from "@/components/wecal/wecal-mark";
 import type { BillingPlanId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +56,7 @@ export function BillingScreen({ currentPlan }: { currentPlan: BillingPlanId | nu
         <Link href="/" className="text-sm text-[#1a73e8]">
           캘린더로
         </Link>
-        <p className="text-sm font-medium">WeCal</p>
+        <WeCalMark className="text-sm font-medium" iconClassName="size-4" />
       </header>
 
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-10 pb-28">

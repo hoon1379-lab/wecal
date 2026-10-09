@@ -773,7 +773,15 @@ export async function addDuesExpenseApp(input: {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.spentOn)) {
     return { error: "사용일을 선택해 주세요" };
   }
-  if (!isSupabaseConfigured()) return { error: "사용 이력을 저장할 수 없습니다" };
+  if (!isSupabaseConfigured()) {
+    return memory.addDuesExpense({
+      calendarId: input.calendarId,
+      title,
+      amount: input.amount,
+      spentOn: input.spentOn,
+      memo: input.memo?.trim() || undefined,
+    });
+  }
   const state = await getAppState();
   const calendar = state.calendars.find((item) => item.id === input.calendarId);
   if (!calendar || !duesOfficer(calendar.role)) {
@@ -793,7 +801,7 @@ export async function addDuesExpenseApp(input: {
 }
 
 export async function setShareDuesHistoryApp(calendarId: string, share: boolean) {
-  if (!isSupabaseConfigured()) return { error: "설정을 저장할 수 없습니다" };
+  if (!isSupabaseConfigured()) return memory.setShareDuesHistory(calendarId, share);
   const state = await getAppState();
   const calendar = state.calendars.find((item) => item.id === calendarId);
   if (!calendar || !duesOfficer(calendar.role)) {

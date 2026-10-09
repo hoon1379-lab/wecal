@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WeCalMark } from "@/components/wecal/wecal-mark";
 import { AUTH_PROVIDERS, PROVIDER_LABEL } from "@/lib/auth-providers";
 import type { AuthProvider } from "@/lib/types";
 
@@ -37,7 +38,11 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F4F6F8] px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-xs font-semibold tracking-wide text-[#1677FF]">WeCal</p>
+        <WeCalMark
+          as="p"
+          className="text-xs font-semibold tracking-wide text-[#1677FF]"
+          iconClassName="size-4"
+        />
         <h1 className="mt-2 text-2xl font-black">가입하고 캘린더를 여세요</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           공유 캘린더는 가입한 사람만 볼 수 있습니다. 카카오, Google, 네이버, Apple 계정으로 시작하세요.

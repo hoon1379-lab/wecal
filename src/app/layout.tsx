@@ -25,6 +25,10 @@ export const metadata: Metadata = {
   title: "WeCal — 모임·그룹 특화 공유 캘린더",
   description:
     "계모임·동호회·소모임·업무 일정을 한국 표준 캘린더와 다중 날짜·다중 캘린더 등록으로 운영합니다.",
+  icons: {
+    icon: "/wecal-icon.png",
+    apple: "/apple-icon.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

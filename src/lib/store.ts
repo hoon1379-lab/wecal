@@ -320,7 +320,35 @@ function seed(): AppState {
     events,
     responses,
     dues,
-    expenses: [],
+    expenses: [
+      {
+        id: "exp_kye_meal",
+        calendarId: "cal_kye_01",
+        title: "모임 회식",
+        amount: 120000,
+        spentOn: "2026-10-02",
+        memo: "삼겹살",
+        createdBy: ME,
+      },
+      {
+        id: "exp_kye_room",
+        calendarId: "cal_kye_01",
+        title: "장소 대관",
+        amount: 30000,
+        spentOn: "2026-10-05",
+        memo: "동네 모임방",
+        createdBy: "user_hong",
+      },
+      {
+        id: "exp_club_drink",
+        calendarId: "cal_club_01",
+        title: "러닝 후 음료",
+        amount: 25000,
+        spentOn: "2026-10-03",
+        memo: "한강 공원",
+        createdBy: ME,
+      },
+    ],
     notifications: [
       {
         id: "ntf_seed",
@@ -596,6 +624,49 @@ export function acceptInvite(token: string) {
     ),
   };
   return { ok: true as const, calendarId: calendar.id };
+}
+
+export function addDuesExpense(input: {
+  calendarId: string;
+  title: string;
+  amount: number;
+  spentOn: string;
+  memo?: string;
+}) {
+  const calendar = state.calendars.find((item) => item.id === input.calendarId);
+  if (!calendar || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
+    return { error: "방장과 부관리자만 사용 이력을 기록할 수 있습니다" };
+  }
+  state = {
+    ...state,
+    expenses: [
+      {
+        id: nid("exp"),
+        calendarId: input.calendarId,
+        title: input.title,
+        amount: input.amount,
+        spentOn: input.spentOn,
+        memo: input.memo,
+        createdBy: state.currentUserId,
+      },
+      ...state.expenses,
+    ],
+  };
+  return { ok: true as const, state: getState() };
+}
+
+export function setShareDuesHistory(calendarId: string, share: boolean) {
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
+    return { error: "방장과 부관리자만 공개 범위를 바꿀 수 있습니다" };
+  }
+  state = {
+    ...state,
+    calendars: state.calendars.map((item) =>
+      item.id === calendarId ? { ...item, shareDuesHistory: share } : item,
+    ),
+  };
+  return { ok: true as const, state: getState() };
 }
 
 export function addImprovement(titleRaw: string, bodyRaw: string) {

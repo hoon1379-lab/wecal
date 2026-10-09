@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignupScreen } from "@/components/wecal/signup-screen";
+import { WeCalMark } from "@/components/wecal/wecal-mark";
 import { findAccountByToken } from "@/lib/accounts";
 import { acceptInviteApp } from "@/lib/repository";
 import { readSessionToken } from "@/lib/session";
@@ -23,7 +24,11 @@ export default async function InvitePage({
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F4F6F8] px-4">
         <section className="w-full max-w-md rounded-2xl border bg-white p-6">
-          <p className="text-xs font-semibold text-[#1677FF]">WeCal</p>
+          <WeCalMark
+            as="p"
+            className="text-xs font-semibold text-[#1677FF]"
+            iconClassName="size-4"
+          />
           <h1 className="mt-2 text-xl font-black">초대를 열 수 없습니다</h1>
           <p className="mt-2 text-sm text-muted-foreground">{result.error}</p>
           <Link href="/" className="mt-4 inline-block text-sm font-semibold text-[#1677FF]">
