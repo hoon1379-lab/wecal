@@ -1,0 +1,596 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { ctaLabel } from "@/lib/format";
+import {
+  chipDateLabel,
+  expandLunarRecurrence,
+  getLunar,
+  holidayWarningForDates,
+  isoOnDate,
+  monthGrid,
+  WEEKDAYS,
+} from "@/lib/korean-calendar";
+import type {
+  AppState,
+  BulkCreateResponse,
+  Calendar,
+  CalendarType,
+  WorkType,
+} from "@/lib/types";
+import { MOBILE_BADGE, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
+import { MEETING_TYPES, POLL_TYPES } from "@/lib/events";
+import { cn } from "@/lib/utils";
+
+const ALL_ID = "__all__";
+
+export function EventModal({
+  open,
+  onOpenChange,
+  state,
+  activeCalendarId,
+  onCreated,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  state: AppState;
+  activeCalendarId: string;
+  onCreated: (state: AppState, result: BulkCreateResponse) => void;
+}) {
+  const writable = state.calendars.filter((c) => c.canWrite && !c.isIcal);
+  const disabledCals = state.calendars.filter((c) => c.isIcal || !c.canWrite);
+
+  const defaultChecked = () =>
+    activeCalendarId === ALL_ID
+      ? []
+      : writable.some((c) => c.id === activeCalendarId)
+        ? [activeCalendarId]
+        : [];
+
+  const [selected, setSelected] = useState<string[]>(defaultChecked);
+  const [title, setTitle] = useState("");
+  const [location, setLocation] = useState("");
+  const [multiDate, setMultiDate] = useState(false);
+  const [dates, setDates] = useState<string[]>(["2026-10-16"]);
+  const [startH, setStartH] = useState("19:00");
+  const [endH, setEndH] = useState("21:00");
+  const [allDay, setAllDay] = useState(false);
+  const [dateTimes, setDateTimes] = useState<Record<string, { start: string; end: string }>>({});
+  const [miniYear] = useState(2026);
+  const [miniMonth, setMiniMonth] = useState(10);
+  const [hasPoll, setHasPoll] = useState(false);
+  const [capacity, setCapacity] = useState(8);
+  const [waitlist, setWaitlist] = useState(true);
+  const [guest, setGuest] = useState(true);
+  const [workType, setWorkType] = useState<WorkType | "">("");
+  const [busy, setBusy] = useState(false);
+  const [kyeDay, setKyeDay] = useState(false);
+  const [lunarRecur, setLunarRecur] = useState(false);
+  const [lunarYearly, setLunarYearly] = useState(true);
+  const [includeLeap, setIncludeLeap] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const selectedCals = writable.filter((c) => selected.includes(c.id));
+  const selectedTypes = new Set(selectedCals.map((c) => c.type));
+  const showPoll = [...selectedTypes].some((t) => POLL_TYPES.includes(t as CalendarType));
+  const showWork = selectedTypes.has("WORK");
+  const showKye = selectedTypes.has("KYE") && selectedTypes.size === 1;
+  const mixed =
+    [...selectedTypes].some((t) => MEETING_TYPES.includes(t)) && selectedTypes.has("WORK");
+
+  const holidayNote = holidayWarningForDates(dates);
+
+  function resetForm() {
+    setSelected(defaultChecked());
+    setTitle("");
+    setLocation("");
+    setMultiDate(false);
+    setDates(["2026-10-16"]);
+    setStartH("19:00");
+    setEndH("21:00");
+    setAllDay(false);
+    setDateTimes({});
+    setHasPoll(false);
+    setCapacity(8);
+    setWaitlist(true);
+    setGuest(true);
+    setWorkType("");
+    setBusy(false);
+    setKyeDay(false);
+    setLunarRecur(false);
+    setError(null);
+  }
+
+  function toggleCal(id: string, on: boolean) {
+    setSelected((prev) => (on ? [...prev, id] : prev.filter((x) => x !== id)));
+  }
+
+  function toggleDate(key: string) {
+    if (!multiDate) {
+      setDates([key]);
+      return;
+    }
+    setDates((prev) =>
+      prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key].sort(),
+    );
+  }
+
+  const lunarExpanded = useMemo(() => {
+    if (!lunarRecur || dates.length === 0) return [] as string[];
+    const lunar = getLunar(dates[0]);
+    if (!lunar) return [];
+    return expandLunarRecurrence({
+      fromDateKey: dates[0],
+      lunarMonth: lunar.month,
+      lunarDay: lunar.day,
+      yearly: lunarYearly,
+      includeLeap,
+    });
+  }, [lunarRecur, dates, lunarYearly, includeLeap]);
+
+  const effectiveDates = lunarRecur && lunarExpanded.length ? lunarExpanded : dates;
+
+  async function submit() {
+    setError(null);
+    if (selected.length === 0) {
+      setError("캘린더를 1개 이상 선택해 주세요");
+      return;
+    }
+    if (effectiveDates.length === 0) {
+      setError("날짜를 1개 이상 선택해 주세요");
+      return;
+    }
+    if (!title.trim()) {
+      setError("제목을 입력해 주세요");
+      return;
+    }
+    setSaving(true);
+    const type_overrides: Record<string, Record<string, unknown>> = {};
+    for (const cal of selectedCals) {
+      if (cal.type === "WORK") {
+        type_overrides[cal.id] = {
+          work_type: workType || null,
+          visibility: busy ? "BUSY" : "PUBLIC",
+          has_poll: false,
+        };
+      } else {
+        type_overrides[cal.id] = {
+          has_poll: hasPoll,
+          capacity_limit: hasPoll ? capacity : null,
+          allow_waitlist: hasPoll && waitlist,
+          allow_guest: hasPoll && guest,
+          is_kye_day: cal.type === "KYE" && kyeDay,
+        };
+      }
+    }
+    const occurrences = effectiveDates.map((d) => {
+      const custom = dateTimes[d];
+      const start = custom?.start ?? startH;
+      const end = custom?.end ?? endH;
+      const [sh, sm] = start.split(":").map(Number);
+      const [eh, em] = end.split(":").map(Number);
+      return {
+        start_time: isoOnDate(d, allDay ? 9 : sh, allDay ? 0 : sm),
+        end_time: isoOnDate(d, allDay ? 18 : eh, allDay ? 0 : em),
+      };
+    });
+    const res = await fetch("/api/v1/events/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        calendar_ids: selected,
+        common_payload: {
+          title: title.trim(),
+          is_all_day: allDay,
+          has_poll: hasPoll,
+          visibility: busy ? "BUSY" : "PUBLIC",
+          work_type: workType || null,
+          location: location || undefined,
+        },
+        type_overrides,
+        occurrences,
+      }),
+    });
+    const json = (await res.json()) as BulkCreateResponse;
+    setSaving(false);
+    if (!json.success && json.created_count === 0) {
+      setError(json.partial_failures[0]?.reason ?? "등록에 실패했습니다");
+      return;
+    }
+    const refresh = await fetch("/api/v1/bootstrap").then((r) => r.json());
+    onCreated(refresh, json);
+    const failText = json.partial_failures
+      .map((f) => {
+        const cal = state.calendars.find((c) => c.id === f.calendar_id);
+        return `${cal?.name ?? f.calendar_id}는 ${f.reason}`;
+      })
+      .join(" · ");
+    if (json.partial_failures.length) {
+      toast.warning(
+        `${json.events.map((e) => state.calendars.find((c) => c.id === e.calendar_id)?.name).filter(Boolean).join(" · ")} 캘린더는 등록됨 · ${failText}`,
+      );
+    } else {
+      toast.success(`총 ${json.created_count}개의 일정이 캘린더에 성공적으로 등록되었습니다.`);
+    }
+    onOpenChange(false);
+    resetForm();
+  }
+
+  const grid = monthGrid(miniYear, miniMonth);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (next) setSelected(defaultChecked());
+      }}
+    >
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        showCloseButton
+      >
+        <DialogHeader>
+          <DialogTitle>일정 일괄 등록</DialogTitle>
+          <DialogDescription>
+            여러 캘린더와 여러 날짜를 한 번에 등록합니다. 전체 요약과 iCal은 대상이 아닙니다.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div>
+            <Label className="mb-2 block">등록할 캘린더 (여러 개 가능)</Label>
+            <div className="flex flex-wrap gap-2">
+              {writable.map((cal) => (
+                <CalendarCheck
+                  key={cal.id}
+                  calendar={cal}
+                  checked={selected.includes(cal.id)}
+                  onChange={(on) => toggleCal(cal.id, on)}
+                />
+              ))}
+              <button
+                type="button"
+                disabled
+                className="rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground opacity-70"
+              >
+                ⭐ 전체 요약 (조회 전용)
+              </button>
+              {disabledCals
+                .filter((c) => c.isIcal)
+                .map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    disabled
+                    className="rounded-md border px-2 py-1 text-xs opacity-70"
+                  >
+                    {c.name} · 구독
+                  </button>
+                ))}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              선택됨:{" "}
+              {selectedCals.length
+                ? `${selectedCals.map((c) => TYPE_LABEL[c.type]).join(" · ")} (${selectedCals.length})`
+                : "없음"}
+            </p>
+          </div>
+
+          {mixed ? (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              투표·정원은 동호회/소모임에만, 업무 태그는 업무 캘린더에만 적용됩니다.
+            </p>
+          ) : null}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label htmlFor="title">제목</Label>
+              <Input
+                id="title"
+                className="mt-1"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="팀 회식"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="loc">장소</Label>
+              <Input
+                id="loc"
+                className="mt-1"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="합정 보드카페"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Switch
+                checked={multiDate}
+                onCheckedChange={(v) => {
+                  setMultiDate(Boolean(v));
+                }}
+                id="multi"
+              />
+              <Label htmlFor="multi">여러 날짜 동시 선택</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch checked={allDay} onCheckedChange={(v) => setAllDay(Boolean(v))} id="allday" />
+              <Label htmlFor="allday">종일</Label>
+            </div>
+          </div>
+
+          {!allDay ? (
+            <div className="flex gap-3">
+              <div className="flex-1">
+                <Label>시작</Label>
+                <Input type="time" className="mt-1" value={startH} onChange={(e) => setStartH(e.target.value)} />
+              </div>
+              <div className="flex-1">
+                <Label>종료</Label>
+                <Input type="time" className="mt-1" value={endH} onChange={(e) => setEndH(e.target.value)} />
+              </div>
+            </div>
+          ) : null}
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-medium">
+                {miniYear}년 {miniMonth}월
+              </p>
+              <div className="flex gap-1">
+                <Button type="button" size="xs" variant="outline" onClick={() => setMiniMonth((m) => Math.max(1, m - 1))}>
+                  이전
+                </Button>
+                <Button type="button" size="xs" variant="outline" onClick={() => setMiniMonth((m) => Math.min(12, m + 1))}>
+                  다음
+                </Button>
+              </div>
+            </div>
+            <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
+              {WEEKDAYS.map((d, i) => (
+                <div
+                  key={d}
+                  className={cn("font-medium", i === 0 && "text-[#FF4D4F]", i === 6 && "text-[#1890FF]")}
+                >
+                  {d}
+                </div>
+              ))}
+              {grid.map((cell) => {
+                const on = dates.includes(cell.dateKey);
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => toggleDate(cell.dateKey)}
+                    className={cn(
+                      "h-8 rounded text-xs",
+                      !cell.inMonth && "opacity-30",
+                      on ? "bg-blue-600 text-white" : "hover:bg-muted",
+                    )}
+                  >
+                    {Number(cell.dateKey.slice(8))}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {dates.map((d) => (
+                <span
+                  key={d}
+                  className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-800"
+                >
+                  {chipDateLabel(d)}
+                  <button type="button" onClick={() => setDates(dates.filter((x) => x !== d))}>
+                    ✕
+                  </button>
+                </span>
+              ))}
+            </div>
+            {multiDate && dates.length > 0 ? (
+              <div className="mt-2 space-y-1">
+                {dates.map((d) => (
+                  <div key={d} className="flex items-center gap-2 text-xs">
+                    <span className="w-28">{chipDateLabel(d)}</span>
+                    <Input
+                      type="time"
+                      className="h-7"
+                      value={dateTimes[d]?.start ?? startH}
+                      onChange={(e) =>
+                        setDateTimes((p) => ({
+                          ...p,
+                          [d]: { start: e.target.value, end: p[d]?.end ?? endH },
+                        }))
+                      }
+                    />
+                    <Input
+                      type="time"
+                      className="h-7"
+                      value={dateTimes[d]?.end ?? endH}
+                      onChange={(e) =>
+                        setDateTimes((p) => ({
+                          ...p,
+                          [d]: { start: p[d]?.start ?? startH, end: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          {holidayNote ? (
+            <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{holidayNote}</p>
+          ) : null}
+
+          <div className="rounded-lg border p-3">
+            <div className="flex items-center gap-2">
+              <Switch checked={lunarRecur} onCheckedChange={(v) => setLunarRecur(Boolean(v))} id="lunar" />
+              <Label htmlFor="lunar">🌙 음력 기준 반복</Label>
+            </div>
+            {lunarRecur ? (
+              <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                <label className="flex items-center gap-1">
+                  <input
+                    type="radio"
+                    checked={lunarYearly}
+                    onChange={() => setLunarYearly(true)}
+                  />
+                  매년 음력
+                </label>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="radio"
+                    checked={!lunarYearly}
+                    onChange={() => setLunarYearly(false)}
+                  />
+                  매월 음력
+                </label>
+                <label className="flex items-center gap-1">
+                  <Checkbox checked={includeLeap} onCheckedChange={(v) => setIncludeLeap(Boolean(v))} />
+                  윤달 포함
+                </label>
+                <p className="w-full text-muted-foreground">
+                  양력 인스턴스 {lunarExpanded.length}건
+                  {dates[0] ? ` · 기준 ${getLunar(dates[0])?.label}` : ""}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">양력 반복은 선택한 날짜 칩만 생성됩니다.</p>
+            )}
+          </div>
+
+          {showPoll ? (
+            <div className="space-y-2 rounded-lg border p-3">
+              <div className="flex items-center gap-2">
+                <Switch checked={hasPoll} onCheckedChange={(v) => setHasPoll(Boolean(v))} id="poll" />
+                <Label htmlFor="poll">참석 투표 · 정원 · 대기자</Label>
+              </div>
+              {hasPoll ? (
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <Label>정원 N</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      className="mt-1"
+                      value={capacity}
+                      onChange={(e) => setCapacity(Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="flex flex-col justify-end gap-2">
+                    <label className="flex items-center gap-2 text-xs">
+                      <Checkbox checked={waitlist} onCheckedChange={(v) => setWaitlist(Boolean(v))} />
+                      초과는 대기
+                    </label>
+                    <label className="flex items-center gap-2 text-xs">
+                      <Checkbox checked={guest} onCheckedChange={(v) => setGuest(Boolean(v))} />
+                      +1명 동반
+                    </label>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {showWork ? (
+            <div className="space-y-2 rounded-lg border p-3">
+              <p className="text-sm font-medium">업무 태그</p>
+              <div className="flex flex-wrap gap-1">
+                {(Object.keys(WORK_TYPE_LABEL) as WorkType[]).map((w) => (
+                  <Button
+                    key={w}
+                    type="button"
+                    size="xs"
+                    variant={workType === w ? "default" : "outline"}
+                    onClick={() => setWorkType(workType === w ? "" : w)}
+                  >
+                    {WORK_TYPE_LABEL[w]}
+                  </Button>
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <Switch checked={busy} onCheckedChange={(v) => setBusy(Boolean(v))} />
+                비공개 처리 — 팀원에게는 ‘바쁨’만
+              </label>
+            </div>
+          ) : null}
+
+          {showKye ? (
+            <label className="flex items-center gap-2 rounded-lg border p-3 text-sm">
+              <Checkbox checked={kyeDay} onCheckedChange={(v) => setKyeDay(Boolean(v))} />
+              곗날 하이라이트
+            </label>
+          ) : null}
+
+          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            취소
+          </Button>
+          <Button type="button" className="bg-[#1677FF] text-white hover:bg-[#1677FF]/90" disabled={saving} onClick={submit}>
+            {ctaLabel(effectiveDates.length, selected.length)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CalendarCheck({
+  calendar,
+  checked,
+  onChange,
+}: {
+  calendar: Calendar;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const badge =
+    calendar.type === "ICAL"
+      ? MOBILE_BADGE.ALL
+      : MOBILE_BADGE[calendar.type as Exclude<CalendarType, "ICAL">];
+  return (
+    <label
+      className={cn(
+        "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs font-bold ring-2 ring-offset-1 transition",
+        checked ? "ring-[#1677FF]" : "opacity-70 ring-transparent",
+      )}
+      style={{
+        background: badge.bg,
+        color: badge.fg,
+        border: badge.border ? `1px solid ${badge.border}` : undefined,
+      }}
+    >
+      <Checkbox
+        checked={checked}
+        onCheckedChange={(v) => onChange(Boolean(v))}
+        className="border-white/70 data-checked:bg-white data-checked:text-black"
+      />
+      {calendar.name}
+    </label>
+  );
+}
+
+export { ALL_ID };

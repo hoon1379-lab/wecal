@@ -1,0 +1,443 @@
+import { applyRsvp, bulkCreate, nid } from "./events";
+import { isoOnDate } from "./korean-calendar";
+import type {
+  AppState,
+  AttendanceStatus,
+  BulkCreateRequest,
+  Calendar,
+  DuesRecord,
+} from "./types";
+
+const ME = "user_me";
+
+function seed(): AppState {
+  const members = [
+    { id: ME, name: "김뉴비", isMe: true },
+    { id: "user_hong", name: "홍길동" },
+    { id: "user_kim", name: "김철수" },
+    { id: "user_lee", name: "이영희" },
+    { id: "user_park", name: "박민수" },
+    { id: "user_choi", name: "최다은" },
+  ];
+
+  const calendars: Calendar[] = [
+    {
+      id: "cal_kye_01",
+      name: "삼총사 곗돈",
+      type: "KYE",
+      color: "#16a34a",
+      role: "OWNER",
+      canWrite: true,
+      isIcal: false,
+      memberIds: [ME, "user_hong", "user_kim", "user_lee"],
+      duesAmount: 50000,
+      kyeRecipientMonth: "2026-10",
+      kyeRecipientId: "user_hong",
+      kyeDay: 15,
+    },
+    {
+      id: "cal_club_01",
+      name: "서울 러닝 크루",
+      type: "CLUB",
+      color: "#ca8a04",
+      role: "ADMIN",
+      canWrite: true,
+      isIcal: false,
+      memberIds: [ME, "user_hong", "user_kim", "user_lee", "user_park", "user_choi"],
+      duesAmount: 10000,
+    },
+    {
+      id: "cal_small_board_01",
+      name: "보드게임 4인",
+      type: "SMALL",
+      color: "#ea580c",
+      role: "OWNER",
+      canWrite: true,
+      isIcal: false,
+      memberIds: [ME, "user_hong", "user_kim", "user_lee"],
+    },
+    {
+      id: "cal_work_team_01",
+      name: "프로덕트 TF",
+      type: "WORK",
+      color: "#7c3aed",
+      role: "MEMBER",
+      canWrite: true,
+      isIcal: false,
+      memberIds: [ME, "user_hong", "user_kim", "user_lee"],
+    },
+    {
+      id: "cal_ical_google_01",
+      name: "Google 휴가 (읽기)",
+      type: "ICAL",
+      color: "#64748b",
+      role: "VIEWER",
+      canWrite: false,
+      isIcal: true,
+      memberIds: [ME],
+      icalUrl: "webcal://calendar.google.com/example/wecal.ics",
+    },
+    {
+      id: "cal_hr_readonly",
+      name: "인사팀",
+      type: "WORK",
+      color: "#9333ea",
+      role: "VIEWER",
+      canWrite: false,
+      isIcal: false,
+      memberIds: [ME, "user_hong"],
+    },
+  ];
+
+  const events: AppState["events"] = [
+    {
+      id: "evt_wfh_06",
+      calendarId: "cal_work_team_01",
+      title: "재택근무 (Remote)",
+      startTime: isoOnDate("2026-10-06", 9),
+      endTime: isoOnDate("2026-10-06", 18),
+      isAllDay: true,
+      workType: "WORK_FROM_HOME",
+      visibility: "PUBLIC",
+      hasPoll: false,
+      createdBy: ME,
+    },
+    {
+      id: "evt_wfh_08",
+      calendarId: "cal_work_team_01",
+      title: "재택근무 (Remote)",
+      startTime: isoOnDate("2026-10-08", 9),
+      endTime: isoOnDate("2026-10-08", 18),
+      isAllDay: true,
+      workType: "WORK_FROM_HOME",
+      visibility: "PUBLIC",
+      hasPoll: false,
+      createdBy: ME,
+    },
+    {
+      id: "evt_run_10",
+      calendarId: "cal_club_01",
+      title: "한강 정기런",
+      startTime: isoOnDate("2026-10-10", 7),
+      endTime: isoOnDate("2026-10-10", 9),
+      isAllDay: false,
+      location: "여의도 공원",
+      workType: null,
+      visibility: "PUBLIC",
+      hasPoll: true,
+      pollId: "poll_run_10",
+      capacityLimit: 8,
+      allowWaitlist: true,
+      allowGuest: true,
+      createdBy: ME,
+    },
+    {
+      id: "evt_cap_11",
+      calendarId: "cal_club_01",
+      title: "나이트런 (정원 2)",
+      startTime: isoOnDate("2026-10-11", 20),
+      endTime: isoOnDate("2026-10-11", 21, 30),
+      isAllDay: false,
+      location: "반포 한강공원",
+      workType: null,
+      visibility: "PUBLIC",
+      hasPoll: true,
+      pollId: "poll_cap_11",
+      capacityLimit: 2,
+      allowWaitlist: true,
+      allowGuest: false,
+      createdBy: ME,
+    },
+    {
+      id: "evt_kye_15",
+      calendarId: "cal_kye_01",
+      title: "10월 곗날 · 홍길동 수령",
+      startTime: isoOnDate("2026-10-15", 19),
+      endTime: isoOnDate("2026-10-15", 21),
+      isAllDay: false,
+      location: "마포 삼겹살",
+      workType: null,
+      visibility: "PUBLIC",
+      hasPoll: true,
+      pollId: "poll_kye_15",
+      isKyeDay: true,
+      createdBy: ME,
+    },
+    {
+      id: "evt_board_09",
+      calendarId: "cal_small_board_01",
+      title: "한글날 보드게임",
+      startTime: isoOnDate("2026-10-09", 14),
+      endTime: isoOnDate("2026-10-09", 18),
+      isAllDay: false,
+      location: "합정 보드카페",
+      workType: null,
+      visibility: "PUBLIC",
+      hasPoll: true,
+      pollId: "poll_board_09",
+      capacityLimit: 4,
+      allowWaitlist: false,
+      allowGuest: false,
+      createdBy: ME,
+    },
+    {
+      id: "evt_busy_14",
+      calendarId: "cal_work_team_01",
+      title: "임원 보고 준비",
+      startTime: isoOnDate("2026-10-14", 14),
+      endTime: isoOnDate("2026-10-14", 16),
+      isAllDay: false,
+      workType: "MEETING",
+      visibility: "BUSY",
+      hasPoll: false,
+      createdBy: "user_hong",
+    },
+    {
+      id: "evt_field_14",
+      calendarId: "cal_work_team_01",
+      title: "고객사 외근",
+      startTime: isoOnDate("2026-10-14", 10),
+      endTime: isoOnDate("2026-10-14", 12),
+      isAllDay: false,
+      workType: "FIELD",
+      visibility: "PUBLIC",
+      hasPoll: false,
+      createdBy: "user_kim",
+    },
+    {
+      id: "evt_club_overlap",
+      calendarId: "cal_club_01",
+      title: "코스 답사",
+      startTime: isoOnDate("2026-10-14", 14),
+      endTime: isoOnDate("2026-10-14", 16),
+      isAllDay: false,
+      location: "남산",
+      workType: null,
+      visibility: "PUBLIC",
+      hasPoll: false,
+      createdBy: ME,
+    },
+    {
+      id: "evt_ical_20",
+      calendarId: "cal_ical_google_01",
+      title: "개인 연차 (iCal)",
+      startTime: isoOnDate("2026-10-20", 9),
+      endTime: isoOnDate("2026-10-20", 18),
+      isAllDay: true,
+      workType: "LEAVE",
+      visibility: "PUBLIC",
+      hasPoll: false,
+      createdBy: "ical",
+    },
+    {
+      id: "evt_vote_today",
+      calendarId: "cal_club_01",
+      title: "주말 코스 투표 마감",
+      startTime: isoOnDate("2026-10-09", 18),
+      endTime: isoOnDate("2026-10-09", 21),
+      isAllDay: false,
+      visibility: "PUBLIC",
+      hasPoll: true,
+      pollId: "poll_today_vote",
+      capacityLimit: 10,
+      allowWaitlist: true,
+      allowGuest: true,
+      createdBy: ME,
+    },
+  ];
+
+  const responses: AppState["responses"] = [
+    { pollId: "poll_cap_11", eventId: "evt_cap_11", userId: ME, status: "CONFIRMED", guestCount: 0 },
+    {
+      pollId: "poll_cap_11",
+      eventId: "evt_cap_11",
+      userId: "user_hong",
+      status: "CONFIRMED",
+      guestCount: 0,
+    },
+    {
+      pollId: "poll_cap_11",
+      eventId: "evt_cap_11",
+      userId: "user_kim",
+      status: "WAITLIST",
+      guestCount: 0,
+    },
+    {
+      pollId: "poll_run_10",
+      eventId: "evt_run_10",
+      userId: ME,
+      status: "CONFIRMED",
+      guestCount: 1,
+    },
+    {
+      pollId: "poll_run_10",
+      eventId: "evt_run_10",
+      userId: "user_lee",
+      status: "DECLINED",
+      guestCount: 0,
+    },
+    {
+      pollId: "poll_board_09",
+      eventId: "evt_board_09",
+      userId: ME,
+      status: "CONFIRMED",
+      guestCount: 0,
+    },
+    {
+      pollId: "poll_board_09",
+      eventId: "evt_board_09",
+      userId: "user_hong",
+      status: "CONFIRMED",
+      guestCount: 0,
+    },
+    {
+      pollId: "poll_today_vote",
+      eventId: "evt_vote_today",
+      userId: "user_hong",
+      status: "CONFIRMED",
+      guestCount: 0,
+    },
+  ];
+
+  const dues: DuesRecord[] = [
+    { calendarId: "cal_kye_01", month: "2026-10", userId: ME, paid: true, amount: 50000, matchedFrom: "CSV" },
+    { calendarId: "cal_kye_01", month: "2026-10", userId: "user_hong", paid: true, amount: 50000, matchedFrom: "SMS" },
+    { calendarId: "cal_kye_01", month: "2026-10", userId: "user_kim", paid: false, amount: 50000 },
+    { calendarId: "cal_kye_01", month: "2026-10", userId: "user_lee", paid: false, amount: 50000 },
+    { calendarId: "cal_club_01", month: "2026-10", userId: ME, paid: true, amount: 10000 },
+    { calendarId: "cal_club_01", month: "2026-10", userId: "user_hong", paid: true, amount: 10000 },
+    { calendarId: "cal_club_01", month: "2026-10", userId: "user_kim", paid: false, amount: 10000 },
+    { calendarId: "cal_club_01", month: "2026-10", userId: "user_lee", paid: true, amount: 10000 },
+    { calendarId: "cal_club_01", month: "2026-10", userId: "user_park", paid: false, amount: 10000 },
+    { calendarId: "cal_club_01", month: "2026-10", userId: "user_choi", paid: true, amount: 10000 },
+  ];
+
+  return {
+    currentUserId: ME,
+    members,
+    calendars,
+    events,
+    responses,
+    dues,
+    notifications: [
+      {
+        id: "ntf_seed",
+        channel: "KAKAO",
+        calendarId: "cal_kye_01",
+        createdAt: "2026-10-12T09:00:00+09:00",
+        title: "회비 D-3",
+        message:
+          "📢 [계모임 알림] 이번 달 회비(5만원) 입금일입니다. 잊지 말고 송금해 주세요!",
+      },
+    ],
+    settings: { showLunar: true },
+  };
+}
+
+let state: AppState = seed();
+
+export function getState(): AppState {
+  return structuredClone(state);
+}
+
+export function resetState() {
+  state = seed();
+  return getState();
+}
+
+export function setState(next: AppState) {
+  state = next;
+}
+
+export function bulkCreateFromRequest(req: BulkCreateRequest) {
+  const result = bulkCreate(state, req, state.currentUserId);
+  if (result.response.created_count > 0) state = result.state;
+  return result;
+}
+
+export function rsvp(eventId: string, status: AttendanceStatus, guestCount = 0) {
+  const result = applyRsvp(state, eventId, state.currentUserId, status, guestCount);
+  if (!result.error) state = result.state;
+  return result;
+}
+
+export function poke(calendarId: string, userId: string) {
+  const cal = state.calendars.find((c) => c.id === calendarId);
+  const member = state.members.find((m) => m.id === userId);
+  if (!cal || !member) return { error: "대상을 찾을 수 없습니다" };
+  const msg = `💌 총무님이 회비 확인을 기다리고 있어요! [원클릭 송금하기] (${member.name})`;
+  state = {
+    ...state,
+    notifications: [
+      {
+        id: nid("ntf"),
+        channel: "KAKAO",
+        calendarId,
+        createdAt: new Date().toISOString(),
+        title: "콕 찌르기",
+        message: msg,
+      },
+      ...state.notifications,
+    ],
+  };
+  return { message: msg };
+}
+
+export function markPaid(calendarId: string, userId: string, source: string) {
+  const month = "2026-10";
+  state = {
+    ...state,
+    dues: state.dues.map((d) =>
+      d.calendarId === calendarId && d.userId === userId && d.month === month
+        ? { ...d, paid: true, matchedFrom: source }
+        : d,
+    ),
+  };
+}
+
+export function matchNamesToMembers(names: string[]) {
+  return state.members.filter((m) =>
+    names.some((n) => m.name.replace(/\s/g, "").includes(n.replace(/\s/g, "")) || n.includes(m.name)),
+  );
+}
+
+export function inviteMember(calendarId: string, name: string) {
+  const cal = state.calendars.find((c) => c.id === calendarId);
+  if (!cal) return { error: "캘린더 없음" as const };
+  if (cal.type === "SMALL" && cal.memberIds.length >= 4) {
+    return { needsConvert: true as const, calendarId };
+  }
+  let member = state.members.find((m) => m.name === name);
+  if (!member) {
+    member = { id: nid("user"), name };
+    state = { ...state, members: [...state.members, member] };
+  }
+  if (cal.memberIds.includes(member.id)) return { error: "이미 멤버입니다" as const };
+  state = {
+    ...state,
+    calendars: state.calendars.map((c) =>
+      c.id === calendarId ? { ...c, memberIds: [...c.memberIds, member!.id] } : c,
+    ),
+  };
+  return { ok: true as const, member };
+}
+
+export function convertToClub(calendarId: string) {
+  const cal = state.calendars.find((c) => c.id === calendarId);
+  if (!cal) return { error: "캘린더 없음" };
+  if (cal.type !== "SMALL") return { error: "소모임만 전환할 수 있습니다" };
+  state = {
+    ...state,
+    calendars: state.calendars.map((c) =>
+      c.id === calendarId
+        ? { ...c, type: "CLUB", name: c.name.replace("4인", "클럽"), color: "#ca8a04" }
+        : c,
+    ),
+  };
+  return { ok: true, calendar: state.calendars.find((c) => c.id === calendarId) };
+}
+
+export function setShowLunar(showLunar: boolean) {
+  state = { ...state, settings: { showLunar } };
+  return state.settings;
+}

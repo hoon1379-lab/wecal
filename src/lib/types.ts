@@ -1,0 +1,193 @@
+export type CalendarType = "KYE" | "CLUB" | "SMALL" | "WORK" | "ICAL";
+
+export type WorkType =
+  | "FIELD"
+  | "TRIP"
+  | "WORK_FROM_HOME"
+  | "LEAVE"
+  | "MEETING";
+
+export type Visibility = "PUBLIC" | "BUSY";
+export type AttendanceStatus = "CONFIRMED" | "WAITLIST" | "DECLINED";
+export type Role = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
+
+export interface Member {
+  id: string;
+  name: string;
+  isMe?: boolean;
+}
+
+export interface Calendar {
+  id: string;
+  name: string;
+  type: CalendarType;
+  color: string;
+  role: Role;
+  canWrite: boolean;
+  isIcal: boolean;
+  memberIds: string[];
+  duesAmount?: number;
+  kyeRecipientMonth?: string;
+  kyeRecipientId?: string;
+  kyeDay?: number;
+  icalUrl?: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  calendarId: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  isAllDay: boolean;
+  location?: string;
+  workType?: WorkType | null;
+  visibility: Visibility;
+  hasPoll: boolean;
+  pollId?: string;
+  capacityLimit?: number | null;
+  allowWaitlist?: boolean;
+  allowGuest?: boolean;
+  isKyeDay?: boolean;
+  bulkGroupId?: string;
+  crossPostGroupId?: string;
+  createdBy: string;
+  recurrenceNote?: string;
+}
+
+export interface PollResponse {
+  pollId: string;
+  eventId: string;
+  userId: string;
+  status: AttendanceStatus;
+  guestCount: number;
+}
+
+export interface DuesRecord {
+  calendarId: string;
+  month: string;
+  userId: string;
+  paid: boolean;
+  amount: number;
+  matchedFrom?: string;
+}
+
+export interface AppNotification {
+  id: string;
+  channel: "KAKAO" | "PUSH";
+  message: string;
+  createdAt: string;
+  calendarId: string;
+  title: string;
+}
+
+export interface AppSettings {
+  showLunar: boolean;
+}
+
+export interface AppState {
+  currentUserId: string;
+  members: Member[];
+  calendars: Calendar[];
+  events: CalendarEvent[];
+  responses: PollResponse[];
+  dues: DuesRecord[];
+  notifications: AppNotification[];
+  settings: AppSettings;
+}
+
+export interface OccurrenceInput {
+  start_time: string;
+  end_time: string;
+}
+
+export interface CommonPayload {
+  title: string;
+  work_type?: WorkType | null;
+  is_all_day?: boolean;
+  has_poll?: boolean;
+  visibility?: Visibility;
+  location?: string;
+  capacity_limit?: number | null;
+  allow_waitlist?: boolean;
+  allow_guest?: boolean;
+  is_kye_day?: boolean;
+}
+
+export interface TypeOverride {
+  work_type?: WorkType | null;
+  visibility?: Visibility;
+  has_poll?: boolean;
+  capacity_limit?: number | null;
+  allow_waitlist?: boolean;
+  allow_guest?: boolean;
+  is_kye_day?: boolean;
+}
+
+export interface BulkCreateRequest {
+  calendar_ids?: string[];
+  calendar_id?: string;
+  common_payload: CommonPayload;
+  type_overrides?: Record<string, TypeOverride>;
+  occurrences: OccurrenceInput[];
+}
+
+export interface BulkCreatedEvent {
+  id: string;
+  calendar_id: string;
+  date: string;
+  title: string;
+}
+
+export interface PartialFailure {
+  calendar_id: string;
+  reason: string;
+}
+
+export interface BulkCreateResponse {
+  success: boolean;
+  created_count: number;
+  cross_post_group_id: string | null;
+  bulk_group_id: string | null;
+  partial_failures: PartialFailure[];
+  events: BulkCreatedEvent[];
+}
+
+export const TYPE_DOT: Record<Exclude<CalendarType, "ICAL">, string> = {
+  KYE: "#22c55e",
+  CLUB: "#eab308",
+  SMALL: "#f97316",
+  WORK: "#8b5cf6",
+};
+
+export const TYPE_LABEL: Record<CalendarType, string> = {
+  KYE: "계모임",
+  CLUB: "동호회",
+  SMALL: "소모임",
+  WORK: "업무",
+  ICAL: "iCal",
+};
+
+export const WORK_TYPE_LABEL: Record<WorkType, string> = {
+  FIELD: "외근",
+  TRIP: "출장",
+  WORK_FROM_HOME: "재택",
+  LEAVE: "연차·휴가",
+  MEETING: "회의",
+};
+
+export const COLOR_SUNDAY = "#FF4D4F";
+export const COLOR_SATURDAY = "#1890FF";
+export const COLOR_WEEKDAY = "#1F2328";
+export const COLOR_LUNAR = "#8C8C8C";
+
+export const MOBILE_BADGE: Record<
+  "ALL" | Exclude<CalendarType, "ICAL">,
+  { bg: string; fg: string; border?: string }
+> = {
+  ALL: { bg: "#2D3748", fg: "#ffffff" },
+  KYE: { bg: "#135D84", fg: "#ffffff" },
+  CLUB: { bg: "#000000", fg: "#ffffff" },
+  SMALL: { bg: "#ffffff", fg: "#111111", border: "#2E7D32" },
+  WORK: { bg: "#D95C1C", fg: "#ffffff" },
+};

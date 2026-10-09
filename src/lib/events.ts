@@ -1,0 +1,294 @@
+import { eventDateKey } from "./korean-calendar";
+import type {
+  AppState,
+  AttendanceStatus,
+  BulkCreateRequest,
+  BulkCreateResponse,
+  Calendar,
+  CalendarEvent,
+  CalendarType,
+  CommonPayload,
+  PartialFailure,
+  PollResponse,
+  TypeOverride,
+} from "./types";
+
+export function nid(prefix: string) {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function writableCalendars(state: AppState) {
+  return state.calendars.filter((c) => c.canWrite && !c.isIcal && c.type !== "ICAL");
+}
+
+export function mergePayload(
+  common: CommonPayload,
+  override?: TypeOverride,
+): CommonPayload {
+  return { ...common, ...override };
+}
+
+export function shouldAttachPoll(calendar: Calendar, payload: CommonPayload) {
+  if (calendar.type === "WORK" || calendar.type === "ICAL") return false;
+  return Boolean(payload.has_poll);
+}
+
+export function applyTypeRules(calendar: Calendar, payload: CommonPayload): CommonPayload {
+  const next = { ...payload };
+  if (calendar.type !== "WORK") {
+    next.work_type = null;
+    if (next.visibility === "BUSY") next.visibility = "PUBLIC";
+  }
+  if (calendar.type === "WORK" || calendar.type === "ICAL") {
+    next.has_poll = false;
+    next.capacity_limit = null;
+    next.allow_waitlist = false;
+    next.allow_guest = false;
+  }
+  if (calendar.type !== "KYE") next.is_kye_day = false;
+  if (calendar.type === "SMALL" && next.capacity_limit == null) {
+    next.capacity_limit = 4;
+  }
+  return next;
+}
+
+export function bulkCreate(
+  state: AppState,
+  req: BulkCreateRequest,
+  actorId: string,
+): { state: AppState; response: BulkCreateResponse; status: number } {
+  const calendarIds = [
+    ...new Set(
+      [...(req.calendar_ids ?? []), ...(req.calendar_id ? [req.calendar_id] : [])].filter(
+        Boolean,
+      ),
+    ),
+  ];
+  const occurrences = req.occurrences ?? [];
+  const failures: PartialFailure[] = [];
+
+  if (calendarIds.length === 0) {
+    return {
+      state,
+      status: 400,
+      response: {
+        success: false,
+        created_count: 0,
+        cross_post_group_id: null,
+        bulk_group_id: null,
+        partial_failures: [{ calendar_id: "", reason: "캘린더를 1개 이상 선택해 주세요" }],
+        events: [],
+      },
+    };
+  }
+  if (occurrences.length === 0) {
+    return {
+      state,
+      status: 400,
+      response: {
+        success: false,
+        created_count: 0,
+        cross_post_group_id: null,
+        bulk_group_id: null,
+        partial_failures: [{ calendar_id: "", reason: "날짜를 1개 이상 선택해 주세요" }],
+        events: [],
+      },
+    };
+  }
+
+  const crossPostGroupId = nid("xpost");
+  const bulkGroupId = nid("bulk");
+  const created: CalendarEvent[] = [];
+  const createdResponses: PollResponse[] = [];
+
+  for (const calendarId of calendarIds) {
+    const calendar = state.calendars.find((c) => c.id === calendarId);
+    if (!calendar) {
+      failures.push({ calendar_id: calendarId, reason: "캘린더를 찾을 수 없습니다" });
+      continue;
+    }
+    if (calendar.isIcal || calendar.type === "ICAL") {
+      failures.push({ calendar_id: calendarId, reason: "iCal 구독은 등록 대상이 아닙니다" });
+      continue;
+    }
+    if (!calendar.canWrite) {
+      failures.push({ calendar_id: calendarId, reason: "권한 없음" });
+      continue;
+    }
+    const merged = applyTypeRules(
+      calendar,
+      mergePayload(req.common_payload, req.type_overrides?.[calendarId]),
+    );
+    for (const occ of occurrences) {
+      const eventId = nid("evt");
+      const hasPoll = shouldAttachPoll(calendar, merged);
+      const pollId = hasPoll ? nid("poll") : undefined;
+      created.push({
+        id: eventId,
+        calendarId,
+        title: merged.title,
+        startTime: occ.start_time,
+        endTime: occ.end_time,
+        isAllDay: Boolean(merged.is_all_day),
+        location: merged.location,
+        workType: merged.work_type ?? null,
+        visibility: merged.visibility ?? "PUBLIC",
+        hasPoll,
+        pollId,
+        capacityLimit: merged.capacity_limit ?? null,
+        allowWaitlist: Boolean(merged.allow_waitlist),
+        allowGuest: Boolean(merged.allow_guest),
+        isKyeDay: Boolean(merged.is_kye_day),
+        bulkGroupId,
+        crossPostGroupId,
+        createdBy: actorId,
+      });
+    }
+  }
+
+  const next: AppState = {
+    ...state,
+    events: [...state.events, ...created],
+    responses: [...state.responses, ...createdResponses],
+  };
+
+  const response: BulkCreateResponse = {
+    success: created.length > 0,
+    created_count: created.length,
+    cross_post_group_id: created.length > 0 ? crossPostGroupId : null,
+    bulk_group_id: created.length > 0 ? bulkGroupId : null,
+    partial_failures: failures,
+    events: created.map((e) => ({
+      id: e.id,
+      calendar_id: e.calendarId,
+      date: eventDateKey(e.startTime),
+      title: e.title,
+    })),
+  };
+  const status = created.length === 0 ? 400 : failures.length > 0 ? 207 : 201;
+  return { state: next, response, status };
+}
+
+export function confirmedSeats(event: CalendarEvent, responses: PollResponse[]) {
+  return responses
+    .filter((r) => r.eventId === event.id && r.status === "CONFIRMED")
+    .reduce((sum, r) => sum + 1 + (r.guestCount ?? 0), 0);
+}
+
+export function applyRsvp(
+  state: AppState,
+  eventId: string,
+  userId: string,
+  status: AttendanceStatus,
+  guestCount = 0,
+): { state: AppState; error?: string; promoted?: PollResponse } {
+  const event = state.events.find((e) => e.id === eventId);
+  if (!event) return { state, error: "일정을 찾을 수 없습니다" };
+  if (!event.hasPoll || !event.pollId) return { state, error: "투표가 없는 일정입니다" };
+
+  const others = state.responses.filter((r) => !(r.eventId === eventId && r.userId === userId));
+  let nextStatus = status;
+  if (status === "CONFIRMED" && event.capacityLimit) {
+    const used = confirmedSeats(event, others);
+    const need = 1 + guestCount;
+    if (used + need > event.capacityLimit) {
+      if (event.allowWaitlist) nextStatus = "WAITLIST";
+      else return { state, error: "정원이 가득 찼습니다" };
+    }
+  }
+
+  const row: PollResponse = {
+    pollId: event.pollId,
+    eventId,
+    userId,
+    status: nextStatus,
+    guestCount: nextStatus === "CONFIRMED" ? guestCount : 0,
+  };
+  let responses = [...others, row];
+  let promoted: PollResponse | undefined;
+  let notifications = state.notifications;
+
+  if (status === "DECLINED") {
+    const waitlist = responses
+      .filter((r) => r.eventId === eventId && r.status === "WAITLIST")
+      .sort((a, b) => a.userId.localeCompare(b.userId));
+    const first = waitlist[0];
+    if (first && event.capacityLimit) {
+      const used = confirmedSeats(
+        event,
+        responses.filter((r) => r !== first),
+      );
+      const need = 1 + first.guestCount;
+      if (used + need <= event.capacityLimit) {
+        promoted = { ...first, status: "CONFIRMED" };
+        responses = responses.map((r) => (r === first ? promoted! : r));
+        const member = state.members.find((m) => m.id === first.userId);
+        notifications = [
+          {
+            id: nid("ntf"),
+            channel: "PUSH",
+            calendarId: event.calendarId,
+            createdAt: new Date().toISOString(),
+            title: "대기 승격",
+            message: `🎉 취소자가 발생하여 이번 정기 모임 [참석 확정]으로 승격되었습니다! (${member?.name ?? ""})`,
+          },
+          ...notifications,
+        ];
+      }
+    }
+  }
+
+  return { state: { ...state, responses, notifications }, promoted };
+}
+
+export function displayTitle(
+  event: CalendarEvent,
+  viewerId: string,
+  calendarType: CalendarType,
+) {
+  if (calendarType === "WORK" && event.visibility === "BUSY" && event.createdBy !== viewerId) {
+    return "바쁨";
+  }
+  return event.title;
+}
+
+export function overlaps(a: CalendarEvent, b: CalendarEvent) {
+  if (a.isAllDay || b.isAllDay) {
+    return eventDateKey(a.startTime) === eventDateKey(b.startTime);
+  }
+  return a.startTime < b.endTime && b.startTime < a.endTime;
+}
+
+export function conflictGroups(events: CalendarEvent[]) {
+  const flagged = new Set<string>();
+  for (let i = 0; i < events.length; i++) {
+    for (let j = i + 1; j < events.length; j++) {
+      const a = events[i];
+      const b = events[j];
+      if (!overlaps(a, b)) continue;
+      const sameCross =
+        a.crossPostGroupId &&
+        a.crossPostGroupId === b.crossPostGroupId &&
+        a.title === b.title &&
+        a.startTime === b.startTime;
+      if (sameCross) continue;
+      flagged.add(a.id);
+      flagged.add(b.id);
+    }
+  }
+  return flagged;
+}
+
+export function sameCrossPostSiblings(events: CalendarEvent[], event: CalendarEvent) {
+  if (!event.crossPostGroupId) return [];
+  return events.filter(
+    (e) =>
+      e.id !== event.id &&
+      e.crossPostGroupId === event.crossPostGroupId &&
+      e.startTime === event.startTime &&
+      e.title === event.title,
+  );
+}
+
+export const MEETING_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];
+export const POLL_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];

@@ -1,0 +1,733 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ALL_ID, EventModal } from "./event-modal";
+import { MonthView } from "./month-view";
+import { WeekView } from "./week-view";
+import { DuesPanel } from "./dues-panel";
+import { EventDetail } from "./event-detail";
+import { WidgetGallery } from "./widgets";
+import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
+import { eventDateKey, eventTimeLabel, monthTitle } from "@/lib/format";
+import {
+  addDays,
+  dateNumberColor,
+  getHoliday,
+  startOfWeek,
+  todayKey,
+  WEEKDAYS,
+  weekdayIndex,
+} from "@/lib/korean-calendar";
+import type { AppState, Calendar, CalendarEvent, CalendarType } from "@/lib/types";
+import { MOBILE_BADGE, TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export function WecalApp({ initial }: { initial: AppState }) {
+  const [state, setState] = useState(initial);
+  const [active, setActive] = useState(ALL_ID);
+  const [view, setView] = useState<"month" | "week">("month");
+  const [year, setYear] = useState(2026);
+  const [month, setMonth] = useState(10);
+  const [modal, setModal] = useState(false);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [layers, setLayers] = useState<Record<Exclude<CalendarType, "ICAL">, boolean>>({
+    KYE: true,
+    CLUB: true,
+    SMALL: true,
+    WORK: true,
+  });
+  const [hideIcal, setHideIcal] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"cal" | "vote" | "dues" | "group">("cal");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteName, setInviteName] = useState("박민수");
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [convertId, setConvertId] = useState<string | null>(null);
+  const today = todayKey();
+  const weekAnchor = `${year}-${String(month).padStart(2, "0")}-09`;
+
+  const calendarsById = useMemo(
+    () => new Map(state.calendars.map((c) => [c.id, c])),
+    [state.calendars],
+  );
+
+  const visibleCalendars = state.calendars.filter((c) => {
+    if (active !== ALL_ID) return c.id === active;
+    if (c.type === "ICAL") return !hideIcal;
+    return layers[c.type];
+  });
+  const visibleIds = new Set(visibleCalendars.map((c) => c.id));
+  const visibleEvents = state.events.filter((e) => visibleIds.has(e.calendarId));
+  const conflicts = conflictGroups(visibleEvents);
+  const selectedEvent = selectedEventId
+    ? (state.events.find((e) => e.id === selectedEventId) ?? null)
+    : null;
+
+  const activeCal = state.calendars.find((c) => c.id === active);
+  const showDues =
+    activeCal &&
+    (activeCal.type === "KYE" || activeCal.type === "CLUB") &&
+    (activeCal.role === "OWNER" || activeCal.role === "ADMIN" || activeCal.type === "KYE");
+
+  const briefing = useMemo(() => briefingText(state, today), [state, today]);
+
+  const freeSlots = useMemo(() => {
+    if (activeCal?.type !== "SMALL") return [];
+    return suggestFree(state, activeCal, weekAnchor);
+  }, [state, activeCal, weekAnchor]);
+
+  function shiftMonth(delta: number) {
+    const d = new Date(Date.UTC(year, month - 1 + delta, 1));
+    setYear(d.getUTCFullYear());
+    setMonth(d.getUTCMonth() + 1);
+  }
+
+  async function invite() {
+    if (!activeCal) return;
+    const res = await fetch(`/api/v1/calendars/${activeCal.id}/invite`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: inviteName }),
+    });
+    const json = await res.json();
+    if (json.state) setState(json.state);
+    if (json.needsConvert) {
+      setConvertId(activeCal.id);
+      setConvertOpen(true);
+      setInviteOpen(false);
+      return;
+    }
+    if (json.error) toast.error(json.error);
+    else toast.success(`${json.member.name}님을 초대했습니다.`);
+    setInviteOpen(false);
+  }
+
+  async function convert() {
+    if (!convertId) return;
+    const res = await fetch(`/api/v1/calendars/${convertId}/convert`, { method: "POST" });
+    const json = await res.json();
+    if (json.state) setState(json.state);
+    toast.success("동호회 모드로 무료 전환되었습니다. 이제 5명 이상 초대할 수 있습니다.");
+    setConvertOpen(false);
+    if (inviteName) {
+      await fetch(`/api/v1/calendars/${convertId}/invite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: inviteName }),
+      })
+        .then((r) => r.json())
+        .then((j) => {
+          if (j.state) setState(j.state);
+        });
+    }
+  }
+
+  const workToday = state.events.filter(
+    (e) =>
+      e.calendarId === "cal_work_team_01" &&
+      eventDateKey(e.startTime) === today &&
+      e.workType,
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
+      <EventModal
+        open={modal}
+        onOpenChange={setModal}
+        state={state}
+        activeCalendarId={active}
+        onCreated={(s) => setState(s)}
+      />
+      <AlertDialog open={convertOpen} onOpenChange={setConvertOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>동호회 모드로 무료 전환</AlertDialogTitle>
+            <AlertDialogDescription>
+              소모임은 최대 4명입니다. 더 큰 모임 관리가 가능한 동호회 모드로 무료 전환
+              하시겠습니까?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogAction onClick={convert}>전환하기</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Mobile */}
+      <div className="lg:hidden">
+        <header className="sticky top-0 z-20 space-y-2 border-b bg-white px-3 py-3">
+          <div className="flex items-center justify-between">
+            <h1 className="text-base font-bold">WeCal</h1>
+            <div className="flex rounded-lg bg-zinc-100 p-0.5 text-xs">
+              <button
+                className={cn("rounded-md px-2 py-1", view === "month" && "bg-white shadow")}
+                onClick={() => setView("month")}
+              >
+                월간
+              </button>
+              <button
+                className={cn("rounded-md px-2 py-1", view === "week" && "bg-white shadow")}
+                onClick={() => setView("week")}
+              >
+                주간
+              </button>
+            </div>
+          </div>
+          <div className="flex gap-1 overflow-x-auto pb-1">
+            <SheetBadge id={ALL_ID} label="⭐ 전체" kind="ALL" active={active} onClick={setActive} />
+            {state.calendars
+              .filter((c) => !c.isIcal)
+              .map((c) => (
+                <SheetBadge
+                  key={c.id}
+                  id={c.id}
+                  label={c.name}
+                  kind={c.type === "ICAL" ? "ALL" : c.type}
+                  active={active}
+                  onClick={setActive}
+                />
+              ))}
+          </div>
+        </header>
+        {mobileTab === "cal" ? (
+          <div className="space-y-3 p-3 pb-24 text-[12px]">
+            <WeekStrip today={today} />
+            <p className="text-[11px] text-muted-foreground">{briefing}</p>
+            {view === "month" ? (
+              <MonthView
+                year={year}
+                month={month}
+                today={today}
+                state={state}
+                events={visibleEvents}
+                calendarsById={calendarsById}
+                showLunar={state.settings.showLunar}
+                onSelectEvent={(e) => setSelectedEventId(e.id)}
+                onPickDate={() => setModal(true)}
+              />
+            ) : (
+              <WeekView
+                anchor={weekAnchor}
+                today={today}
+                state={state}
+                events={visibleEvents}
+                calendarsById={calendarsById}
+                showLunar={state.settings.showLunar}
+                onSelectEvent={(e) => setSelectedEventId(e.id)}
+              />
+            )}
+            {selectedEvent ? (
+              <EventDetail
+                event={selectedEvent}
+                calendar={calendarsById.get(selectedEvent.calendarId)!}
+                state={state}
+                onState={setState}
+                onClose={() => setSelectedEventId(null)}
+              />
+            ) : null}
+            <Button className="w-full bg-[#1677FF]" onClick={() => setModal(true)}>
+              + 일정 일괄 등록
+            </Button>
+          </div>
+        ) : null}
+        {mobileTab === "vote" ? (
+          <div className="space-y-2 p-3 pb-24">
+            {visibleEvents
+              .filter((e) => e.hasPoll)
+              .map((e) => (
+                <EventCard key={e.id} event={e} state={state} calendarsById={calendarsById} onOpen={(ev) => setSelectedEventId(ev.id)} />
+              ))}
+          </div>
+        ) : null}
+        {mobileTab === "dues" ? (
+          <div className="p-3 pb-24">
+            {activeCal && (activeCal.type === "KYE" || activeCal.type === "CLUB") ? (
+              <DuesPanel state={state} calendar={activeCal} onState={setState} />
+            ) : (
+              <p className="text-sm text-muted-foreground">계모임 또는 동호회 시트를 선택하세요.</p>
+            )}
+          </div>
+        ) : null}
+        {mobileTab === "group" ? (
+          <GroupPanel
+            state={state}
+            activeCal={activeCal}
+            freeSlots={freeSlots}
+            workToday={workToday}
+            onInvite={() => setInviteOpen(true)}
+          />
+        ) : null}
+        <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-4 border-t bg-white text-xs">
+          {(
+            [
+              ["cal", "달력"],
+              ["vote", "투표"],
+              ["dues", "회비"],
+              ["group", "모임"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              className={cn("py-3", mobileTab === id && "font-bold text-[#1677FF]")}
+              onClick={() => setMobileTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* Desktop */}
+      <div className="hidden min-h-screen lg:grid lg:grid-cols-[240px_1fr_288px]">
+        <aside className="border-r bg-white p-4">
+          <p className="text-lg font-black tracking-tight">WeCal</p>
+          <p className="text-xs text-muted-foreground">모임·그룹 특화 공유 캘린더</p>
+          <nav className="mt-6 space-y-1">
+            <SideItem
+              active={active === ALL_ID}
+              onClick={() => setActive(ALL_ID)}
+              label="⭐ 전체 요약 / All"
+              hint="조회 전용"
+            />
+            {(["CLUB", "KYE", "SMALL", "WORK"] as CalendarType[]).map((type) => (
+              <div key={type} className="pt-3">
+                <p className="px-2 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                  {TYPE_LABEL[type]}
+                </p>
+                {state.calendars
+                  .filter((c) => c.type === type)
+                  .map((c) => (
+                    <SideItem
+                      key={c.id}
+                      active={active === c.id}
+                      onClick={() => setActive(c.id)}
+                      label={c.name}
+                      color={c.color}
+                      hint={c.canWrite ? undefined : "읽기 전용"}
+                    />
+                  ))}
+              </div>
+            ))}
+            <div className="pt-3">
+              <p className="px-2 text-[10px] font-semibold text-muted-foreground">iCal 구독</p>
+              {state.calendars
+                .filter((c) => c.isIcal)
+                .map((c) => (
+                  <SideItem
+                    key={c.id}
+                    active={active === c.id}
+                    onClick={() => setActive(c.id)}
+                    label={c.name}
+                    color={c.color}
+                    hint="등록 불가"
+                  />
+                ))}
+            </div>
+          </nav>
+          <label className="mt-6 flex items-center gap-2 px-2 text-xs">
+            <Switch
+              checked={state.settings.showLunar}
+              onCheckedChange={async (v) => {
+                const showLunar = Boolean(v);
+                setState({ ...state, settings: { showLunar } });
+                await fetch("/api/v1/settings", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ showLunar }),
+                });
+              }}
+            />
+            음력 표기
+          </label>
+        </aside>
+
+        <main className="min-w-0 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold">
+                {active === ALL_ID ? "전체 요약" : activeCal?.name}
+              </h2>
+              <p className="text-xs text-muted-foreground">{briefing}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex rounded-lg border bg-white p-0.5 text-sm">
+                <button
+                  className={cn("rounded-md px-3 py-1", view === "month" && "bg-zinc-900 text-white")}
+                  onClick={() => setView("month")}
+                >
+                  월간(기본)
+                </button>
+                <button
+                  className={cn("rounded-md px-3 py-1", view === "week" && "bg-zinc-900 text-white")}
+                  onClick={() => setView("week")}
+                >
+                  주간
+                </button>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => shiftMonth(-1)}>
+                이전
+              </Button>
+              <span className="text-sm font-semibold">{monthTitle(year, month)}</span>
+              <Button variant="outline" size="sm" onClick={() => shiftMonth(1)}>
+                다음
+              </Button>
+              <Button className="bg-[#1677FF] text-white hover:bg-blue-600" onClick={() => setModal(true)}>
+                + 일정 일괄 등록
+              </Button>
+            </div>
+          </div>
+
+          {active === ALL_ID ? (
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+              {(Object.keys(layers) as Array<keyof typeof layers>).map((k) => (
+                <label key={k} className="flex items-center gap-1">
+                  <Checkbox
+                    checked={layers[k]}
+                    onCheckedChange={(v) => setLayers({ ...layers, [k]: Boolean(v) })}
+                  />
+                  <span className="size-2 rounded-full" style={{ background: TYPE_DOT[k] }} />
+                  {TYPE_LABEL[k]}만 {layers[k] ? "보기" : "숨김"}
+                </label>
+              ))}
+              <label className="flex items-center gap-1">
+                <Checkbox checked={!hideIcal} onCheckedChange={(v) => setHideIcal(!v)} />
+                iCal 오버레이
+              </label>
+              {conflicts.size > 0 ? (
+                <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-900">
+                  ⚠️ 일정 겹침 {conflicts.size}건 (크로스포스트 복제는 제외)
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
+          {getHoliday(`${year}-${String(month).padStart(2, "0")}-09`) && month === 10 ? (
+            <p className="mt-2 text-xs text-[#FF4D4F]">오늘은 한글날입니다. 일·공휴일은 빨간색입니다.</p>
+          ) : null}
+
+          <div className="mt-4">
+            {view === "month" ? (
+              <MonthView
+                year={year}
+                month={month}
+                today={today}
+                state={state}
+                events={visibleEvents}
+                calendarsById={calendarsById}
+                showLunar={state.settings.showLunar}
+                onSelectEvent={(e) => setSelectedEventId(e.id)}
+                onPickDate={() => setModal(true)}
+              />
+            ) : (
+              <WeekView
+                anchor={weekAnchor}
+                today={today}
+                state={state}
+                events={visibleEvents}
+                calendarsById={calendarsById}
+                showLunar={state.settings.showLunar}
+                onSelectEvent={(e) => setSelectedEventId(e.id)}
+              />
+            )}
+          </div>
+
+          {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
+            <div className="mt-4">
+              <EventDetail
+                event={selectedEvent}
+                calendar={calendarsById.get(selectedEvent.calendarId)!}
+                state={state}
+                onState={setState}
+                onClose={() => setSelectedEventId(null)}
+              />
+            </div>
+          ) : null}
+
+          {activeCal?.type === "SMALL" ? (
+            <div className="mt-4 rounded-xl border bg-white p-4">
+              <div className="flex items-center justify-between">
+                <p className="font-semibold">모두 비는 시간 추천</p>
+                <Button size="sm" variant="outline" onClick={() => setInviteOpen(true)}>
+                  멤버 초대
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {activeCal.memberIds.length}/4명 오버레이
+              </p>
+              <ul className="mt-2 text-sm">
+                {freeSlots.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {activeCal?.type === "WORK" ? (
+            <div className="mt-4 rounded-xl border bg-white p-4 text-sm">
+              <p className="font-semibold">오늘의 팀 스케줄</p>
+              <p className="mt-1 text-muted-foreground">
+                {workToday.length
+                  ? workToday
+                      .map((e) => {
+                        const who = state.members.find((m) => m.id === e.createdBy)?.name;
+                        return `${e.workType ? WORK_TYPE_LABEL[e.workType] : ""}: ${who}`;
+                      })
+                      .join(" / ")
+                  : "오늘 등록된 업무 태그가 없습니다."}
+              </p>
+            </div>
+          ) : null}
+
+          <section className="mt-8">
+            <h3 className="mb-3 text-sm font-semibold">홈 위젯 미리보기</h3>
+            <WidgetGallery state={state} events={visibleEvents} />
+          </section>
+        </main>
+
+        <div className="border-l bg-[#F4F6F8] p-4">
+          {showDues && activeCal ? (
+            <DuesPanel state={state} calendar={activeCal} onState={setState} />
+          ) : (
+            <div className="rounded-xl border bg-white p-4 text-sm">
+              <p className="font-semibold">오늘 브리핑</p>
+              <p className="mt-2 text-muted-foreground">{briefing}</p>
+              {activeCal?.isIcal ? (
+                <p className="mt-3 text-xs">읽기 전용 iCal URL 오버레이입니다. 일정 등록 대상이 아닙니다.</p>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {inviteOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-white p-4">
+            <p className="font-semibold">멤버 초대</p>
+            <Label className="mt-3 block">이름</Label>
+            <Input className="mt-1" value={inviteName} onChange={(e) => setInviteName(e.target.value)} />
+            <div className="mt-3 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setInviteOpen(false)}>
+                취소
+              </Button>
+              <Button onClick={invite}>초대</Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SideItem({
+  active,
+  onClick,
+  label,
+  color,
+  hint,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  color?: string;
+  hint?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm",
+        active ? "bg-zinc-900 text-white" : "hover:bg-zinc-100",
+      )}
+    >
+      {color ? <span className="size-2 rounded-full" style={{ background: color }} /> : null}
+      <span className="truncate">{label}</span>
+      {hint ? <span className="ml-auto text-[10px] opacity-70">{hint}</span> : null}
+    </button>
+  );
+}
+
+function SheetBadge({
+  id,
+  label,
+  kind,
+  active,
+  onClick,
+}: {
+  id: string;
+  label: string;
+  kind: "ALL" | Exclude<CalendarType, "ICAL">;
+  active: string;
+  onClick: (id: string) => void;
+}) {
+  const style = MOBILE_BADGE[kind];
+  const on = active === id;
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(id)}
+      className={cn("shrink-0 rounded-md px-2 py-1 text-[11px] font-bold", on ? "ring-2 ring-offset-1 ring-blue-500" : "opacity-80")}
+      style={{ background: style.bg, color: style.fg, border: style.border ? `1px solid ${style.border}` : undefined }}
+    >
+      {label}
+    </button>
+  );
+}
+
+function WeekStrip({ today }: { today: string }) {
+  const start = startOfWeek(today);
+  const keys = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  return (
+    <div className="flex justify-between rounded-xl bg-white px-2 py-2">
+      {keys.map((k, i) => (
+        <div key={k} className="flex flex-col items-center text-[11px]">
+          <span style={{ color: dateNumberColor(k) }}>{WEEKDAYS[i]}</span>
+          <span
+            className={cn(
+              "mt-1 flex size-7 items-center justify-center rounded-full font-bold",
+              k === today && "bg-[#1677FF] text-white",
+            )}
+            style={k === today ? undefined : { color: dateNumberColor(k) }}
+          >
+            {Number(k.slice(8))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function EventCard({
+  event,
+  state,
+  calendarsById,
+  onOpen,
+}: {
+  event: CalendarEvent;
+  state: AppState;
+  calendarsById: Map<string, Calendar>;
+  onOpen: (e: CalendarEvent) => void;
+}) {
+  const cal = calendarsById.get(event.calendarId);
+  if (!cal) return null;
+  const declined = state.responses.filter((r) => r.eventId === event.id && r.status === "DECLINED").length;
+  const wait = state.responses.filter((r) => r.eventId === event.id && r.status === "WAITLIST").length;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(event)}
+      className="w-full rounded-xl border bg-white p-3 text-left"
+    >
+      <p className="text-[11px]" style={{ color: cal.color }}>
+        {cal.name}
+      </p>
+      <p className="font-semibold">{displayTitle(event, state.currentUserId, cal.type)}</p>
+      <p className="text-[11px] text-muted-foreground">
+        {eventTimeLabel(event)} · 참석 {event.capacityLimit ? `${confirmedSeats(event, state.responses)}/${event.capacityLimit}` : confirmedSeats(event, state.responses)} · 불참 {declined} · 대기 {wait}
+      </p>
+    </button>
+  );
+}
+
+function GroupPanel({
+  state,
+  activeCal,
+  freeSlots,
+  workToday,
+  onInvite,
+}: {
+  state: AppState;
+  activeCal?: Calendar;
+  freeSlots: string[];
+  workToday: CalendarEvent[];
+  onInvite: () => void;
+}) {
+  return (
+    <div className="space-y-3 p-3 pb-24">
+      <div className="rounded-xl border bg-white p-3">
+        <p className="font-semibold">{activeCal?.name ?? "전체 요약"}</p>
+        <ul className="mt-2 text-xs">
+          {(activeCal ? activeCal.memberIds : []).map((id) => (
+            <li key={id}>{state.members.find((m) => m.id === id)?.name}</li>
+          ))}
+        </ul>
+        {activeCal?.type === "SMALL" ? (
+          <Button className="mt-3 w-full" size="sm" onClick={onInvite}>
+            5번째 멤버 초대 시도
+          </Button>
+        ) : null}
+      </div>
+      {freeSlots.length ? (
+        <div className="rounded-xl border bg-white p-3 text-xs">
+          <p className="font-semibold">빈 시간</p>
+          {freeSlots.map((s) => (
+            <p key={s}>{s}</p>
+          ))}
+        </div>
+      ) : null}
+      {workToday.length ? (
+        <div className="rounded-xl border bg-white p-3 text-xs">
+          {workToday.map((e) => (
+            <p key={e.id}>
+              {e.workType ? WORK_TYPE_LABEL[e.workType] : ""}{" "}
+              {state.members.find((m) => m.id === e.createdBy)?.name}
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function briefingText(state: AppState, today: string) {
+  const closingVotes = state.events.filter(
+    (e) => e.hasPoll && eventDateKey(e.startTime) === today,
+  ).length;
+  const weekStart = addDays(today, -weekdayIndex(today));
+  const duesWeek = state.dues
+    .filter((d) => !d.paid && d.userId === state.currentUserId)
+    .reduce((s, d) => s + d.amount, 0);
+  const myWork = state.events.filter(
+    (e) =>
+      e.createdBy === state.currentUserId &&
+      eventDateKey(e.startTime) === today &&
+      state.calendars.find((c) => c.id === e.calendarId)?.type === "WORK",
+  );
+  void weekStart;
+  return `오늘 마감 투표 ${closingVotes}건 / 이번 주 납부 회비 ${duesWeek.toLocaleString()}원 / 오늘 내 업무 ${myWork.length}건`;
+}
+
+function suggestFree(state: AppState, cal: Calendar, around: string) {
+  const start = startOfWeek(around);
+  const slots: string[] = [];
+  for (let d = 0; d < 7; d++) {
+    const key = addDays(start, d);
+    if (weekdayIndex(key) === 0 || weekdayIndex(key) === 6) continue;
+    const busy = state.events.some(
+      (e) =>
+        eventDateKey(e.startTime) === key &&
+        !e.isAllDay &&
+        e.startTime < `${key}T13:00:00+09:00` &&
+        e.endTime > `${key}T12:00:00+09:00` &&
+        (cal.memberIds.includes(e.createdBy) || e.calendarId === cal.id),
+    );
+    if (!busy) slots.push(`${key} 12:00–13:00 점심 빈 시간`);
+  }
+  return slots.slice(0, 4);
+}
