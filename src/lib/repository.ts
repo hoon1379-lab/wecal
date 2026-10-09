@@ -12,6 +12,7 @@ import type {
   CalendarEvent,
   CreateCalendarInput,
   DuesRecord,
+  Improvement,
   Member,
   PollResponse,
 } from "./types";
@@ -67,6 +68,7 @@ export async function getAppState(): Promise<AppState> {
     settingsResult,
     accountsResult,
     expensesResult,
+    improvementsResult,
   ] = await Promise.all([
     supabase
       .from("members")
@@ -101,6 +103,11 @@ export async function getAppState(): Promise<AppState> {
       .single(),
     supabase.from("accounts").select("member_id,provider,session_token"),
     supabase.from("dues_expenses").select("*").order("spent_on", { ascending: false }),
+    supabase
+      .from("improvements")
+      .select("id,title,body,created_by,created_at")
+      .eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false }),
   ]);
 
   assertNoError(membersResult.error, "멤버 조회 실패");
@@ -114,6 +121,7 @@ export async function getAppState(): Promise<AppState> {
   assertNoError(settingsResult.error, "설정 조회 실패");
   assertNoError(accountsResult.error, "계정 조회 실패");
   assertNoError(expensesResult.error, "회비 사용 이력 조회 실패");
+  assertNoError(improvementsResult.error, "개선 제안 조회 실패");
 
   const accounts = accountsResult.data ?? [];
   const token = await readSessionToken();
@@ -214,6 +222,13 @@ export async function getAppState(): Promise<AppState> {
       memo: row.memo ?? undefined,
       createdBy: row.created_by,
     }));
+  const improvements: Improvement[] = (improvementsResult.data ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+  }));
 
   return {
     currentUserId: viewerId,
@@ -223,6 +238,7 @@ export async function getAppState(): Promise<AppState> {
     responses,
     dues,
     expenses,
+    improvements,
     notifications: (notificationsResult.data ?? []).map((row) => ({
       id: row.id,
       channel: row.channel,
@@ -712,5 +728,98 @@ export async function setShareDuesHistoryApp(calendarId: string, share: boolean)
     .update({ share_dues_history: share })
     .eq("id", calendarId);
   assertNoError(error, "회비 공개 설정 저장 실패");
+  return { ok: true as const, state: await getAppState() };
+}
+
+export async function ensureInviteLinkApp(calendarId: string, origin: string) {
+  if (!isSupabaseConfigured()) return memory.ensureInviteLink(calendarId, origin);
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar || calendar.isIcal) return { error: "초대할 수 없는 캘린더입니다." };
+  if (!calendar.memberIds.includes(state.currentUserId) || calendar.role === "VIEWER") {
+    return { error: "이 캘린더의 멤버만 초대 링크를 만들 수 있습니다." };
+  }
+
+  const supabase = getSupabase();
+  const existing = await supabase
+    .from("calendar_invites")
+    .select("token")
+    .eq("calendar_id", calendarId)
+    .maybeSingle();
+  assertNoError(existing.error, "초대 링크 조회 실패");
+  let token = existing.data?.token as string | undefined;
+  if (!token) {
+    token = crypto.randomUUID();
+    const inserted = await supabase.from("calendar_invites").insert({
+      token,
+      calendar_id: calendarId,
+      created_by: state.currentUserId,
+    });
+    if (inserted.error) {
+      const raced = await supabase
+        .from("calendar_invites")
+        .select("token")
+        .eq("calendar_id", calendarId)
+        .maybeSingle();
+      assertNoError(raced.error, "초대 링크 조회 실패");
+      token = raced.data?.token as string | undefined;
+      if (!token) throw new Error(`초대 링크 저장 실패: ${inserted.error.message}`);
+    }
+  }
+  return { url: `${origin}/invite/${token}` };
+}
+
+export async function acceptInviteApp(token: string) {
+  if (!isSupabaseConfigured()) return memory.acceptInvite(token);
+  const lookup = await getSupabase()
+    .from("calendar_invites")
+    .select("calendar_id")
+    .eq("token", token)
+    .maybeSingle();
+  assertNoError(lookup.error, "초대 링크 조회 실패");
+  const calendarId = lookup.data?.calendar_id;
+  if (!calendarId) return { error: "초대 링크가 유효하지 않습니다." };
+
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "초대 링크가 유효하지 않습니다." };
+  if (calendar.memberIds.includes(state.currentUserId)) {
+    return { ok: true as const, calendarId: calendar.id, already: true };
+  }
+  if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
+    return {
+      error: "소모임은 4명까지입니다. 방장에게 동호회 전환을 요청한 뒤 다시 열어 주세요.",
+    };
+  }
+  const { error } = await getSupabase().from("calendar_members").insert({
+    calendar_id: calendar.id,
+    member_id: state.currentUserId,
+    role: "MEMBER",
+  });
+  if (error && !error.message.includes("duplicate")) {
+    throw new Error(`초대 수락 실패: ${error.message}`);
+  }
+  return { ok: true as const, calendarId: calendar.id };
+}
+
+export async function createImprovementApp(titleRaw: string, bodyRaw: string) {
+  if (!isSupabaseConfigured()) return memory.addImprovement(titleRaw, bodyRaw);
+  const title = titleRaw.trim();
+  const body = bodyRaw.trim();
+  if (title.length < 1 || title.length > 80) {
+    return { error: "제목은 1자에서 80자까지 입력해 주세요." };
+  }
+  if (body.length < 1 || body.length > 1000) {
+    return { error: "내용은 1자에서 1000자까지 입력해 주세요." };
+  }
+  const state = await getAppState();
+  const { error } = await getSupabase().from("improvements").insert({
+    id: nid("imp"),
+    workspace_id: await getWorkspaceId(),
+    title,
+    body,
+    created_by: state.currentUserId,
+  });
+  assertNoError(error, "개선 제안 저장 실패");
   return { ok: true as const, state: await getAppState() };
 }

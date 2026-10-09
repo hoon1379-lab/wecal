@@ -343,6 +343,7 @@ function seed(): AppState {
         channel: "PUSH",
       },
     ],
+    improvements: [],
     settings: { showLunar: true },
   };
 }
@@ -514,4 +515,72 @@ export function convertToClub(calendarId: string) {
 export function setShowLunar(showLunar: boolean) {
   state = { ...state, settings: { showLunar } };
   return state.settings;
+}
+
+const inviteTokens = new Map<string, string>();
+
+export function ensureInviteLink(calendarId: string, origin: string) {
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar || calendar.isIcal) return { error: "초대할 수 없는 캘린더입니다." };
+  if (calendar.role === "VIEWER") {
+    return { error: "이 캘린더의 멤버만 초대 링크를 만들 수 있습니다." };
+  }
+  let token = [...inviteTokens.entries()].find(([, id]) => id === calendarId)?.[0];
+  if (!token) {
+    token = crypto.randomUUID();
+    inviteTokens.set(token, calendarId);
+  }
+  return { url: `${origin}/invite/${token}` };
+}
+
+export function acceptInvite(token: string) {
+  const calendarId = inviteTokens.get(token);
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "초대 링크가 유효하지 않습니다." };
+  if (calendar.memberIds.includes(state.currentUserId)) {
+    return { ok: true as const, calendarId: calendar.id, already: true };
+  }
+  if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
+    return {
+      error: "소모임은 4명까지입니다. 방장에게 동호회 전환을 요청한 뒤 다시 열어 주세요.",
+    };
+  }
+  state = {
+    ...state,
+    calendars: state.calendars.map((item) =>
+      item.id === calendar.id
+        ? {
+            ...item,
+            memberIds: [...item.memberIds, state.currentUserId],
+            memberRoles: { ...item.memberRoles, [state.currentUserId]: "MEMBER" as const },
+          }
+        : item,
+    ),
+  };
+  return { ok: true as const, calendarId: calendar.id };
+}
+
+export function addImprovement(titleRaw: string, bodyRaw: string) {
+  const title = titleRaw.trim();
+  const body = bodyRaw.trim();
+  if (title.length < 1 || title.length > 80) {
+    return { error: "제목은 1자에서 80자까지 입력해 주세요." };
+  }
+  if (body.length < 1 || body.length > 1000) {
+    return { error: "내용은 1자에서 1000자까지 입력해 주세요." };
+  }
+  state = {
+    ...state,
+    improvements: [
+      {
+        id: nid("imp"),
+        title,
+        body,
+        createdBy: state.currentUserId,
+        createdAt: new Date().toISOString(),
+      },
+      ...state.improvements,
+    ],
+  };
+  return { ok: true as const, state: getState() };
 }

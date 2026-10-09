@@ -6,9 +6,14 @@ import { readSessionToken } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ calendar?: string }>;
+}) {
   const token = await readSessionToken();
   const account = token ? await findAccountByToken(token) : null;
   if (!account) return <SignupScreen />;
-  return <WecalApp initial={await getAppState()} />;
+  const { calendar } = await searchParams;
+  return <WecalApp initial={await getAppState()} initialCalendarId={calendar} />;
 }

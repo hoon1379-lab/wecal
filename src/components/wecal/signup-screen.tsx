@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { AUTH_PROVIDERS, PROVIDER_LABEL } from "@/lib/auth-providers";
 import type { AuthProvider } from "@/lib/types";
 
-export function SignupScreen() {
+export function SignupScreen({ returnTo }: { returnTo?: string }) {
   const router = useRouter();
   const [provider, setProvider] = useState<AuthProvider | null>(null);
   const [name, setName] = useState("");
@@ -30,7 +30,8 @@ export function SignupScreen() {
       return;
     }
     toast.success(`${json.name}님, ${PROVIDER_LABEL[provider]} 계정으로 들어왔습니다.`);
-    router.refresh();
+    if (returnTo?.startsWith("/") && !returnTo.startsWith("//")) router.push(returnTo);
+    else router.refresh();
   }
 
   return (

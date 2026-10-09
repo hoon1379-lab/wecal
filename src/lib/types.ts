@@ -114,6 +114,16 @@ export interface AppSettings {
   showLunar: boolean;
 }
 
+export interface Improvement {
+  id: string;
+  title: string;
+  body: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export const FEEDBACK_ID = "__improve";
+
 export interface AppState {
   currentUserId: string;
   members: Member[];
@@ -124,6 +134,7 @@ export interface AppState {
   expenses: DuesExpense[];
   notifications: AppNotification[];
   reminders: EventReminder[];
+  improvements: Improvement[];
   settings: AppSettings;
 }
 

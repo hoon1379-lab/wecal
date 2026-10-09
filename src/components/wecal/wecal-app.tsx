@@ -6,8 +6,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +25,8 @@ import { WidgetGallery } from "./widgets";
 import { InsightsMenu } from "./insights-menu";
 import { CreateCalendarDialog } from "./create-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
+import { InviteDialog } from "./invite-dialog";
+import { ImprovePanel } from "./improve-panel";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
 import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
 import { eventDateKey, eventTimeLabel, monthTitle } from "@/lib/format";
@@ -39,14 +39,30 @@ import {
   WEEKDAYS,
   weekdayIndex,
 } from "@/lib/korean-calendar";
-import type { AppState, Calendar, CalendarEvent, CalendarType } from "@/lib/types";
+import {
+  FEEDBACK_ID,
+  type AppState,
+  type Calendar,
+  type CalendarEvent,
+  type CalendarType,
+} from "@/lib/types";
 import { TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function WecalApp({ initial }: { initial: AppState }) {
+export function WecalApp({
+  initial,
+  initialCalendarId,
+}: {
+  initial: AppState;
+  initialCalendarId?: string;
+}) {
   const router = useRouter();
   const [state, setState] = useState(initial);
-  const [active, setActive] = useState(ALL_ID);
+  const [active, setActive] = useState(() =>
+    initial.calendars.some((calendar) => calendar.id === initialCalendarId)
+      ? (initialCalendarId as string)
+      : ALL_ID,
+  );
   const [view, setView] = useState<"month" | "week">("month");
   const [year, setYear] = useState(2026);
   const [month, setMonth] = useState(10);
@@ -110,7 +126,9 @@ export function WecalApp({ initial }: { initial: AppState }) {
     setMonth(d.getUTCMonth() + 1);
   }
 
-  const inviteTargets = state.calendars.filter((calendar) => !calendar.isIcal);
+  const inviteTargets = state.calendars.filter(
+    (calendar) => !calendar.isIcal && calendar.role !== "VIEWER",
+  );
 
   function openInvite(calendarId?: string) {
     const preferred =
@@ -288,13 +306,28 @@ export function WecalApp({ initial }: { initial: AppState }) {
                   onClick={setActive}
                 />
               ))}
+            <SheetBadge
+              id={FEEDBACK_ID}
+              label="추가로 개선해주세요"
+              color="#1677FF"
+              active={active}
+              onClick={(id) => {
+                setActive(id);
+                setMobileTab("cal");
+              }}
+            />
             <CreateCalendarDialog
               compact
               onCreated={handleCalendarCreated}
             />
           </div>
         </header>
-        {mobileTab === "cal" ? (
+        {mobileTab === "cal" && active === FEEDBACK_ID ? (
+          <div className="p-3 pb-24">
+            <ImprovePanel state={state} onState={setState} />
+          </div>
+        ) : null}
+        {mobileTab === "cal" && active !== FEEDBACK_ID ? (
           <div className="space-y-3 p-3 pb-24 text-[12px]">
             <WeekStrip today={today} />
             <p className="text-[11px] text-muted-foreground">{briefing}</p>
@@ -432,6 +465,13 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 ))}
             </div>
             <CreateCalendarDialog onCreated={handleCalendarCreated} />
+            <div className="pt-3">
+              <SideItem
+                active={active === FEEDBACK_ID}
+                onClick={() => setActive(FEEDBACK_ID)}
+                label="추가로 개선해주세요"
+              />
+            </div>
           </nav>
           <label className="mt-6 flex items-center gap-2 px-2 text-xs">
             <Switch
@@ -455,7 +495,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold">
-                {active === ALL_ID ? "전체 요약" : activeCal?.name}
+                {active === FEEDBACK_ID
+                  ? "추가로 개선해주세요"
+                  : active === ALL_ID
+                    ? "전체 요약"
+                    : activeCal?.name}
               </h2>
               <p className="text-xs text-muted-foreground">{briefing}</p>
             </div>
@@ -501,7 +545,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
             </div>
           </div>
 
-          {active === ALL_ID ? (
+          {active === FEEDBACK_ID ? (
+            <ImprovePanel state={state} onState={setState} />
+          ) : null}
+
+          {active !== FEEDBACK_ID && active === ALL_ID ? (
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
               {(Object.keys(layers) as Array<keyof typeof layers>).map((k) => (
                 <label key={k} className="flex items-center gap-1">
@@ -525,10 +573,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
             </div>
           ) : null}
 
-          {getHoliday(`${year}-${String(month).padStart(2, "0")}-09`) && month === 10 ? (
+          {active !== FEEDBACK_ID && getHoliday(`${year}-${String(month).padStart(2, "0")}-09`) && month === 10 ? (
             <p className="mt-2 text-xs text-[#FF4D4F]">오늘은 한글날입니다. 일·공휴일은 빨간색입니다.</p>
           ) : null}
 
+          {active !== FEEDBACK_ID ? (
           <div className="mt-4">
             {view === "month" ? (
               <MonthView
@@ -556,8 +605,9 @@ export function WecalApp({ initial }: { initial: AppState }) {
               />
             )}
           </div>
+          ) : null}
 
-          {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
+          {active !== FEEDBACK_ID && selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
             <div className="mt-4">
               <EventDetail
                 event={selectedEvent}
@@ -605,6 +655,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
             </div>
           ) : null}
 
+          {active !== FEEDBACK_ID ? (
           <section className="mt-8">
             <h3 className="mb-3 text-sm font-semibold">홈 위젯 미리보기</h3>
             <WidgetGallery
@@ -613,6 +664,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
               mergeSameTime={active === ALL_ID}
             />
           </section>
+          ) : null}
         </main>
 
         <div className="border-l bg-[#F4F6F8] p-4">
@@ -630,36 +682,16 @@ export function WecalApp({ initial }: { initial: AppState }) {
         </div>
       </div>
 
-      {inviteOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-white p-4">
-            <p className="font-semibold">멤버 초대</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              공유할 캘린더를 고르고 이름을 입력하면 그 캘린더 멤버로 초대됩니다.
-            </p>
-            <Label className="mt-3 block">캘린더</Label>
-            <select
-              className="mt-1 h-9 w-full rounded-md border bg-white px-2 text-sm"
-              value={inviteCalendarId}
-              onChange={(event) => setInviteCalendarId(event.target.value)}
-            >
-              {inviteTargets.map((calendar) => (
-                <option key={calendar.id} value={calendar.id}>
-                  {calendar.name}
-                </option>
-              ))}
-            </select>
-            <Label className="mt-3 block">이름</Label>
-            <Input className="mt-1" value={inviteName} onChange={(e) => setInviteName(e.target.value)} />
-            <div className="mt-3 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setInviteOpen(false)}>
-                취소
-              </Button>
-              <Button onClick={invite}>초대하기</Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <InviteDialog
+        open={inviteOpen}
+        calendars={inviteTargets}
+        calendarId={inviteCalendarId}
+        inviteName={inviteName}
+        onCalendarId={setInviteCalendarId}
+        onInviteName={setInviteName}
+        onClose={() => setInviteOpen(false)}
+        onInviteByName={invite}
+      />
     </div>
   );
 }
