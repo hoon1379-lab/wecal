@@ -30,9 +30,15 @@ import type {
   BulkCreateResponse,
   Calendar,
   CalendarType,
+  ReminderOffset,
   WorkType,
 } from "@/lib/types";
-import { MOBILE_BADGE, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
+import {
+  MOBILE_BADGE,
+  REMINDER_OPTIONS,
+  TYPE_LABEL,
+  WORK_TYPE_LABEL,
+} from "@/lib/types";
 import { MEETING_TYPES, POLL_TYPES } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
@@ -84,6 +90,10 @@ export function EventModal({
   const [lunarRecur, setLunarRecur] = useState(false);
   const [lunarYearly, setLunarYearly] = useState(true);
   const [includeLeap, setIncludeLeap] = useState(false);
+  const [reminderOffsets, setReminderOffsets] = useState<ReminderOffset[]>([
+    1440,
+    60,
+  ]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,6 +125,7 @@ export function EventModal({
     setBusy(false);
     setKyeDay(false);
     setLunarRecur(false);
+    setReminderOffsets([1440, 60]);
     setError(null);
   }
 
@@ -203,6 +214,7 @@ export function EventModal({
           visibility: busy ? "BUSY" : "PUBLIC",
           work_type: workType || null,
           location: location || undefined,
+          reminder_offsets: reminderOffsets,
         },
         type_overrides,
         occurrences,
@@ -443,6 +455,41 @@ export function EventModal({
           {holidayNote ? (
             <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{holidayNote}</p>
           ) : null}
+
+          <div className="rounded-lg border p-3">
+            <p className="text-sm font-medium">🔔 사전 알림</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              필요한 알림을 여러 개 선택할 수 있습니다.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {REMINDER_OPTIONS.map((option) => {
+                const checked = reminderOffsets.includes(option.value);
+                return (
+                  <label
+                    key={option.value}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-1.5 rounded-full border px-2 py-1 text-xs transition",
+                      checked
+                        ? "border-blue-500 bg-blue-50 text-blue-800"
+                        : "border-zinc-200 text-muted-foreground",
+                    )}
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={(value) =>
+                        setReminderOffsets((current) =>
+                          value
+                            ? [...current, option.value]
+                            : current.filter((offset) => offset !== option.value),
+                        )
+                      }
+                    />
+                    {option.label}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="rounded-lg border p-3">
             <div className="flex items-center gap-2">

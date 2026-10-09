@@ -6,7 +6,7 @@ import { confirmedSeats } from "@/lib/events";
 import { eventTimeLabel } from "@/lib/format";
 import { formatKoreanDate, eventDateKey } from "@/lib/korean-calendar";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
-import { WORK_TYPE_LABEL } from "@/lib/types";
+import { REMINDER_OPTIONS, WORK_TYPE_LABEL } from "@/lib/types";
 
 export function EventDetail({
   event,
@@ -27,6 +27,15 @@ export function EventDetail({
   const wait = responses.filter((r) => r.status === "WAITLIST");
   const declined = responses.filter((r) => r.status === "DECLINED");
   const seats = confirmedSeats(event, state.responses);
+  const reminders = state.reminders
+    .filter((reminder) => reminder.eventId === event.id)
+    .map(
+      (reminder) =>
+        REMINDER_OPTIONS.find(
+          (option) => option.value === reminder.offsetMinutes,
+        )?.label,
+    )
+    .filter(Boolean);
 
   async function vote(status: "CONFIRMED" | "DECLINED", guestCount = 0) {
     const res = await fetch(`/api/v1/events/${event.id}/rsvp`, {
@@ -66,6 +75,11 @@ export function EventDetail({
           ) : null}
           {event.visibility === "BUSY" ? (
             <p className="text-xs text-zinc-500">타인에게는 ‘바쁨’만 보입니다.</p>
+          ) : null}
+          {reminders.length ? (
+            <p className="mt-1 text-xs text-blue-700">
+              🔔 {reminders.join(" · ")}
+            </p>
           ) : null}
         </div>
         <Button size="xs" variant="ghost" onClick={onClose}>

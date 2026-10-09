@@ -10,6 +10,7 @@ export type WorkType =
 export type Visibility = "PUBLIC" | "BUSY";
 export type AttendanceStatus = "CONFIRMED" | "WAITLIST" | "DECLINED";
 export type Role = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
+export type ReminderOffset = 10080 | 2880 | 1440 | 720 | 240 | 120 | 60 | 30 | 10;
 
 export interface Member {
   id: string;
@@ -81,6 +82,13 @@ export interface AppNotification {
   title: string;
 }
 
+export interface EventReminder {
+  eventId: string;
+  offsetMinutes: ReminderOffset;
+  channel: "PUSH" | "KAKAO";
+  sentAt?: string;
+}
+
 export interface AppSettings {
   showLunar: boolean;
 }
@@ -93,6 +101,7 @@ export interface AppState {
   responses: PollResponse[];
   dues: DuesRecord[];
   notifications: AppNotification[];
+  reminders: EventReminder[];
   settings: AppSettings;
 }
 
@@ -112,6 +121,7 @@ export interface CommonPayload {
   allow_waitlist?: boolean;
   allow_guest?: boolean;
   is_kye_day?: boolean;
+  reminder_offsets?: ReminderOffset[];
 }
 
 export interface TypeOverride {
@@ -152,6 +162,21 @@ export interface BulkCreateResponse {
   partial_failures: PartialFailure[];
   events: BulkCreatedEvent[];
 }
+
+export const REMINDER_OPTIONS: ReadonlyArray<{
+  value: ReminderOffset;
+  label: string;
+}> = [
+  { value: 10080, label: "일주일 전" },
+  { value: 2880, label: "2일 전" },
+  { value: 1440, label: "하루 전" },
+  { value: 720, label: "12시간 전" },
+  { value: 240, label: "4시간 전" },
+  { value: 120, label: "2시간 전" },
+  { value: 60, label: "1시간 전" },
+  { value: 30, label: "30분 전" },
+  { value: 10, label: "10분 전" },
+];
 
 export const TYPE_DOT: Record<Exclude<CalendarType, "ICAL">, string> = {
   KYE: "#22c55e",

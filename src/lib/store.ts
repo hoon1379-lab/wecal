@@ -330,6 +330,18 @@ function seed(): AppState {
           "📢 [계모임 알림] 이번 달 회비(5만원) 입금일입니다. 잊지 말고 송금해 주세요!",
       },
     ],
+    reminders: [
+      {
+        eventId: "evt_run_10",
+        offsetMinutes: 1440,
+        channel: "PUSH",
+      },
+      {
+        eventId: "evt_run_10",
+        offsetMinutes: 60,
+        channel: "PUSH",
+      },
+    ],
     settings: { showLunar: true },
   };
 }

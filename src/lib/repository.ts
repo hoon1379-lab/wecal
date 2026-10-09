@@ -60,6 +60,7 @@ export async function getAppState(): Promise<AppState> {
     responsesResult,
     duesResult,
     notificationsResult,
+    remindersResult,
     settingsResult,
   ] = await Promise.all([
     supabase
@@ -85,6 +86,9 @@ export async function getAppState(): Promise<AppState> {
       .select("*")
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false }),
+    supabase.from("event_reminders").select("*").order("offset_minutes", {
+      ascending: false,
+    }),
     supabase
       .from("workspace_settings")
       .select("show_lunar")
@@ -99,6 +103,7 @@ export async function getAppState(): Promise<AppState> {
   assertNoError(responsesResult.error, "투표 조회 실패");
   assertNoError(duesResult.error, "회비 조회 실패");
   assertNoError(notificationsResult.error, "알림 조회 실패");
+  assertNoError(remindersResult.error, "사전 알림 조회 실패");
   assertNoError(settingsResult.error, "설정 조회 실패");
 
   const members: Member[] = (membersResult.data ?? []).map((row) => ({
@@ -176,6 +181,12 @@ export async function getAppState(): Promise<AppState> {
       calendarId: row.calendar_id,
       title: row.title,
     })),
+    reminders: (remindersResult.data ?? []).map((row) => ({
+      eventId: row.event_id,
+      offsetMinutes: row.offset_minutes,
+      channel: row.channel,
+      sentAt: row.sent_at ?? undefined,
+    })),
     settings: { showLunar: settingsResult.data?.show_lunar ?? true },
   };
 }
@@ -238,6 +249,34 @@ export async function bulkCreateApp(req: BulkCreateRequest): Promise<{
         events: [],
       },
     };
+  }
+  const reminders = result.state.reminders.filter((reminder) =>
+    createdIds.has(reminder.eventId),
+  );
+  if (reminders.length) {
+    const reminderInsert = await getSupabase().from("event_reminders").insert(
+      reminders.map((reminder) => ({
+        event_id: reminder.eventId,
+        offset_minutes: reminder.offsetMinutes,
+        channel: reminder.channel,
+      })),
+    );
+    if (reminderInsert.error) {
+      await getSupabase().from("events").delete().in("id", [...createdIds]);
+      return {
+        status: 400,
+        response: {
+          success: false,
+          created_count: 0,
+          cross_post_group_id: null,
+          bulk_group_id: null,
+          partial_failures: [
+            { calendar_id: "", reason: reminderInsert.error.message },
+          ],
+          events: [],
+        },
+      };
+    }
   }
   return { response: result.response, status: result.status };
 }

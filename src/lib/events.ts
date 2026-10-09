@@ -8,6 +8,7 @@ import type {
   CalendarEvent,
   CalendarType,
   CommonPayload,
+  EventReminder,
   PartialFailure,
   PollResponse,
   TypeOverride,
@@ -100,6 +101,7 @@ export function bulkCreate(
   const bulkGroupId = nid("bulk");
   const created: CalendarEvent[] = [];
   const createdResponses: PollResponse[] = [];
+  const createdReminders: EventReminder[] = [];
 
   for (const calendarId of calendarIds) {
     const calendar = state.calendars.find((c) => c.id === calendarId);
@@ -143,6 +145,13 @@ export function bulkCreate(
         crossPostGroupId,
         createdBy: actorId,
       });
+      for (const offsetMinutes of req.common_payload.reminder_offsets ?? []) {
+        createdReminders.push({
+          eventId,
+          offsetMinutes,
+          channel: "PUSH",
+        });
+      }
     }
   }
 
@@ -150,6 +159,7 @@ export function bulkCreate(
     ...state,
     events: [...state.events, ...created],
     responses: [...state.responses, ...createdResponses],
+    reminders: [...state.reminders, ...createdReminders],
   };
 
   const response: BulkCreateResponse = {
