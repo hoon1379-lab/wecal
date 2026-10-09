@@ -72,32 +72,40 @@ export function MonthView({
             <button
               key={cell.dateKey}
               type="button"
-              onClick={() => onPickDate(cell.dateKey)}
+              onClick={() => {
+                if (dayEvents.length === 0) onPickDate(cell.dateKey);
+              }}
               className={cn(
                 "flex min-h-[108px] flex-col items-stretch justify-start border-t border-r p-1 text-left align-top last:border-r-0",
                 !cell.inMonth && "bg-zinc-50/70",
                 isToday && "bg-blue-50/60",
+                dayEvents.length === 0 && "cursor-pointer hover:bg-blue-50/40",
               )}
             >
               <div className="flex items-start justify-between gap-1">
-                <span
-                  className={cn("text-sm font-semibold", isToday && "rounded-full bg-[#1677FF] px-1.5 text-white")}
-                  style={isToday ? undefined : { color: dateNumberColor(cell.dateKey) }}
-                >
-                  {Number(cell.dateKey.slice(8))}
-                </span>
+                <div className="flex min-w-0 items-baseline gap-1">
+                  <span
+                    className={cn("text-sm font-semibold", isToday && "rounded-full bg-[#1677FF] px-1.5 text-white")}
+                    style={isToday ? undefined : { color: dateNumberColor(cell.dateKey) }}
+                  >
+                    {Number(cell.dateKey.slice(8))}
+                  </span>
+                  {lunar ? (
+                    <span
+                      className="shrink-0 whitespace-nowrap"
+                      style={{ color: COLOR_LUNAR, fontSize: 9 }}
+                    >
+                      {lunar.label}
+                      {lunar.special ? ` · ${lunar.special}` : ""}
+                    </span>
+                  ) : null}
+                </div>
                 {holiday ? (
                   <span className="max-w-[70%] truncate rounded bg-red-50 px-1 text-[9px] text-[#FF4D4F]">
                     {holiday.name}
                   </span>
                 ) : null}
               </div>
-              {lunar ? (
-                <div className="mt-0.5 flex items-center gap-1" style={{ color: COLOR_LUNAR, fontSize: 9 }}>
-                  {lunar.label}
-                  {lunar.special ? <span>{lunar.special}</span> : null}
-                </div>
-              ) : null}
               <div className="mt-0.5 w-full space-y-px self-start">
                 {dayEvents.slice(0, 3).map((ev) => {
                   const cal = calendarsById.get(ev.calendarId);

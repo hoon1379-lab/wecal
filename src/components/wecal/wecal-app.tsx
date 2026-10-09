@@ -45,6 +45,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
   const [year, setYear] = useState(2026);
   const [month, setMonth] = useState(10);
   const [modal, setModal] = useState(false);
+  const [modalDate, setModalDate] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [layers, setLayers] = useState<Record<Exclude<CalendarType, "ICAL">, boolean>>({
     KYE: true,
@@ -144,13 +145,20 @@ export function WecalApp({ initial }: { initial: AppState }) {
       e.workType,
   );
 
+  function openEventModal(date?: string) {
+    setModalDate(date ?? null);
+    setModal(true);
+  }
+
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
       <EventModal
+        key={`${modal ? "open" : "closed"}-${modalDate ?? "default"}`}
         open={modal}
         onOpenChange={setModal}
         state={state}
         activeCalendarId={active}
+        initialDate={modalDate ?? "2026-10-16"}
         onCreated={(s) => setState(s)}
       />
       <AlertDialog open={convertOpen} onOpenChange={setConvertOpen}>
@@ -219,7 +227,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 calendarsById={calendarsById}
                 showLunar={state.settings.showLunar}
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
-                onPickDate={() => setModal(true)}
+                onPickDate={(date) => openEventModal(date)}
               />
             ) : (
               <WeekView
@@ -241,7 +249,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 onClose={() => setSelectedEventId(null)}
               />
             ) : null}
-            <Button className="w-full bg-[#1677FF]" onClick={() => setModal(true)}>
+            <Button className="w-full bg-[#1677FF]" onClick={() => openEventModal()}>
               + 일정 일괄 등록
             </Button>
           </div>
@@ -387,7 +395,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
               <Button variant="outline" size="sm" onClick={() => shiftMonth(1)}>
                 다음
               </Button>
-              <Button className="bg-[#1677FF] text-white hover:bg-blue-600" onClick={() => setModal(true)}>
+              <Button className="bg-[#1677FF] text-white hover:bg-blue-600" onClick={() => openEventModal()}>
                 + 일정 일괄 등록
               </Button>
             </div>
@@ -432,7 +440,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 calendarsById={calendarsById}
                 showLunar={state.settings.showLunar}
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
-                onPickDate={() => setModal(true)}
+                onPickDate={(date) => openEventModal(date)}
               />
             ) : (
               <WeekView

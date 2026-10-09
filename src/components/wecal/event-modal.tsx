@@ -43,12 +43,14 @@ export function EventModal({
   onOpenChange,
   state,
   activeCalendarId,
+  initialDate = "2026-10-16",
   onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   state: AppState;
   activeCalendarId: string;
+  initialDate?: string;
   onCreated: (state: AppState, result: BulkCreateResponse) => void;
 }) {
   const writable = state.calendars.filter((c) => c.canWrite && !c.isIcal);
@@ -65,13 +67,13 @@ export function EventModal({
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
   const [multiDate, setMultiDate] = useState(false);
-  const [dates, setDates] = useState<string[]>(["2026-10-16"]);
+  const [dates, setDates] = useState<string[]>([initialDate]);
   const [startH, setStartH] = useState("19:00");
   const [endH, setEndH] = useState("21:00");
   const [allDay, setAllDay] = useState(false);
   const [dateTimes, setDateTimes] = useState<Record<string, { start: string; end: string }>>({});
-  const [miniYear] = useState(2026);
-  const [miniMonth, setMiniMonth] = useState(10);
+  const [miniYear] = useState(Number(initialDate.slice(0, 4)));
+  const [miniMonth, setMiniMonth] = useState(Number(initialDate.slice(5, 7)));
   const [hasPoll, setHasPoll] = useState(false);
   const [capacity, setCapacity] = useState(8);
   const [waitlist, setWaitlist] = useState(true);
@@ -100,7 +102,7 @@ export function EventModal({
     setTitle("");
     setLocation("");
     setMultiDate(false);
-    setDates(["2026-10-16"]);
+    setDates([initialDate]);
     setStartH("19:00");
     setEndH("21:00");
     setAllDay(false);
