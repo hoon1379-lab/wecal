@@ -1,11 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { confirmedSeats, nextUpcomingPoll } from "@/lib/events";
 import { eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import type { AppState, CalendarEvent } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export function UpcomingPollBanner({
   state,
@@ -43,25 +44,6 @@ export function UpcomingPollBanner({
   ).length;
   const date = formatKoreanDate(eventDateKey(current.startTime));
 
-  async function vote(status: "CONFIRMED" | "DECLINED") {
-    const res = await fetch(`/api/v1/events/${current.id}/rsvp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, guestCount: 0 }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      toast.error(json.error);
-      return;
-    }
-    onState(json.state);
-    toast.success(
-      status === "CONFIRMED"
-        ? "참석으로 남겼습니다. 다음 일정을 보여 줍니다."
-        : "불참으로 남겼습니다. 다음 일정을 보여 줍니다.",
-    );
-  }
-
   return (
     <div className="rounded-xl border bg-white px-3 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -80,15 +62,74 @@ export function UpcomingPollBanner({
             {declined} · 대기 {wait} · 아직 응답 없음
           </p>
         </div>
-        <div className="flex shrink-0 gap-1.5">
-          <Button size="sm" onClick={() => vote("CONFIRMED")}>
-            참석
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => vote("DECLINED")}>
-            불참
-          </Button>
-        </div>
+        <BannerVote
+          eventId={current.id}
+          onState={onState}
+        />
       </div>
+    </div>
+  );
+}
+
+function BannerVote({
+  eventId,
+  onState,
+}: {
+  eventId: string;
+  onState: (state: AppState) => void;
+}) {
+  const [busy, setBusy] = useState<"CONFIRMED" | "DECLINED" | null>(null);
+
+  async function vote(status: "CONFIRMED" | "DECLINED") {
+    setBusy(status);
+    try {
+      const res = await fetch(`/api/v1/events/${eventId}/rsvp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, guestCount: 0 }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error ?? "참석 여부를 바꾸지 못했습니다.");
+        return;
+      }
+      onState(json.state);
+      toast.success(
+        status === "CONFIRMED"
+          ? "참석으로 남겼습니다. 다음 일정을 보여 줍니다."
+          : "불참으로 남겼습니다. 다음 일정을 보여 줍니다.",
+      );
+    } catch {
+      toast.error("참석 여부를 바꾸지 못했습니다.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="flex shrink-0 gap-1.5">
+      <button
+        type="button"
+        disabled={busy !== null}
+        onClick={() => void vote("CONFIRMED")}
+        className={cn(
+          "h-9 touch-manipulation rounded-lg bg-[#1677FF] px-3 text-sm font-semibold text-white",
+          busy !== null && "opacity-70",
+        )}
+      >
+        {busy === "CONFIRMED" ? "저장 중..." : "참석"}
+      </button>
+      <button
+        type="button"
+        disabled={busy !== null}
+        onClick={() => void vote("DECLINED")}
+        className={cn(
+          "h-9 touch-manipulation rounded-lg border border-input bg-white px-3 text-sm font-semibold",
+          busy !== null && "opacity-70",
+        )}
+      >
+        {busy === "DECLINED" ? "저장 중..." : "불참"}
+      </button>
     </div>
   );
 }

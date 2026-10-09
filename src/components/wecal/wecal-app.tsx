@@ -223,6 +223,17 @@ export function WecalApp({
         initialDate={modalDate ?? "2026-10-16"}
         onCreated={(s) => setState(s)}
       />
+      {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
+        <EventDetail
+          key={selectedEvent.id}
+          event={selectedEvent}
+          calendar={calendarsById.get(selectedEvent.calendarId)!}
+          state={state}
+          onState={setState}
+          onOpenEvent={setSelectedEventId}
+          onClose={() => setSelectedEventId(null)}
+        />
+      ) : null}
       <AlertDialog open={convertOpen} onOpenChange={setConvertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -324,17 +335,6 @@ export function WecalApp({
               onState={setState}
               onOpen={(event) => setSelectedEventId(event.id)}
             />
-            {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
-              <EventDetail
-                key={selectedEvent.id}
-                event={selectedEvent}
-                calendar={calendarsById.get(selectedEvent.calendarId)!}
-                state={state}
-                onState={setState}
-                onOpenEvent={setSelectedEventId}
-                onClose={() => setSelectedEventId(null)}
-              />
-            ) : null}
             <p className="text-[11px] text-muted-foreground">{briefing}</p>
             {view === "month" ? (
               <MonthView
@@ -365,17 +365,6 @@ export function WecalApp({
         ) : null}
         {mobileTab === "vote" ? (
           <div className="space-y-2 p-3 pb-24">
-            {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
-              <EventDetail
-                key={selectedEvent.id}
-                event={selectedEvent}
-                calendar={calendarsById.get(selectedEvent.calendarId)!}
-                state={state}
-                onState={setState}
-                onOpenEvent={setSelectedEventId}
-                onClose={() => setSelectedEventId(null)}
-              />
-            ) : null}
             {visibleEvents
               .filter((e) => e.hasPoll)
               .map((e) => (
@@ -558,20 +547,6 @@ export function WecalApp({
               onOpen={(event) => setSelectedEventId(event.id)}
             />
           </div>
-
-          {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
-            <div className="mt-3">
-              <EventDetail
-                key={selectedEvent.id}
-                event={selectedEvent}
-                calendar={calendarsById.get(selectedEvent.calendarId)!}
-                state={state}
-                onState={setState}
-                onOpenEvent={setSelectedEventId}
-                onClose={() => setSelectedEventId(null)}
-              />
-            </div>
-          ) : null}
 
           {active === ALL_ID ? (
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
