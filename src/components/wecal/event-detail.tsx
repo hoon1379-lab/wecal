@@ -4,13 +4,13 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { confirmedSeats, sameSlotSiblings } from "@/lib/events";
 import { eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
@@ -137,7 +137,7 @@ export function EventDetail({
         </div>
       ) : null}
 
-      <EventEditSheet
+      <EventEditDialog
         open={editing}
         event={event}
         calendar={calendar}
@@ -192,7 +192,7 @@ export function EventDetail({
   );
 }
 
-function EventEditSheet({
+function EventEditDialog({
   open,
   event,
   calendar,
@@ -206,17 +206,17 @@ function EventEditSheet({
   onSaved: (state: AppState) => void;
 }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        className="max-h-[92vh] gap-0 overflow-hidden rounded-t-2xl sm:max-w-lg sm:left-1/2 sm:-translate-x-1/2"
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        overlayClassName="z-[80] bg-black/40"
+        className="z-[90] flex max-h-[90vh] w-[min(100%-1.5rem,32rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
       >
-        <SheetHeader className="border-b">
-          <SheetTitle>일정 수정하기</SheetTitle>
-          <SheetDescription>
-            {calendar.name}의 제목, 장소, 날짜, 시간을 바꾸고 아래 저장하기를 누르세요.
-          </SheetDescription>
-        </SheetHeader>
+        <DialogHeader className="border-b px-4 py-3">
+          <DialogTitle>일정 수정하기</DialogTitle>
+          <DialogDescription>
+            {calendar.name}의 제목, 장소, 날짜, 시간을 바꾸고 저장하기를 누르세요.
+          </DialogDescription>
+        </DialogHeader>
         <EventEditForm
           key={`${event.id}-${open ? "open" : "closed"}`}
           event={event}
@@ -224,8 +224,8 @@ function EventEditSheet({
           onCancel={() => onOpenChange(false)}
           onSaved={onSaved}
         />
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -368,7 +368,7 @@ function EventEditForm({
           </>
         ) : null}
       </form>
-      <SheetFooter className="border-t bg-white sm:flex-row">
+      <DialogFooter className="mx-0 mb-0 mt-auto flex-row justify-stretch bg-white">
         <Button type="button" variant="outline" className="h-11 flex-1" onClick={onCancel}>
           취소
         </Button>
@@ -380,7 +380,7 @@ function EventEditForm({
         >
           {saving ? "저장 중..." : "저장하기"}
         </Button>
-      </SheetFooter>
+      </DialogFooter>
     </>
   );
 }

@@ -11,9 +11,11 @@ import type { AppState } from "@/lib/types";
 export function ImprovePanel({
   state,
   onState,
+  embedded = false,
 }: {
   state: AppState;
   onState: (state: AppState) => void;
+  embedded?: boolean;
 }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -39,9 +41,9 @@ export function ImprovePanel({
   }
 
   return (
-    <section className="mt-4 rounded-xl border bg-white p-4">
-      <h3 className="text-base font-bold">추가로 개선해주세요</h3>
-      <p className="mt-1 text-sm text-muted-foreground">제목과 내용만 적으면 됩니다.</p>
+    <section className={embedded ? "space-y-0" : "mt-4 rounded-xl border bg-white p-4"}>
+      <h3 className="font-semibold">개선해주세요</h3>
+      <p className="mt-1 text-xs text-muted-foreground">제목과 내용만 적으면 됩니다.</p>
       <Label className="mt-4 block">제목</Label>
       <Input
         className="mt-1"

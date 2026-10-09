@@ -140,8 +140,6 @@ export interface Improvement {
   createdAt: string;
 }
 
-export const FEEDBACK_ID = "__improve";
-
 export interface AppState {
   currentUserId: string;
   members: Member[];

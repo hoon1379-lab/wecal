@@ -27,7 +27,6 @@ import { InsightsMenu } from "./insights-menu";
 import { CreateCalendarDialog } from "./create-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
-import { ImprovePanel } from "./improve-panel";
 import { UpcomingPollBanner } from "./upcoming-poll";
 import { WeCalMark } from "./wecal-mark";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
@@ -40,13 +39,7 @@ import {
   todayKey,
   weekdayIndex,
 } from "@/lib/korean-calendar";
-import {
-  FEEDBACK_ID,
-  type AppState,
-  type Calendar,
-  type CalendarEvent,
-  type CalendarType,
-} from "@/lib/types";
+import type { AppState, Calendar, CalendarEvent, CalendarType } from "@/lib/types";
 import { TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -80,9 +73,7 @@ export function WecalApp({
   const [selectedCalendarIds, setSelectedCalendarIds] = useState(
     () => new Set(initial.calendars.map((calendar) => calendar.id)),
   );
-  const [mobileTab, setMobileTab] = useState<
-    "cal" | "vote" | "dues" | "group" | "improve"
-  >("cal");
+  const [mobileTab, setMobileTab] = useState<"cal" | "vote" | "dues" | "group">("cal");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState("박민수");
   const [inviteCalendarId, setInviteCalendarId] = useState("");
@@ -297,18 +288,11 @@ export function WecalApp({
               id={ALL_ID}
               label="⭐ 전체"
               color="#2D3748"
-              active={mobileTab === "improve" ? "" : active}
+              active={active}
               onClick={(id) => {
                 setActive(id);
                 setMobileTab("cal");
               }}
-            />
-            <SheetBadge
-              id={FEEDBACK_ID}
-              label="개선해주세요"
-              color="#1677FF"
-              active={mobileTab === "improve" ? FEEDBACK_ID : ""}
-              onClick={() => setMobileTab("improve")}
             />
             {state.calendars
               .filter((c) => !c.isIcal)
@@ -318,7 +302,7 @@ export function WecalApp({
                   id={c.id}
                   label={c.name}
                   color={c.color}
-                  active={mobileTab === "improve" ? "" : active}
+                  active={active}
                   onClick={(id) => {
                     setActive(id);
                     setMobileTab("cal");
@@ -331,11 +315,6 @@ export function WecalApp({
             />
           </div>
         </header>
-        {mobileTab === "improve" ? (
-          <div className="p-3 pb-24">
-            <ImprovePanel state={state} onState={setState} />
-          </div>
-        ) : null}
         {mobileTab === "cal" ? (
           <div className="space-y-3 p-3 pb-24 text-[12px]">
             <UpcomingPollBanner
@@ -382,9 +361,6 @@ export function WecalApp({
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
               />
             )}
-            <Button className="w-full bg-[#1677FF]" onClick={() => openEventModal()}>
-              + 일정 일괄 등록
-            </Button>
           </div>
         ) : null}
         {mobileTab === "vote" ? (
@@ -425,14 +401,13 @@ export function WecalApp({
             onInvite={() => openInvite(activeCal?.id)}
           />
         ) : null}
-        <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-5 border-t bg-white text-xs">
+        <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-4 border-t bg-white text-xs">
           {(
             [
               ["cal", "달력"],
               ["vote", "투표"],
               ["dues", "회비"],
               ["group", "모임"],
-              ["improve", "개선"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -498,11 +473,6 @@ export function WecalApp({
             </div>
             <CreateCalendarDialog onCreated={handleCalendarCreated} />
             <div className="pt-3">
-              <SideItem
-                active={active === FEEDBACK_ID}
-                onClick={() => setActive(FEEDBACK_ID)}
-                label="추가로 개선해주세요"
-              />
               <Link
                 href="/billing"
                 className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm hover:bg-zinc-100"
@@ -533,11 +503,7 @@ export function WecalApp({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold">
-                {active === FEEDBACK_ID
-                  ? "추가로 개선해주세요"
-                  : active === ALL_ID
-                    ? "전체 요약"
-                    : activeCal?.name}
+                {active === ALL_ID ? "전체 요약" : activeCal?.name}
               </h2>
               <p className="text-xs text-muted-foreground">{briefing}</p>
             </div>
@@ -563,9 +529,6 @@ export function WecalApp({
               <Button variant="outline" size="sm" onClick={() => shiftMonth(1)}>
                 다음
               </Button>
-              <Button className="bg-[#1677FF] text-white hover:bg-blue-600" onClick={() => openEventModal()}>
-                + 일정 일괄 등록
-              </Button>
               {activeCal ? (
                 <Button variant="outline" onClick={() => setSettingsOpen(true)}>
                   캘린더 설정
@@ -586,23 +549,17 @@ export function WecalApp({
             </div>
           </div>
 
-          {active === FEEDBACK_ID ? (
-            <ImprovePanel state={state} onState={setState} />
-          ) : null}
+          <div className="mt-3">
+            <UpcomingPollBanner
+              state={state}
+              events={visibleEvents}
+              today={today}
+              onState={setState}
+              onOpen={(event) => setSelectedEventId(event.id)}
+            />
+          </div>
 
-          {active !== FEEDBACK_ID ? (
-            <div className="mt-3">
-              <UpcomingPollBanner
-                state={state}
-                events={visibleEvents}
-                today={today}
-                onState={setState}
-                onOpen={(event) => setSelectedEventId(event.id)}
-              />
-            </div>
-          ) : null}
-
-          {active !== FEEDBACK_ID && selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
+          {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
             <div className="mt-3">
               <EventDetail
                 key={selectedEvent.id}
@@ -616,7 +573,7 @@ export function WecalApp({
             </div>
           ) : null}
 
-          {active !== FEEDBACK_ID && active === ALL_ID ? (
+          {active === ALL_ID ? (
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
               {(Object.keys(layers) as Array<keyof typeof layers>).map((k) => (
                 <label key={k} className="flex items-center gap-1">
@@ -640,11 +597,10 @@ export function WecalApp({
             </div>
           ) : null}
 
-          {active !== FEEDBACK_ID && getHoliday(`${year}-${String(month).padStart(2, "0")}-09`) && month === 10 ? (
+          {getHoliday(`${year}-${String(month).padStart(2, "0")}-09`) && month === 10 ? (
             <p className="mt-2 text-xs text-[#FF4D4F]">오늘은 한글날입니다. 일·공휴일은 빨간색입니다.</p>
           ) : null}
 
-          {active !== FEEDBACK_ID ? (
           <div className="mt-4">
             {view === "month" ? (
               <MonthView
@@ -672,7 +628,6 @@ export function WecalApp({
               />
             )}
           </div>
-          ) : null}
 
           {activeCal?.type === "SMALL" ? (
             <div className="mt-4 rounded-xl border bg-white p-4">
@@ -709,7 +664,6 @@ export function WecalApp({
             </div>
           ) : null}
 
-          {active !== FEEDBACK_ID ? (
           <section className="mt-8">
             <h3 className="mb-3 text-sm font-semibold">홈 위젯 미리보기</h3>
             <WidgetGallery
@@ -718,7 +672,6 @@ export function WecalApp({
               mergeSameTime={active === ALL_ID}
             />
           </section>
-          ) : null}
         </main>
 
         <div className="border-l bg-[#F4F6F8] p-4">

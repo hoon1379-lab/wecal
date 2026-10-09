@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Crown,
   Menu,
+  MessageSquarePlus,
   ReceiptText,
   Trophy,
   Vote,
@@ -30,6 +31,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { ImprovePanel } from "@/components/wecal/improve-panel";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import {
   attendanceRanking,
@@ -51,7 +53,7 @@ import type { AppState } from "@/lib/types";
 import { TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type MenuSection = "calendars" | "polls" | "dues" | "attendance";
+type MenuSection = "calendars" | "polls" | "dues" | "attendance" | "improve";
 
 const sections: Array<{
   id: MenuSection;
@@ -62,6 +64,7 @@ const sections: Array<{
   { id: "polls", label: "투표", icon: Vote },
   { id: "dues", label: "회비", icon: ReceiptText },
   { id: "attendance", label: "참석", icon: BarChart3 },
+  { id: "improve", label: "개선", icon: MessageSquarePlus },
 ];
 
 export function InsightsMenu({
@@ -106,11 +109,11 @@ export function InsightsMenu({
               <span>현황 메뉴</span>
             </SheetTitle>
             <SheetDescription>
-              표시 캘린더와 투표·회비·참석 현황을 확인합니다.
+              표시 캘린더와 투표·회비·참석 현황, 개선 제안을 확인합니다.
             </SheetDescription>
           </SheetHeader>
 
-          <div className="grid grid-cols-4 border-b bg-zinc-50 p-1">
+          <div className="grid grid-cols-5 border-b bg-zinc-50 p-1">
             {sections.map((item) => {
               const Icon = item.icon;
               return (
@@ -119,7 +122,7 @@ export function InsightsMenu({
                   type="button"
                   onClick={() => setSection(item.id)}
                   className={cn(
-                    "flex flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px]",
+                    "flex flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] whitespace-nowrap",
                     section === item.id
                       ? "bg-white font-semibold text-blue-700 shadow-sm"
                       : "text-muted-foreground",
@@ -152,6 +155,9 @@ export function InsightsMenu({
             ) : null}
             {section === "dues" ? <DuesOverview state={state} onState={onState} /> : null}
             {section === "attendance" ? <AttendanceOverview state={state} /> : null}
+            {section === "improve" ? (
+              <ImprovePanel state={state} onState={onState} embedded />
+            ) : null}
           </div>
         </SheetContent>
       </Sheet>
