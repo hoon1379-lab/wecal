@@ -101,7 +101,12 @@ function InviteLinkBox({ calendar }: { calendar: Calendar }) {
 
   async function copyText(value: string) {
     try {
-      await navigator.clipboard.writeText(value);
+      await Promise.race([
+        navigator.clipboard.writeText(value),
+        new Promise((_, reject) => {
+          setTimeout(() => reject(new Error("clipboard-timeout")), 700);
+        }),
+      ]);
       return true;
     } catch {
       const area = document.createElement("textarea");
