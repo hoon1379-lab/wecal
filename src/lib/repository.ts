@@ -8,6 +8,7 @@ import type {
   BulkCreateResponse,
   Calendar,
   CalendarEvent,
+  CreateCalendarInput,
   DuesRecord,
   Member,
   PollResponse,
@@ -483,6 +484,45 @@ export async function inviteMemberApp(calendarId: string, name: string) {
   });
   assertNoError(error, "초대 저장 실패");
   return { ok: true as const, member, state: await getAppState() };
+}
+
+export async function createCalendarApp(input: CreateCalendarInput) {
+  const name = input.name.trim();
+  if (!name) return { error: "캘린더 이름을 입력해 주세요" };
+  if (!/^#[0-9a-fA-F]{6}$/.test(input.color)) {
+    return { error: "올바른 캘린더 색상을 선택해 주세요" };
+  }
+  if (!isSupabaseConfigured()) {
+    return memory.createCalendar({ ...input, name });
+  }
+
+  const workspaceId = await getWorkspaceId();
+  const calendarId = nid("cal");
+  const calendarInsert = await getSupabase().from("calendars").insert({
+    id: calendarId,
+    workspace_id: workspaceId,
+    name,
+    type: input.type,
+    color: input.color,
+    role: "OWNER",
+    can_write: true,
+    is_ical: false,
+  });
+  assertNoError(calendarInsert.error, "캘린더 저장 실패");
+
+  const memberInsert = await getSupabase().from("calendar_members").insert({
+    calendar_id: calendarId,
+    member_id: CURRENT_USER_ID,
+  });
+  if (memberInsert.error) {
+    await getSupabase().from("calendars").delete().eq("id", calendarId);
+    throw new Error(`캘린더 멤버 저장 실패: ${memberInsert.error.message}`);
+  }
+  const state = await getAppState();
+  return {
+    calendar: state.calendars.find((calendar) => calendar.id === calendarId),
+    state,
+  };
 }
 
 export async function convertToClubApp(calendarId: string) {

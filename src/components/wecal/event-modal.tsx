@@ -35,7 +35,6 @@ import type {
   WorkType,
 } from "@/lib/types";
 import {
-  MOBILE_BADGE,
   REMINDER_OPTIONS,
   TYPE_LABEL,
   WORK_TYPE_LABEL,
@@ -702,10 +701,6 @@ function CalendarCheck({
   checked: boolean;
   onChange: (on: boolean) => void;
 }) {
-  const badge =
-    calendar.type === "ICAL"
-      ? MOBILE_BADGE.ALL
-      : MOBILE_BADGE[calendar.type as Exclude<CalendarType, "ICAL">];
   return (
     <label
       className={cn(
@@ -713,9 +708,8 @@ function CalendarCheck({
         checked ? "ring-[#1677FF]" : "opacity-70 ring-transparent",
       )}
       style={{
-        background: badge.bg,
-        color: badge.fg,
-        border: badge.border ? `1px solid ${badge.border}` : undefined,
+        background: calendar.color,
+        color: contrastText(calendar.color),
       }}
     >
       <Checkbox
@@ -726,6 +720,16 @@ function CalendarCheck({
       {calendar.name}
     </label>
   );
+}
+
+function contrastText(hex: string) {
+  const normalized = hex.replace("#", "");
+  const r = Number.parseInt(normalized.slice(0, 2), 16);
+  const g = Number.parseInt(normalized.slice(2, 4), 16);
+  const b = Number.parseInt(normalized.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 155
+    ? "#111111"
+    : "#ffffff";
 }
 
 export { ALL_ID };

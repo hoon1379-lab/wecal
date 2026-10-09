@@ -24,6 +24,7 @@ import { DuesPanel } from "./dues-panel";
 import { EventDetail } from "./event-detail";
 import { WidgetGallery } from "./widgets";
 import { InsightsMenu } from "./insights-menu";
+import { CreateCalendarDialog } from "./create-calendar-dialog";
 import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
 import { eventDateKey, eventTimeLabel, monthTitle } from "@/lib/format";
 import {
@@ -36,7 +37,7 @@ import {
   weekdayIndex,
 } from "@/lib/korean-calendar";
 import type { AppState, Calendar, CalendarEvent, CalendarType } from "@/lib/types";
-import { MOBILE_BADGE, TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
+import { TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function WecalApp({ initial }: { initial: AppState }) {
@@ -160,6 +161,12 @@ export function WecalApp({ initial }: { initial: AppState }) {
     setActive(ALL_ID);
   }
 
+  function handleCalendarCreated(nextState: AppState, calendarId: string) {
+    setState(nextState);
+    setSelectedCalendarIds((current) => new Set(current).add(calendarId));
+    setActive(calendarId);
+  }
+
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
       <EventModal
@@ -216,7 +223,13 @@ export function WecalApp({ initial }: { initial: AppState }) {
             </div>
           </div>
           <div className="flex gap-1 overflow-x-auto pb-1">
-            <SheetBadge id={ALL_ID} label="⭐ 전체" kind="ALL" active={active} onClick={setActive} />
+            <SheetBadge
+              id={ALL_ID}
+              label="⭐ 전체"
+              color="#2D3748"
+              active={active}
+              onClick={setActive}
+            />
             {state.calendars
               .filter((c) => !c.isIcal)
               .map((c) => (
@@ -224,11 +237,15 @@ export function WecalApp({ initial }: { initial: AppState }) {
                   key={c.id}
                   id={c.id}
                   label={c.name}
-                  kind={c.type === "ICAL" ? "ALL" : c.type}
+                  color={c.color}
                   active={active}
                   onClick={setActive}
                 />
               ))}
+            <CreateCalendarDialog
+              compact
+              onCreated={handleCalendarCreated}
+            />
           </div>
         </header>
         {mobileTab === "cal" ? (
@@ -365,6 +382,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                   />
                 ))}
             </div>
+            <CreateCalendarDialog onCreated={handleCalendarCreated} />
           </nav>
           <label className="mt-6 flex items-center gap-2 px-2 text-xs">
             <Switch
@@ -598,28 +616,36 @@ function SideItem({
 function SheetBadge({
   id,
   label,
-  kind,
+  color,
   active,
   onClick,
 }: {
   id: string;
   label: string;
-  kind: "ALL" | Exclude<CalendarType, "ICAL">;
+  color: string;
   active: string;
   onClick: (id: string) => void;
 }) {
-  const style = MOBILE_BADGE[kind];
   const on = active === id;
   return (
     <button
       type="button"
       onClick={() => onClick(id)}
       className={cn("shrink-0 rounded-md px-2 py-1 text-[11px] font-bold", on ? "ring-2 ring-offset-1 ring-blue-500" : "opacity-80")}
-      style={{ background: style.bg, color: style.fg, border: style.border ? `1px solid ${style.border}` : undefined }}
+      style={{ background: color, color: contrastText(color) }}
     >
       {label}
     </button>
   );
+}
+
+function contrastText(hex: string) {
+  const normalized = hex.replace("#", "");
+  const r = Number.parseInt(normalized.slice(0, 2), 16);
+  const g = Number.parseInt(normalized.slice(2, 4), 16);
+  const b = Number.parseInt(normalized.slice(4, 6), 16);
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+  return brightness > 155 ? "#111111" : "#ffffff";
 }
 
 function WeekStrip({ today }: { today: string }) {

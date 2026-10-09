@@ -473,6 +473,25 @@ export function inviteMember(calendarId: string, name: string) {
   return { ok: true as const, member };
 }
 
+export function createCalendar(input: {
+  name: string;
+  type: "KYE" | "CLUB" | "SMALL" | "WORK";
+  color: string;
+}) {
+  const calendar = {
+    id: nid("cal"),
+    name: input.name,
+    type: input.type,
+    color: input.color,
+    role: "OWNER" as const,
+    canWrite: true,
+    isIcal: false,
+    memberIds: [state.currentUserId],
+  };
+  state = { ...state, calendars: [...state.calendars, calendar] };
+  return { calendar, state: getState() };
+}
+
 export function convertToClub(calendarId: string) {
   const cal = state.calendars.find((c) => c.id === calendarId);
   if (!cal) return { error: "캘린더 없음" };

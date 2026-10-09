@@ -34,6 +34,12 @@ export interface Calendar {
   icalUrl?: string;
 }
 
+export interface CreateCalendarInput {
+  name: string;
+  type: Exclude<CalendarType, "ICAL">;
+  color: string;
+}
+
 export interface CalendarEvent {
   id: string;
   calendarId: string;
