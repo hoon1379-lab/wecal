@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -278,6 +279,9 @@ export function WecalApp({
               <Button size="sm" variant="outline" onClick={() => openInvite()}>
                 초대
               </Button>
+              <Button size="sm" variant="outline" render={<Link href="/billing" />}>
+                이용권
+              </Button>
               <InsightsMenu
                 state={state}
                 onState={setState}
@@ -471,6 +475,12 @@ export function WecalApp({
                 onClick={() => setActive(FEEDBACK_ID)}
                 label="추가로 개선해주세요"
               />
+              <Link
+                href="/billing"
+                className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm hover:bg-zinc-100"
+              >
+                이용권
+              </Link>
             </div>
           </nav>
           <label className="mt-6 flex items-center gap-2 px-2 text-xs">
@@ -478,7 +488,7 @@ export function WecalApp({
               checked={state.settings.showLunar}
               onCheckedChange={async (v) => {
                 const showLunar = Boolean(v);
-                setState({ ...state, settings: { showLunar } });
+                setState({ ...state, settings: { ...state.settings, showLunar } });
                 await fetch("/api/v1/settings", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
@@ -535,6 +545,9 @@ export function WecalApp({
               ) : null}
               <Button variant="outline" onClick={() => openInvite()}>
                 멤버 초대
+              </Button>
+              <Button variant="outline" render={<Link href="/billing" />}>
+                이용권
               </Button>
               <InsightsMenu
                 state={state}

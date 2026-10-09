@@ -344,7 +344,7 @@ function seed(): AppState {
       },
     ],
     improvements: [],
-    settings: { showLunar: true },
+    settings: { showLunar: true, billingPlan: null },
   };
 }
 
@@ -513,7 +513,12 @@ export function convertToClub(calendarId: string) {
 }
 
 export function setShowLunar(showLunar: boolean) {
-  state = { ...state, settings: { showLunar } };
+  state = { ...state, settings: { ...state.settings, showLunar } };
+  return state.settings;
+}
+
+export function setBillingPlan(billingPlan: AppState["settings"]["billingPlan"]) {
+  state = { ...state, settings: { ...state.settings, billingPlan } };
   return state.settings;
 }
 

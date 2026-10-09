@@ -98,7 +98,7 @@ export async function getAppState(): Promise<AppState> {
     }),
     supabase
       .from("workspace_settings")
-      .select("show_lunar")
+      .select("show_lunar,billing_plan")
       .eq("workspace_id", workspaceId)
       .single(),
     supabase.from("accounts").select("member_id,provider,session_token"),
@@ -253,7 +253,14 @@ export async function getAppState(): Promise<AppState> {
       channel: row.channel,
       sentAt: row.sent_at ?? undefined,
     })),
-    settings: { showLunar: settingsResult.data?.show_lunar ?? true },
+    settings: {
+      showLunar: settingsResult.data?.show_lunar ?? true,
+      billingPlan:
+        settingsResult.data?.billing_plan === "seat14" ||
+        settingsResult.data?.billing_plan === "seat100"
+          ? settingsResult.data.billing_plan
+          : null,
+    },
   };
 }
 

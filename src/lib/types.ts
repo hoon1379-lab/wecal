@@ -110,8 +110,11 @@ export interface EventReminder {
   sentAt?: string;
 }
 
+export type BillingPlanId = "seat14" | "seat100";
+
 export interface AppSettings {
   showLunar: boolean;
+  billingPlan: BillingPlanId | null;
 }
 
 export interface Improvement {
