@@ -58,7 +58,7 @@ export function BillingScreen({ currentPlan }: { currentPlan: BillingPlanId | nu
         <p className="text-sm font-medium">WeCal</p>
       </header>
 
-      <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-10 pb-8">
+      <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-10 pb-28">
         {step === "pick" ? (
           <PickStep
             selectedId={selectedId}
