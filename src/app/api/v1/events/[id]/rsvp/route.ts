@@ -1,5 +1,4 @@
-import { rsvp } from "@/lib/store";
-import { getState } from "@/lib/store";
+import { rsvpApp } from "@/lib/repository";
 
 export async function POST(
   request: Request,
@@ -10,9 +9,9 @@ export async function POST(
     status: "CONFIRMED" | "WAITLIST" | "DECLINED";
     guestCount?: number;
   };
-  const result = rsvp(id, body.status, body.guestCount ?? 0);
+  const result = await rsvpApp(id, body.status, body.guestCount ?? 0);
   if (result.error) {
     return Response.json({ error: result.error }, { status: 400 });
   }
-  return Response.json({ ok: true, promoted: result.promoted, state: getState() });
+  return Response.json({ ok: true, promoted: result.promoted, state: result.state });
 }

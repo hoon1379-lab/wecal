@@ -1,6 +1,6 @@
 import { WecalApp } from "@/components/wecal/wecal-app";
-import { getState } from "@/lib/store";
+import { getAppState } from "@/lib/repository";
 
-export default function Page() {
-  return <WecalApp initial={getState()} />;
+export default async function Page() {
+  return <WecalApp initial={await getAppState()} />;
 }

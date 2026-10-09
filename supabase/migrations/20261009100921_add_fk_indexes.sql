@@ -1,0 +1,9 @@
+create index calendar_members_member_idx on public.calendar_members(member_id);
+create index calendars_kye_recipient_idx on public.calendars(kye_recipient_id)
+  where kye_recipient_id is not null;
+create index calendars_workspace_idx on public.calendars(workspace_id);
+create index dues_records_user_idx on public.dues_records(user_id);
+create index events_created_by_idx on public.events(created_by);
+create index members_workspace_idx on public.members(workspace_id);
+create index notifications_workspace_idx on public.notifications(workspace_id);
+create index poll_responses_user_idx on public.poll_responses(user_id);

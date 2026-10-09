@@ -6,12 +6,26 @@
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
 브라우저에서 [http://127.0.0.1:43123](http://127.0.0.1:43123) 을 엽니다.
 
-시연 데이터는 2026년 10월(한글날·계모임 곗날·정기런)을 기준으로 들어 있습니다. 서버 메모리 스토어라 프로세스를 재시작하면 초기화됩니다.
+시연 데이터는 2026년 10월(한글날·계모임 곗날·정기런)을 기준으로 들어 있습니다. Supabase 환경 변수가 있으면 모든 변경을 Postgres에 저장하며, 환경 변수가 없을 때는 로컬 메모리 데이터로 실행됩니다.
+
+## Supabase
+
+연결에 필요한 값은 다음 두 개입니다.
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+DB 스키마와 seed는 `supabase/migrations/`에 있습니다. `workspaces`, `members`, `calendars`, `calendar_members`, `events`, `poll_responses`, `dues_records`, `notifications`, `workspace_settings`를 사용하며 모든 공개 테이블에 RLS가 적용됩니다.
+
+현재 MVP는 인증 없는 데모 워크스페이스 정책입니다. 실제 사용자 출시 전에는 Supabase Auth와 캘린더 멤버십 기반 정책으로 교체해야 합니다.
 
 ## MVP에 들어 있는 것
 
@@ -21,6 +35,8 @@ npm run dev
 - 동호회 정원·대기·게스트, 소모임 4인 캡 + 동호회 전환, 업무 태그·바쁨, iCal 읽기 오버레이
 - 계모임 Phase 1: SMS 파싱, 카뱅/토스 CSV 매칭, 토스·카카오페이 송금 링크, 콕 찌르기
 - 데스크톱 대시보드 + 모바일 시트 탭 + 홈 위젯 미리보기 3종
+
+전체 요구사항과 수용 기준은 [`PRD.md`](./PRD.md)를 참고하세요.
 
 ## 넣지 않은 것 (Phase 2)
 

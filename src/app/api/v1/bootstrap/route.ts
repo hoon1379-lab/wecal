@@ -1,5 +1,5 @@
-import { getState } from "@/lib/store";
+import { getAppState } from "@/lib/repository";
 
 export async function GET() {
-  return Response.json(getState());
+  return Response.json(await getAppState());
 }

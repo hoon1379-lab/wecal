@@ -1,4 +1,4 @@
-import { getState, markPaid, matchNamesToMembers } from "@/lib/store";
+import { getAppState, markPaidApp, matchNames } from "@/lib/repository";
 
 function parseCsv(text: string) {
   const lines = text.trim().split(/\r?\n/);
@@ -16,12 +16,14 @@ function parseCsv(text: string) {
 export async function POST(request: Request) {
   const body = (await request.json()) as { calendarId: string; csv: string };
   const rows = parseCsv(body.csv);
-  const matched = matchNamesToMembers(rows.map((r) => r.name));
-  for (const m of matched) markPaid(body.calendarId, m.id, "카뱅/토스 CSV");
+  const matched = await matchNames(rows.map((r) => r.name));
+  for (const m of matched) {
+    await markPaidApp(body.calendarId, m.id, "카뱅/토스 CSV");
+  }
   return Response.json({
     ok: true,
     matched: matched.map((m) => m.name),
     rows,
-    state: getState(),
+    state: await getAppState(),
   });
 }

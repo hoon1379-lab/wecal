@@ -1,4 +1,4 @@
-import { bulkCreateFromRequest } from "@/lib/store";
+import { bulkCreateApp } from "@/lib/repository";
 import type { BulkCreateRequest } from "@/lib/types";
 
 export async function POST(
@@ -7,7 +7,7 @@ export async function POST(
 ) {
   const { id } = await ctx.params;
   const body = (await request.json()) as BulkCreateRequest;
-  const result = bulkCreateFromRequest({
+  const result = await bulkCreateApp({
     ...body,
     calendar_ids: [...new Set([...(body.calendar_ids ?? []), id])],
   });

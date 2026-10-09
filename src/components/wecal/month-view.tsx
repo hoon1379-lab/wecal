@@ -74,7 +74,7 @@ export function MonthView({
               type="button"
               onClick={() => onPickDate(cell.dateKey)}
               className={cn(
-                "min-h-[108px] border-t border-r p-1 text-left align-top last:border-r-0",
+                "flex min-h-[108px] flex-col items-stretch justify-start border-t border-r p-1 text-left align-top last:border-r-0",
                 !cell.inMonth && "bg-zinc-50/70",
                 isToday && "bg-blue-50/60",
               )}
@@ -98,7 +98,7 @@ export function MonthView({
                   {lunar.special ? <span>{lunar.special}</span> : null}
                 </div>
               ) : null}
-              <div className="mt-1 space-y-0.5">
+              <div className="mt-0.5 w-full space-y-px self-start">
                 {dayEvents.slice(0, 3).map((ev) => {
                   const cal = calendarsById.get(ev.calendarId);
                   if (!cal) return null;
@@ -117,13 +117,13 @@ export function MonthView({
                         e.stopPropagation();
                         onSelectEvent(ev);
                       }}
-                      className="flex items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] text-white"
+                      className="flex w-full items-center gap-0.5 truncate rounded px-1 py-px text-[9px] leading-3 text-white"
                       style={{ background: cal.color }}
                       title={eventTimeLabel(ev)}
                     >
                       {cal.type !== "ICAL" ? (
                         <span
-                          className="size-1.5 shrink-0 rounded-full"
+                          className="size-1 shrink-0 rounded-full"
                           style={{ background: TYPE_DOT[cal.type] }}
                         />
                       ) : null}
@@ -133,7 +133,7 @@ export function MonthView({
                         {seats ? ` ${seats}` : ""}
                       </span>
                       {siblings.length > 0 && !conflict ? (
-                        <span className="ml-auto shrink-0 text-[9px] opacity-90">여러 캘린더</span>
+                        <span className="ml-auto shrink-0 text-[8px] opacity-90">복수</span>
                       ) : null}
                     </div>
                   );

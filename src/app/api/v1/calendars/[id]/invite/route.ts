@@ -1,4 +1,4 @@
-import { getState, inviteMember } from "@/lib/store";
+import { inviteMemberApp } from "@/lib/repository";
 
 export async function POST(
   request: Request,
@@ -6,6 +6,6 @@ export async function POST(
 ) {
   const { id } = await ctx.params;
   const body = (await request.json()) as { name: string };
-  const result = inviteMember(id, body.name);
-  return Response.json({ ...result, state: getState() });
+  const result = await inviteMemberApp(id, body.name);
+  return Response.json(result);
 }
