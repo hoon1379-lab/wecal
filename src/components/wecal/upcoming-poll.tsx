@@ -32,18 +32,19 @@ export function UpcomingPollBanner({
     );
   }
 
-  const calendar = state.calendars.find((item) => item.id === event.calendarId);
-  const confirmed = confirmedSeats(event, state.responses);
+  const current = event;
+  const calendar = state.calendars.find((item) => item.id === current.calendarId);
+  const confirmed = confirmedSeats(current, state.responses);
   const declined = state.responses.filter(
-    (item) => item.eventId === event.id && item.status === "DECLINED",
+    (item) => item.eventId === current.id && item.status === "DECLINED",
   ).length;
   const wait = state.responses.filter(
-    (item) => item.eventId === event.id && item.status === "WAITLIST",
+    (item) => item.eventId === current.id && item.status === "WAITLIST",
   ).length;
-  const date = formatKoreanDate(eventDateKey(event.startTime));
+  const date = formatKoreanDate(eventDateKey(current.startTime));
 
   async function vote(status: "CONFIRMED" | "DECLINED") {
-    const res = await fetch(`/api/v1/events/${event.id}/rsvp`, {
+    const res = await fetch(`/api/v1/events/${current.id}/rsvp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status, guestCount: 0 }),
@@ -66,14 +67,16 @@ export function UpcomingPollBanner({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold tracking-wide text-[#1677FF]">다가오는 일정</p>
-          <button type="button" className="mt-1 text-left" onClick={() => onOpen(event)}>
-            <p className="font-semibold">{event.title}</p>
+          <button type="button" className="mt-1 text-left" onClick={() => onOpen(current)}>
+            <p className="font-semibold" data-upcoming-title="">
+              {current.title}
+            </p>
             <p className="text-xs text-muted-foreground">
-              {calendar?.name} · {date} · {eventTimeLabel(event)}
+              {calendar?.name} · {date} · {eventTimeLabel(current)}
             </p>
           </button>
           <p className="mt-1 text-sm">
-            참석 {event.capacityLimit ? `${confirmed}/${event.capacityLimit}` : confirmed} · 불참{" "}
+            참석 {current.capacityLimit ? `${confirmed}/${current.capacityLimit}` : confirmed} · 불참{" "}
             {declined} · 대기 {wait} · 아직 응답 없음
           </p>
         </div>

@@ -321,14 +321,17 @@ export function nextUpcomingPoll(
       .filter((response) => response.userId === userId)
       .map((response) => response.eventId),
   );
+  const nearby = events
+    .filter((event) => {
+      if (!event.hasPoll) return false;
+      const day = eventDateKey(event.startTime);
+      return day >= fromDateKey && day <= until;
+    })
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
   return (
-    events
-      .filter((event) => {
-        if (!event.hasPoll) return false;
-        const day = eventDateKey(event.startTime);
-        return day >= fromDateKey && day <= until && !voted.has(event.id);
-      })
-      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0] ?? null
+    groupSameTimeEvents(nearby).find(
+      (group) => !group.some((event) => voted.has(event.id)),
+    )?.[0] ?? null
   );
 }
 
