@@ -1,4 +1,4 @@
-import type { AppState, AttendanceStatus, CalendarEvent } from "./types";
+import type { AppState, AttendanceStatus, Calendar, CalendarEvent } from "./types";
 
 export type AttendancePeriod = "year" | 1 | 2 | 3 | 4;
 export type KingKind = "vote" | "attend";
@@ -10,7 +10,21 @@ export interface AttendanceCounts {
   unanswered: number;
   /** 참석+불참. 미응답·대기는 모수에서 제외한다. */
   pool: number;
+  /** 초대 인원 합. 투표율 모수. */
+  invited: number;
+  /** 참석+불참+대기. */
+  voted: number;
   rate: number;
+  voteRate: number;
+}
+
+export interface CalendarRates {
+  calendarId: string;
+  name: string;
+  color: string;
+  type: Calendar["type"];
+  eventCount: number;
+  stats: AttendanceCounts;
 }
 
 export interface MemberTally {
@@ -42,20 +56,50 @@ export function pollEventsInPeriod(
   });
 }
 
-function countStatus(status: AttendanceStatus | undefined): keyof Omit<AttendanceCounts, "pool" | "rate"> {
+function countStatus(
+  status: AttendanceStatus | undefined,
+): "confirmed" | "declined" | "waitlist" | "unanswered" {
   if (status === "CONFIRMED") return "confirmed";
   if (status === "DECLINED") return "declined";
   if (status === "WAITLIST") return "waitlist";
   return "unanswered";
 }
 
-function toCounts(raw: Omit<AttendanceCounts, "pool" | "rate">): AttendanceCounts {
+function toCounts(raw: Omit<AttendanceCounts, "pool" | "invited" | "voted" | "rate" | "voteRate">): AttendanceCounts {
   const pool = raw.confirmed + raw.declined;
+  const voted = raw.confirmed + raw.declined + raw.waitlist;
+  const invited = voted + raw.unanswered;
   return {
     ...raw,
     pool,
+    voted,
+    invited,
     rate: pool ? Math.round((raw.confirmed / pool) * 100) : 0,
+    voteRate: invited ? Math.round((voted / invited) * 100) : 0,
   };
+}
+
+export function calendarRates(state: AppState, events: CalendarEvent[]): CalendarRates[] {
+  const grouped = new Map<string, CalendarEvent[]>();
+  for (const event of events) {
+    const list = grouped.get(event.calendarId) ?? [];
+    list.push(event);
+    grouped.set(event.calendarId, list);
+  }
+  return state.calendars.flatMap((calendar) => {
+    const scoped = grouped.get(calendar.id);
+    if (!scoped?.length) return [];
+    return [
+      {
+        calendarId: calendar.id,
+        name: calendar.name,
+        color: calendar.color,
+        type: calendar.type,
+        eventCount: scoped.length,
+        stats: overallAttendance(state, scoped),
+      },
+    ];
+  });
 }
 
 export function personalAttendance(

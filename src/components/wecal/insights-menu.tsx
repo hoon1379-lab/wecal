@@ -34,6 +34,7 @@ import { WeCalMark } from "@/components/wecal/wecal-mark";
 import {
   attendanceKing,
   attendanceRanking,
+  calendarRates,
   memberTallies,
   overallAttendance,
   periodLabel,
@@ -43,6 +44,7 @@ import {
   voteRanking,
   type AttendanceCounts,
   type AttendancePeriod,
+  type CalendarRates,
   type KingKind,
   type MemberTally,
 } from "@/lib/attendance";
@@ -508,10 +510,9 @@ function AttendanceOverview({ state }: { state: AppState }) {
   const [selectedYear, setSelectedYear] = useState(years[0] ?? 2026);
   const [period, setPeriod] = useState<AttendancePeriod>("year");
   const [rankKind, setRankKind] = useState<KingKind | null>(null);
-  const yearlyEvents = pollEventsInPeriod(state.events, selectedYear, "year");
-  const yearly = overallAttendance(state, yearlyEvents);
   const selectedEvents = pollEventsInPeriod(state.events, selectedYear, period);
   const selectedOverall = overallAttendance(state, selectedEvents);
+  const byCalendar = calendarRates(state, selectedEvents);
   const mine = personalAttendance(state, selectedEvents);
   const tallies = memberTallies(state, selectedEvents);
   const voter = voteKing(tallies);
@@ -530,7 +531,7 @@ function AttendanceOverview({ state }: { state: AppState }) {
         <div>
           <h3 className="font-semibold">참석 현황</h3>
           <p className="text-xs text-muted-foreground">
-            총괄 참석율은 응답한 사람만 모수로 셉니다. 미응답은 불참이 아닙니다.
+            참석율과 투표율은 캘린더마다 다릅니다. 참석율은 응답자만, 투표율은 초대 전원입니다.
           </p>
         </div>
         <select
@@ -545,12 +546,6 @@ function AttendanceOverview({ state }: { state: AppState }) {
           ))}
         </select>
       </div>
-
-      <RateCard
-        tone="dark"
-        title={`${selectedYear}년 총괄 참석율`}
-        stats={yearly}
-      />
 
       <div className="mt-3 grid grid-cols-5 gap-1 rounded-lg bg-zinc-100 p-1">
         {(
@@ -577,6 +572,43 @@ function AttendanceOverview({ state }: { state: AppState }) {
           </button>
         ))}
       </div>
+
+      <OverallRates
+        title={`${periodLabel(selectedYear, period)} 총괄`}
+        stats={selectedOverall}
+      />
+
+      <section className="mt-4">
+        <div className="mb-2 flex items-end justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-semibold">캘린더별 참석율 · 투표율</h4>
+            <p className="text-[11px] text-muted-foreground">
+              초록은 참석율, 파랑은 투표율입니다.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 text-[10px] font-medium">
+            <span className="inline-flex items-center gap-1 text-emerald-700">
+              <span className="size-2 rounded-full bg-emerald-500" />
+              참석
+            </span>
+            <span className="inline-flex items-center gap-1 text-blue-700">
+              <span className="size-2 rounded-full bg-blue-500" />
+              투표
+            </span>
+          </div>
+        </div>
+        {byCalendar.length === 0 ? (
+          <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+            이 기간에 투표 일정이 있는 캘린더가 없습니다.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {byCalendar.map((row) => (
+              <CalendarRateCard key={row.calendarId} row={row} />
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <KingCard
@@ -609,17 +641,18 @@ function AttendanceOverview({ state }: { state: AppState }) {
         }}
       />
 
-      {period !== "year" ? (
-        <RateCard
-          tone="light"
-          title={`${periodLabel(selectedYear, period)} 총괄 참석율`}
-          stats={selectedOverall}
-        />
-      ) : null}
-
       <article className="mt-3 rounded-lg border p-3">
-        <p className="text-xs font-semibold">내 참석</p>
-        <p className="mt-1 text-2xl font-black text-blue-700">{mine.rate}%</p>
+        <p className="text-xs font-semibold">내 참석 · 투표</p>
+        <div className="mt-2 grid grid-cols-2 gap-3">
+          <div>
+            <p className="text-[11px] text-emerald-700">참석율</p>
+            <p className="text-2xl font-black text-emerald-700">{mine.rate}%</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-blue-700">투표율</p>
+            <p className="text-2xl font-black text-blue-700">{mine.voteRate}%</p>
+          </div>
+        </div>
         <RateCopy stats={mine} />
       </article>
 
@@ -634,11 +667,15 @@ function AttendanceOverview({ state }: { state: AppState }) {
               period === quarter && "border-blue-400 bg-blue-50",
             )}
           >
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold">{quarter}분기</p>
-              <span className="text-sm font-bold text-blue-700">{stats.rate}%</span>
-            </div>
-            <RateCopy stats={stats} />
+            <p className="text-sm font-semibold">{quarter}분기</p>
+            <p className="mt-2 flex items-baseline justify-between gap-2">
+              <span className="text-[11px] text-emerald-700">참석</span>
+              <span className="text-sm font-bold text-emerald-700">{stats.rate}%</span>
+            </p>
+            <p className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] text-blue-700">투표</span>
+              <span className="text-sm font-bold text-blue-700">{stats.voteRate}%</span>
+            </p>
           </button>
         ))}
       </div>
@@ -781,47 +818,113 @@ function RankingDialog({
   );
 }
 
-function RateCard({
+function OverallRates({
   title,
   stats,
-  tone,
 }: {
   title: string;
   stats: AttendanceCounts;
-  tone: "dark" | "light";
 }) {
-  const dark = tone === "dark";
   return (
-    <div
-      className={cn(
-        "mt-4 rounded-xl p-4",
-        dark ? "bg-zinc-900 text-white" : "border bg-white",
-      )}
-    >
-      <p className={cn("text-xs", dark ? "text-zinc-400" : "text-muted-foreground")}>
-        {title}
-      </p>
-      <div className="mt-1 flex items-end justify-between gap-3">
-        <p className="text-3xl font-black">{stats.rate}%</p>
-        <p className={cn("text-right text-xs", dark ? "text-zinc-300" : "text-muted-foreground")}>
-          모수 {stats.pool}건
-        </p>
+    <div className="mt-3 rounded-xl bg-zinc-900 p-4 text-white">
+      <p className="text-xs text-zinc-400">{title}</p>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="rounded-lg bg-white/10 p-3">
+          <p className="text-[11px] font-medium text-emerald-300">참석율</p>
+          <p className="mt-1 text-3xl font-black tabular-nums">{stats.rate}%</p>
+          <p className="mt-1 text-[10px] text-zinc-400">
+            참석 {stats.confirmed}/{stats.pool} · 미응답 제외
+          </p>
+        </div>
+        <div className="rounded-lg bg-white/10 p-3">
+          <p className="text-[11px] font-medium text-blue-300">투표율</p>
+          <p className="mt-1 text-3xl font-black tabular-nums">{stats.voteRate}%</p>
+          <p className="mt-1 text-[10px] text-zinc-400">
+            응답 {stats.voted}/{stats.invited}
+          </p>
+        </div>
       </div>
-      <div
-        className={cn(
-          "mt-3 h-2 overflow-hidden rounded-full",
-          dark ? "bg-white/20" : "bg-zinc-100",
-        )}
-      >
+    </div>
+  );
+}
+
+function CalendarRateCard({ row }: { row: CalendarRates }) {
+  const { stats } = row;
+  return (
+    <article
+      className="overflow-hidden rounded-xl border bg-white"
+      style={{ borderLeftWidth: 4, borderLeftColor: row.color }}
+    >
+      <div className="p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{row.name}</p>
+            <p className="text-[11px] text-muted-foreground">
+              {TYPE_LABEL[row.type]} · 투표 일정 {row.eventCount}건
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 space-y-2.5">
+          <RateBar
+            label="참석율"
+            value={stats.rate}
+            tone="attend"
+            hint={`참석 ${stats.confirmed} · 불참 ${stats.declined}`}
+          />
+          <RateBar
+            label="투표율"
+            value={stats.voteRate}
+            tone="vote"
+            hint={`응답 ${stats.voted} / 초대 ${stats.invited}`}
+          />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function RateBar({
+  label,
+  value,
+  tone,
+  hint,
+}: {
+  label: string;
+  value: number;
+  tone: "attend" | "vote";
+  hint: string;
+}) {
+  const attend = tone === "attend";
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span
+          className={cn(
+            "text-[11px] font-semibold",
+            attend ? "text-emerald-700" : "text-blue-700",
+          )}
+        >
+          {label}
+        </span>
+        <span
+          className={cn(
+            "text-lg font-black tabular-nums leading-none",
+            attend ? "text-emerald-700" : "text-blue-700",
+          )}
+        >
+          {value}%
+        </span>
+      </div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-zinc-100">
         <div
-          className="h-full rounded-full bg-blue-400"
-          style={{ width: `${stats.rate}%` }}
+          className={cn(
+            "h-full rounded-full",
+            attend ? "bg-emerald-500" : "bg-blue-500",
+          )}
+          style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
         />
       </div>
-      <p className={cn("mt-2 text-[11px]", dark ? "text-zinc-400" : "text-muted-foreground")}>
-        참석 {stats.confirmed} · 불참 {stats.declined} · 대기 {stats.waitlist} ·
-        미응답 {stats.unanswered}건은 모수에서 제외
-      </p>
+      <p className="mt-1 text-[10px] text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -831,7 +934,7 @@ function RateCopy({ stats }: { stats: AttendanceCounts }) {
     <p className="mt-2 text-[11px] text-muted-foreground">
       참석 {stats.confirmed} · 불참 {stats.declined} · 대기 {stats.waitlist}
       <span className="block">
-        미응답 {stats.unanswered}건 제외 · 모수 {stats.pool}건
+        참석 모수 {stats.pool}건 · 투표 {stats.voted}/{stats.invited}
       </span>
     </p>
   );
