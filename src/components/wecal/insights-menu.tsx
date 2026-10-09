@@ -32,15 +32,12 @@ import {
 } from "@/components/ui/sheet";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import {
-  attendanceKing,
   attendanceRanking,
   calendarRates,
-  memberTallies,
   overallAttendance,
   periodLabel,
   personalAttendance,
   pollEventsInPeriod,
-  voteKing,
   voteRanking,
   type AttendanceCounts,
   type AttendancePeriod,
@@ -509,14 +506,15 @@ function AttendanceOverview({ state }: { state: AppState }) {
   }, [state.events]);
   const [selectedYear, setSelectedYear] = useState(years[0] ?? 2026);
   const [period, setPeriod] = useState<AttendancePeriod>("year");
-  const [rankKind, setRankKind] = useState<KingKind | null>(null);
+  const [rankOpen, setRankOpen] = useState<{
+    calendarId: string;
+    kind: KingKind;
+  } | null>(null);
   const selectedEvents = pollEventsInPeriod(state.events, selectedYear, period);
   const selectedOverall = overallAttendance(state, selectedEvents);
   const byCalendar = calendarRates(state, selectedEvents);
   const mine = personalAttendance(state, selectedEvents);
-  const tallies = memberTallies(state, selectedEvents);
-  const voter = voteKing(tallies);
-  const attendee = attendanceKing(tallies);
+  const rankCalendar = byCalendar.find((row) => row.calendarId === rankOpen?.calendarId);
   const quarters = ([1, 2, 3, 4] as const).map((quarter) => ({
     quarter,
     stats: overallAttendance(
@@ -581,9 +579,9 @@ function AttendanceOverview({ state }: { state: AppState }) {
       <section className="mt-4">
         <div className="mb-2 flex items-end justify-between gap-2">
           <div>
-            <h4 className="text-sm font-semibold">캘린더별 참석율 · 투표율</h4>
+            <h4 className="text-sm font-semibold">캘린더별 현황</h4>
             <p className="text-[11px] text-muted-foreground">
-              초록은 참석율, 파랑은 투표율입니다.
+              초록은 참석율, 파랑은 투표율입니다. 왕 이름은 그 캘린더 기준입니다.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 text-[10px] font-medium">
@@ -604,40 +602,28 @@ function AttendanceOverview({ state }: { state: AppState }) {
         ) : (
           <div className="space-y-2">
             {byCalendar.map((row) => (
-              <CalendarRateCard key={row.calendarId} row={row} />
+              <CalendarRateCard
+                key={row.calendarId}
+                row={row}
+                onOpenKing={(kind) => setRankOpen({ calendarId: row.calendarId, kind })}
+              />
             ))}
           </div>
         )}
       </section>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <KingCard
-          kind="vote"
-          periodText={periodLabel(selectedYear, period)}
-          tally={voter}
-          onOpen={() => setRankKind("vote")}
-        />
-        <KingCard
-          kind="attend"
-          periodText={periodLabel(selectedYear, period)}
-          tally={attendee}
-          onOpen={() => setRankKind("attend")}
-        />
-      </div>
-      <p className="mt-1.5 text-[11px] text-muted-foreground">
-        카드를 누르면 멤버 순위가 열립니다.
-      </p>
-
       <RankingDialog
-        open={rankKind !== null}
-        kind={rankKind ?? "vote"}
-        periodText={periodLabel(selectedYear, period)}
+        open={rankOpen !== null && Boolean(rankCalendar)}
+        kind={rankOpen?.kind ?? "vote"}
+        periodText={`${rankCalendar?.name ?? ""} · ${periodLabel(selectedYear, period)}`}
         currentUserId={state.currentUserId}
         rows={
-          rankKind === "attend" ? attendanceRanking(tallies) : voteRanking(tallies)
+          rankOpen?.kind === "attend"
+            ? attendanceRanking(rankCalendar?.tallies ?? [])
+            : voteRanking(rankCalendar?.tallies ?? [])
         }
         onOpenChange={(open) => {
-          if (!open) setRankKind(null);
+          if (!open) setRankOpen(null);
         }}
       />
 
@@ -680,66 +666,6 @@ function AttendanceOverview({ state }: { state: AppState }) {
         ))}
       </div>
     </section>
-  );
-}
-
-function KingCard({
-  kind,
-  periodText,
-  tally,
-  onOpen,
-}: {
-  kind: KingKind;
-  periodText: string;
-  tally: MemberTally | null;
-  onOpen: () => void;
-}) {
-  const vote = kind === "vote";
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={cn(
-        "rounded-xl border p-3 text-left",
-        vote
-          ? "border-amber-200 bg-amber-50"
-          : "border-emerald-200 bg-emerald-50",
-      )}
-    >
-      <div
-        className={cn(
-          "flex items-center gap-1.5 text-xs font-semibold",
-          vote ? "text-amber-800" : "text-emerald-800",
-        )}
-      >
-        {vote ? <Crown className="size-4" /> : <Trophy className="size-4" />}
-        <span className="min-w-0 flex-1 truncate">
-          {periodText} {vote ? "투표왕" : "참석왕"}
-        </span>
-        <ChevronRight className="size-3.5 shrink-0 opacity-70" />
-      </div>
-      {tally ? (
-        <div className="mt-2">
-          <p
-            className={cn(
-              "truncate text-lg font-black",
-              vote ? "text-amber-950" : "text-emerald-950",
-            )}
-          >
-            {tally.name}
-          </p>
-          <p className={cn("text-[11px]", vote ? "text-amber-800" : "text-emerald-800")}>
-            {vote
-              ? `투표 ${tally.votes}건 · 참석 ${tally.confirmed}건`
-              : `참석 ${tally.confirmed}건 · 투표 ${tally.votes}건`}
-          </p>
-        </div>
-      ) : (
-        <p className={cn("mt-2 text-sm", vote ? "text-amber-900" : "text-emerald-900")}>
-          {vote ? "아직 투표한 사람이 없습니다." : "아직 참석한 사람이 없습니다."}
-        </p>
-      )}
-    </button>
   );
 }
 
@@ -848,7 +774,13 @@ function OverallRates({
   );
 }
 
-function CalendarRateCard({ row }: { row: CalendarRates }) {
+function CalendarRateCard({
+  row,
+  onOpenKing,
+}: {
+  row: CalendarRates;
+  onOpenKing: (kind: KingKind) => void;
+}) {
   const { stats } = row;
   return (
     <article
@@ -878,8 +810,70 @@ function CalendarRateCard({ row }: { row: CalendarRates }) {
             hint={`응답 ${stats.voted} / 초대 ${stats.invited}`}
           />
         </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <CalendarKingChip
+            kind="vote"
+            tally={row.voter}
+            onOpen={() => onOpenKing("vote")}
+          />
+          <CalendarKingChip
+            kind="attend"
+            tally={row.attendee}
+            onOpen={() => onOpenKing("attend")}
+          />
+        </div>
       </div>
     </article>
+  );
+}
+
+function CalendarKingChip({
+  kind,
+  tally,
+  onOpen,
+}: {
+  kind: KingKind;
+  tally: MemberTally | null;
+  onOpen: () => void;
+}) {
+  const vote = kind === "vote";
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "rounded-lg border px-2 py-2 text-left",
+        vote
+          ? "border-amber-200 bg-amber-50"
+          : "border-emerald-200 bg-emerald-50",
+      )}
+    >
+      <span
+        className={cn(
+          "flex items-center gap-1 text-[10px] font-semibold",
+          vote ? "text-amber-800" : "text-emerald-800",
+        )}
+      >
+        {vote ? <Crown className="size-3" /> : <Trophy className="size-3" />}
+        {vote ? "투표왕" : "참석왕"}
+        <ChevronRight className="ml-auto size-3 opacity-70" />
+      </span>
+      <span
+        className={cn(
+          "mt-1 block truncate text-sm font-black",
+          vote ? "text-amber-950" : "text-emerald-950",
+        )}
+      >
+        {tally?.name ?? "없음"}
+      </span>
+      <span className={cn("text-[10px]", vote ? "text-amber-800" : "text-emerald-800")}>
+        {tally
+          ? vote
+            ? `투표 ${tally.votes}건`
+            : `참석 ${tally.confirmed}건`
+          : "순위 보기"}
+      </span>
+    </button>
   );
 }
 

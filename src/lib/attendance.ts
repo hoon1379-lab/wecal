@@ -25,6 +25,9 @@ export interface CalendarRates {
   type: Calendar["type"];
   eventCount: number;
   stats: AttendanceCounts;
+  tallies: MemberTally[];
+  voter: MemberTally | null;
+  attendee: MemberTally | null;
 }
 
 export interface MemberTally {
@@ -89,6 +92,7 @@ export function calendarRates(state: AppState, events: CalendarEvent[]): Calenda
   return state.calendars.flatMap((calendar) => {
     const scoped = grouped.get(calendar.id);
     if (!scoped?.length) return [];
+    const tallies = memberTallies(state, scoped);
     return [
       {
         calendarId: calendar.id,
@@ -97,6 +101,9 @@ export function calendarRates(state: AppState, events: CalendarEvent[]): Calenda
         type: calendar.type,
         eventCount: scoped.length,
         stats: overallAttendance(state, scoped),
+        tallies,
+        voter: voteKing(tallies),
+        attendee: attendanceKing(tallies),
       },
     ];
   });
