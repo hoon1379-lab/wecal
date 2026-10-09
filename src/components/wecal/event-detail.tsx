@@ -123,7 +123,11 @@ export function EventDetail({
               불참
             </Button>
           </div>
-          {mine ? <p className="mt-1 text-xs text-muted-foreground">내 상태: {mine.status}</p> : null}
+          {mine ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              내 상태: {mine.status === "CONFIRMED" ? "참석" : mine.status === "WAITLIST" ? "대기" : "불참"} · 아래에서 다시 고르면 바뀝니다.
+            </p>
+          ) : null}
         </div>
       ) : null}
 

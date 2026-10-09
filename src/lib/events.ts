@@ -1,4 +1,4 @@
-import { eventDateKey } from "./korean-calendar";
+import { addDays, eventDateKey, startOfWeek } from "./korean-calendar";
 import type {
   AppState,
   AttendanceStatus,
@@ -305,10 +305,29 @@ export function sameSlotSiblings(events: CalendarEvent[], event: CalendarEvent) 
 }
 
 /** 전체 요약에서 같은 제목·같은 시각으로 여러 캘린더에 넣은 일정을 한 줄로 묶는다. */
-export function nextUpcomingPoll(events: CalendarEvent[], fromDateKey: string) {
+export function upcomingHorizonEnd(fromDateKey: string) {
+  return addDays(startOfWeek(fromDateKey), 13);
+}
+
+export function nextUpcomingPoll(
+  events: CalendarEvent[],
+  responses: PollResponse[],
+  userId: string,
+  fromDateKey: string,
+) {
+  const until = upcomingHorizonEnd(fromDateKey);
+  const voted = new Set(
+    responses
+      .filter((response) => response.userId === userId)
+      .map((response) => response.eventId),
+  );
   return (
     events
-      .filter((event) => event.hasPoll && eventDateKey(event.startTime) >= fromDateKey)
+      .filter((event) => {
+        if (!event.hasPoll) return false;
+        const day = eventDateKey(event.startTime);
+        return day >= fromDateKey && day <= until && !voted.has(event.id);
+      })
       .sort((a, b) => a.startTime.localeCompare(b.startTime))[0] ?? null
   );
 }
