@@ -80,7 +80,9 @@ export function WecalApp({
   const [selectedCalendarIds, setSelectedCalendarIds] = useState(
     () => new Set(initial.calendars.map((calendar) => calendar.id)),
   );
-  const [mobileTab, setMobileTab] = useState<"cal" | "vote" | "dues" | "group">("cal");
+  const [mobileTab, setMobileTab] = useState<
+    "cal" | "vote" | "dues" | "group" | "improve"
+  >("cal");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState("박민수");
   const [inviteCalendarId, setInviteCalendarId] = useState("");
@@ -295,8 +297,18 @@ export function WecalApp({
               id={ALL_ID}
               label="⭐ 전체"
               color="#2D3748"
-              active={active}
-              onClick={setActive}
+              active={mobileTab === "improve" ? "" : active}
+              onClick={(id) => {
+                setActive(id);
+                setMobileTab("cal");
+              }}
+            />
+            <SheetBadge
+              id={FEEDBACK_ID}
+              label="개선해주세요"
+              color="#1677FF"
+              active={mobileTab === "improve" ? FEEDBACK_ID : ""}
+              onClick={() => setMobileTab("improve")}
             />
             {state.calendars
               .filter((c) => !c.isIcal)
@@ -306,32 +318,25 @@ export function WecalApp({
                   id={c.id}
                   label={c.name}
                   color={c.color}
-                  active={active}
-                  onClick={setActive}
+                  active={mobileTab === "improve" ? "" : active}
+                  onClick={(id) => {
+                    setActive(id);
+                    setMobileTab("cal");
+                  }}
                 />
               ))}
-            <SheetBadge
-              id={FEEDBACK_ID}
-              label="추가로 개선해주세요"
-              color="#1677FF"
-              active={active}
-              onClick={(id) => {
-                setActive(id);
-                setMobileTab("cal");
-              }}
-            />
             <CreateCalendarDialog
               compact
               onCreated={handleCalendarCreated}
             />
           </div>
         </header>
-        {mobileTab === "cal" && active === FEEDBACK_ID ? (
+        {mobileTab === "improve" ? (
           <div className="p-3 pb-24">
             <ImprovePanel state={state} onState={setState} />
           </div>
         ) : null}
-        {mobileTab === "cal" && active !== FEEDBACK_ID ? (
+        {mobileTab === "cal" ? (
           <div className="space-y-3 p-3 pb-24 text-[12px]">
             <UpcomingPollBanner
               state={state}
@@ -384,6 +389,17 @@ export function WecalApp({
         ) : null}
         {mobileTab === "vote" ? (
           <div className="space-y-2 p-3 pb-24">
+            {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
+              <EventDetail
+                key={selectedEvent.id}
+                event={selectedEvent}
+                calendar={calendarsById.get(selectedEvent.calendarId)!}
+                state={state}
+                onState={setState}
+                onOpenEvent={setSelectedEventId}
+                onClose={() => setSelectedEventId(null)}
+              />
+            ) : null}
             {visibleEvents
               .filter((e) => e.hasPoll)
               .map((e) => (
@@ -409,13 +425,14 @@ export function WecalApp({
             onInvite={() => openInvite(activeCal?.id)}
           />
         ) : null}
-        <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-4 border-t bg-white text-xs">
+        <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-5 border-t bg-white text-xs">
           {(
             [
               ["cal", "달력"],
               ["vote", "투표"],
               ["dues", "회비"],
               ["group", "모임"],
+              ["improve", "개선"],
             ] as const
           ).map(([id, label]) => (
             <button

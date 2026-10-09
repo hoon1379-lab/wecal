@@ -1,17 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { confirmedSeats, sameSlotSiblings } from "@/lib/events";
 import { eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import type { AppState, Calendar, CalendarEvent, UpdateEventInput } from "@/lib/types";
 import { POLL_TYPES } from "@/lib/events";
 import { REMINDER_OPTIONS, WORK_TYPE_LABEL } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export function EventDetail({
   event,
@@ -93,8 +99,8 @@ export function EventDetail({
         </div>
         <div className="flex shrink-0 gap-1">
           {canEdit ? (
-            <Button size="xs" variant="outline" onClick={() => setEditing((open) => !open)}>
-              {editing ? "수정 닫기" : "수정"}
+            <Button size="xs" variant="outline" onClick={() => setEditing(true)}>
+              수정하기
             </Button>
           ) : null}
           <Button size="xs" variant="ghost" onClick={onClose}>
@@ -131,18 +137,17 @@ export function EventDetail({
         </div>
       ) : null}
 
-      {editing ? (
-        <EventEditForm
-          event={event}
-          calendar={calendar}
-          onCancel={() => setEditing(false)}
-          onSaved={(next) => {
-            onState(next);
-            setEditing(false);
-            toast.success("일정을 수정했습니다.");
-          }}
-        />
-      ) : null}
+      <EventEditSheet
+        open={editing}
+        event={event}
+        calendar={calendar}
+        onOpenChange={setEditing}
+        onSaved={(next) => {
+          onState(next);
+          setEditing(false);
+          toast.success("일정을 수정했습니다.");
+        }}
+      />
 
       {posted.length > 1 ? (
         <div className="mt-3 flex flex-wrap items-center gap-1">
@@ -184,6 +189,43 @@ export function EventDetail({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function EventEditSheet({
+  open,
+  event,
+  calendar,
+  onOpenChange,
+  onSaved,
+}: {
+  open: boolean;
+  event: CalendarEvent;
+  calendar: Calendar;
+  onOpenChange: (open: boolean) => void;
+  onSaved: (state: AppState) => void;
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="bottom"
+        className="max-h-[92vh] gap-0 overflow-hidden rounded-t-2xl sm:max-w-lg sm:left-1/2 sm:-translate-x-1/2"
+      >
+        <SheetHeader className="border-b">
+          <SheetTitle>일정 수정하기</SheetTitle>
+          <SheetDescription>
+            {calendar.name}의 제목, 장소, 날짜, 시간을 바꾸고 아래 저장하기를 누르세요.
+          </SheetDescription>
+        </SheetHeader>
+        <EventEditForm
+          key={`${event.id}-${open ? "open" : "closed"}`}
+          event={event}
+          calendar={calendar}
+          onCancel={() => onOpenChange(false)}
+          onSaved={onSaved}
+        />
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -242,67 +284,157 @@ function EventEditForm({
   }
 
   return (
-    <div className="mt-3 space-y-2 rounded-lg border px-3 py-3">
-      <Label>제목</Label>
-      <Input value={title} onChange={(event) => setTitle(event.target.value)} />
-      <Label>장소</Label>
-      <Input value={location} onChange={(event) => setLocation(event.target.value)} />
-      <Label>날짜</Label>
-      <Input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-      <label className="flex items-center gap-2 text-sm">
-        <Switch checked={isAllDay} onCheckedChange={setIsAllDay} />
-        종일
-      </label>
-      {isAllDay ? null : (
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Label>시작</Label>
-            <Input type="time" value={start} onChange={(event) => setStart(event.target.value)} />
+    <>
+      <form
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <Field label="제목">
+          <NativeInput
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="일정 제목"
+          />
+        </Field>
+        <Field label="장소">
+          <NativeInput
+            value={location}
+            onChange={(event) => setLocation(event.target.value)}
+            placeholder="장소명 또는 주소"
+          />
+        </Field>
+        <Field label="날짜">
+          <NativeInput
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+          />
+        </Field>
+        <ToggleChip
+          label="종일"
+          checked={isAllDay}
+          onChange={setIsAllDay}
+        />
+        {isAllDay ? null : (
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="시작">
+              <NativeInput
+                type="time"
+                value={start}
+                onChange={(event) => setStart(event.target.value)}
+              />
+            </Field>
+            <Field label="끝">
+              <NativeInput
+                type="time"
+                value={end}
+                onChange={(event) => setEnd(event.target.value)}
+              />
+            </Field>
           </div>
-          <div>
-            <Label>끝</Label>
-            <Input type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
-          </div>
-        </div>
-      )}
-      {showPoll ? (
-        <>
-          <label className="flex items-center gap-2 text-sm">
-            <Switch checked={hasPoll} onCheckedChange={setHasPoll} />
-            참석 투표
-          </label>
-          {hasPoll ? (
-            <div className="grid grid-cols-3 gap-2 text-sm">
-              <div>
-                <Label>정원</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={capacity}
-                  onChange={(event) => setCapacity(Number(event.target.value) || 0)}
+        )}
+        {showPoll ? (
+          <>
+            <ToggleChip
+              label="참석 투표"
+              checked={hasPoll}
+              onChange={setHasPoll}
+            />
+            {hasPoll ? (
+              <div className="grid grid-cols-3 gap-2">
+                <Field label="정원">
+                  <NativeInput
+                    type="number"
+                    min={1}
+                    value={capacity}
+                    onChange={(event) => setCapacity(Number(event.target.value) || 0)}
+                  />
+                </Field>
+                <ToggleChip
+                  label="대기"
+                  checked={waitlist}
+                  onChange={setWaitlist}
+                />
+                <ToggleChip
+                  label="동반"
+                  checked={guest}
+                  onChange={setGuest}
                 />
               </div>
-              <label className="flex items-end gap-1 pb-2">
-                <Switch checked={waitlist} onCheckedChange={setWaitlist} />
-                대기
-              </label>
-              <label className="flex items-end gap-1 pb-2">
-                <Switch checked={guest} onCheckedChange={setGuest} />
-                동반
-              </label>
-            </div>
-          ) : null}
-        </>
-      ) : null}
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onCancel}>
+            ) : null}
+          </>
+        ) : null}
+      </form>
+      <SheetFooter className="border-t bg-white sm:flex-row">
+        <Button type="button" variant="outline" className="h-11 flex-1" onClick={onCancel}>
           취소
         </Button>
-        <Button size="sm" className="bg-[#1677FF]" disabled={saving || !title.trim()} onClick={save}>
-          {saving ? "저장 중..." : "저장"}
+        <Button
+          type="button"
+          className="h-11 flex-1 bg-[#1677FF] text-white"
+          disabled={saving || !title.trim()}
+          onClick={() => void save()}
+        >
+          {saving ? "저장 중..." : "저장하기"}
         </Button>
-      </div>
-    </div>
+      </SheetFooter>
+    </>
+  );
+}
+
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function NativeInput(props: ComponentProps<"input">) {
+  return (
+    <input
+      {...props}
+      className={cn(
+        "h-11 w-full rounded-lg border border-input bg-white px-3 text-base text-foreground outline-none",
+        "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+        props.className,
+      )}
+    />
+  );
+}
+
+function ToggleChip({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "h-11 w-full rounded-lg border px-3 text-sm font-semibold",
+        checked
+          ? "border-blue-400 bg-blue-50 text-blue-800"
+          : "border-input bg-white text-muted-foreground",
+      )}
+    >
+      {label} {checked ? "켜짐" : "꺼짐"}
+    </button>
   );
 }
 
