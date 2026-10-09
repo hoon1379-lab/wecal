@@ -29,16 +29,8 @@ export function EventChip({
     primary.hasPoll && primary.capacityLimit
       ? `${confirmedSeats(primary, state.responses)}/${primary.capacityLimit}`
       : null;
-  const colors = calendars.map((calendar) => calendar.color);
-  const background =
-    colors.length === 1
-      ? colors[0]
-      : `linear-gradient(90deg, ${colors
-          .map(
-            (color, index) =>
-              `${color} ${(index / colors.length) * 100}% ${((index + 1) / colors.length) * 100}%`,
-          )
-          .join(", ")})`;
+  const merged = calendars.length > 1;
+  const background = merged ? "#111111" : calendars[0].color;
 
   return (
     <button
@@ -55,15 +47,14 @@ export function EventChip({
       style={{ background }}
       title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${eventTimeLabel(primary)}`}
     >
-      <span className="flex shrink-0 items-center">
-        {calendars.map((calendar) => (
+      {merged ? null : (
+        <span className="flex shrink-0 items-center">
           <span
-            key={calendar.id}
             className="size-1.5 rounded-full ring-1 ring-white/70"
-            style={{ background: calendar.color, marginLeft: compact ? 0 : 1 }}
+            style={{ background: calendars[0].color }}
           />
-        ))}
-      </span>
+        </span>
+      )}
       <span className={compact ? "truncate" : "font-medium"}>
         {conflict ? "⚠️ " : ""}
         {displayTitle(primary, state.currentUserId, calendars[0].type)}

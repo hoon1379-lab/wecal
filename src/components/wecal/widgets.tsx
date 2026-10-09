@@ -46,7 +46,10 @@ export function WidgetGallery({
               .map((event) => state.calendars.find((calendar) => calendar.id === event.calendarId)?.name)
               .filter(Boolean)
               .join(" · ");
-            const color = state.calendars.find((calendar) => calendar.id === primary.calendarId)?.color;
+            const color =
+              group.length > 1
+                ? "#111111"
+                : state.calendars.find((calendar) => calendar.id === primary.calendarId)?.color;
             return (
               <span
                 key={group.map((event) => event.id).join("-")}
