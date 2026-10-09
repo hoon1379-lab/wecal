@@ -1,11 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { confirmedSeats, sameSlotSiblings } from "@/lib/events";
 import { eventTimeLabel } from "@/lib/format";
-import { formatKoreanDate, eventDateKey } from "@/lib/korean-calendar";
-import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
+import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
+import type { AppState, Calendar, CalendarEvent, UpdateEventInput } from "@/lib/types";
+import { POLL_TYPES } from "@/lib/events";
 import { REMINDER_OPTIONS, WORK_TYPE_LABEL } from "@/lib/types";
 
 export function EventDetail({
@@ -23,6 +28,8 @@ export function EventDetail({
   onOpenEvent?: (eventId: string) => void;
   onClose: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const canEdit = calendar.canWrite && !calendar.isIcal;
   const responses = state.responses.filter((r) => r.eventId === event.id);
   const mine = responses.find((r) => r.userId === state.currentUserId);
   const confirmed = responses.filter((r) => r.status === "CONFIRMED");
@@ -83,53 +90,27 @@ export function EventDetail({
             {formatKoreanDate(eventDateKey(event.startTime))} · {eventTimeLabel(event)}
           </p>
           {event.location ? <p className="text-sm">{event.location}</p> : null}
-          {posted.length > 1 ? (
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-xs text-muted-foreground">등록 캘린더</span>
-              {posted.map((item) => (
-                <button
-                  key={item.event.id}
-                  type="button"
-                  onClick={() => onOpenEvent?.(item.event.id)}
-                  className="rounded px-1.5 py-0.5 text-[10px] text-white"
-                  style={{
-                    background: item.calendar.color,
-                    outline: item.event.id === event.id ? "2px solid #111" : undefined,
-                  }}
-                >
-                  {item.calendar.name}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {event.recurrenceNote ? (
-            <p className="text-xs text-blue-700">🔁 {event.recurrenceNote}</p>
-          ) : null}
-          {event.workType ? (
-            <p className="text-xs text-violet-700">{WORK_TYPE_LABEL[event.workType]}</p>
-          ) : null}
-          {event.visibility === "BUSY" ? (
-            <p className="text-xs text-zinc-500">타인에게는 ‘바쁨’만 보입니다.</p>
-          ) : null}
-          {reminders.length ? (
-            <p className="mt-1 text-xs text-blue-700">
-              🔔 {reminders.join(" · ")}
-            </p>
-          ) : null}
         </div>
-        <Button size="xs" variant="ghost" onClick={onClose}>
-          닫기
-        </Button>
+        <div className="flex shrink-0 gap-1">
+          {canEdit ? (
+            <Button size="xs" variant="outline" onClick={() => setEditing((open) => !open)}>
+              {editing ? "수정 닫기" : "수정"}
+            </Button>
+          ) : null}
+          <Button size="xs" variant="ghost" onClick={onClose}>
+            닫기
+          </Button>
+        </div>
       </div>
 
       {event.hasPoll ? (
-        <div className="mt-3 space-y-2 text-sm">
+        <div className="mt-3 rounded-lg bg-zinc-50 px-3 py-2 text-sm">
           <p>
             참석 {seats}
             {event.capacityLimit ? `/${event.capacityLimit}` : ""} · 불참 {declined.length} · 대기{" "}
             {wait.length}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" onClick={() => vote("CONFIRMED", 0)}>
               참석
             </Button>
@@ -142,14 +123,181 @@ export function EventDetail({
               불참
             </Button>
           </div>
-          {mine ? <p className="text-xs text-muted-foreground">내 상태: {mine.status}</p> : null}
-          <div className="grid gap-2 text-xs sm:grid-cols-3">
-            <List title="확정" ids={confirmed.map((r) => r.userId)} state={state} extra={confirmed} />
-            <List title="대기" ids={wait.map((r) => r.userId)} state={state} />
-            <List title="불참" ids={declined.map((r) => r.userId)} state={state} />
-          </div>
+          {mine ? <p className="mt-1 text-xs text-muted-foreground">내 상태: {mine.status}</p> : null}
         </div>
       ) : null}
+
+      {editing ? (
+        <EventEditForm
+          event={event}
+          calendar={calendar}
+          onCancel={() => setEditing(false)}
+          onSaved={(next) => {
+            onState(next);
+            setEditing(false);
+            toast.success("일정을 수정했습니다.");
+          }}
+        />
+      ) : null}
+
+      {posted.length > 1 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-1">
+          <span className="text-xs text-muted-foreground">등록 캘린더</span>
+          {posted.map((item) => (
+            <button
+              key={item.event.id}
+              type="button"
+              onClick={() => onOpenEvent?.(item.event.id)}
+              className="rounded px-1.5 py-0.5 text-[10px] text-white"
+              style={{
+                background: item.calendar.color,
+                outline: item.event.id === event.id ? "2px solid #111" : undefined,
+              }}
+            >
+              {item.calendar.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {event.recurrenceNote ? (
+        <p className="mt-2 text-xs text-blue-700">🔁 {event.recurrenceNote}</p>
+      ) : null}
+      {event.workType ? (
+        <p className="mt-2 text-xs text-violet-700">{WORK_TYPE_LABEL[event.workType]}</p>
+      ) : null}
+      {event.visibility === "BUSY" ? (
+        <p className="mt-2 text-xs text-zinc-500">타인에게는 ‘바쁨’만 보입니다.</p>
+      ) : null}
+      {reminders.length ? (
+        <p className="mt-1 text-xs text-blue-700">🔔 {reminders.join(" · ")}</p>
+      ) : null}
+
+      {event.hasPoll ? (
+        <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+          <List title="확정" ids={confirmed.map((r) => r.userId)} state={state} extra={confirmed} />
+          <List title="대기" ids={wait.map((r) => r.userId)} state={state} />
+          <List title="불참" ids={declined.map((r) => r.userId)} state={state} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function EventEditForm({
+  event,
+  calendar,
+  onCancel,
+  onSaved,
+}: {
+  event: CalendarEvent;
+  calendar: Calendar;
+  onCancel: () => void;
+  onSaved: (state: AppState) => void;
+}) {
+  const showPoll = POLL_TYPES.includes(calendar.type);
+  const [title, setTitle] = useState(event.title);
+  const [location, setLocation] = useState(event.location ?? "");
+  const [date, setDate] = useState(eventDateKey(event.startTime));
+  const [start, setStart] = useState(event.startTime.slice(11, 16));
+  const [end, setEnd] = useState(event.endTime.slice(11, 16));
+  const [isAllDay, setIsAllDay] = useState(event.isAllDay);
+  const [hasPoll, setHasPoll] = useState(event.hasPoll);
+  const [capacity, setCapacity] = useState(event.capacityLimit ?? 8);
+  const [waitlist, setWaitlist] = useState(Boolean(event.allowWaitlist));
+  const [guest, setGuest] = useState(Boolean(event.allowGuest));
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    const payload: UpdateEventInput = {
+      title,
+      location,
+      date,
+      start,
+      end,
+      isAllDay,
+      hasPoll: showPoll ? hasPoll : false,
+      capacityLimit: showPoll && hasPoll ? capacity : null,
+      allowWaitlist: showPoll && hasPoll && waitlist,
+      allowGuest: showPoll && hasPoll && guest,
+      workType: event.workType ?? null,
+      visibility: event.visibility,
+    };
+    const res = await fetch(`/api/v1/events/${event.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = (await res.json()) as { error?: string; state?: AppState };
+    setSaving(false);
+    if (!res.ok || !json.state) {
+      toast.error(json.error ?? "일정을 수정하지 못했습니다.");
+      return;
+    }
+    onSaved(json.state);
+  }
+
+  return (
+    <div className="mt-3 space-y-2 rounded-lg border px-3 py-3">
+      <Label>제목</Label>
+      <Input value={title} onChange={(event) => setTitle(event.target.value)} />
+      <Label>장소</Label>
+      <Input value={location} onChange={(event) => setLocation(event.target.value)} />
+      <Label>날짜</Label>
+      <Input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+      <label className="flex items-center gap-2 text-sm">
+        <Switch checked={isAllDay} onCheckedChange={setIsAllDay} />
+        종일
+      </label>
+      {isAllDay ? null : (
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <Label>시작</Label>
+            <Input type="time" value={start} onChange={(event) => setStart(event.target.value)} />
+          </div>
+          <div>
+            <Label>끝</Label>
+            <Input type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
+          </div>
+        </div>
+      )}
+      {showPoll ? (
+        <>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={hasPoll} onCheckedChange={setHasPoll} />
+            참석 투표
+          </label>
+          {hasPoll ? (
+            <div className="grid grid-cols-3 gap-2 text-sm">
+              <div>
+                <Label>정원</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={capacity}
+                  onChange={(event) => setCapacity(Number(event.target.value) || 0)}
+                />
+              </div>
+              <label className="flex items-end gap-1 pb-2">
+                <Switch checked={waitlist} onCheckedChange={setWaitlist} />
+                대기
+              </label>
+              <label className="flex items-end gap-1 pb-2">
+                <Switch checked={guest} onCheckedChange={setGuest} />
+                동반
+              </label>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onCancel}>
+          취소
+        </Button>
+        <Button size="sm" className="bg-[#1677FF]" disabled={saving || !title.trim()} onClick={save}>
+          {saving ? "저장 중..." : "저장"}
+        </Button>
+      </div>
     </div>
   );
 }

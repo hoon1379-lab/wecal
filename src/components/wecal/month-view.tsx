@@ -5,6 +5,7 @@ import {
   getHoliday,
   getLunar,
   monthGrid,
+  weekKeys,
   WEEKDAYS,
 } from "@/lib/korean-calendar";
 import { eventDateKey } from "@/lib/format";
@@ -38,6 +39,7 @@ export function MonthView({
   onPickDate: (dateKey: string) => void;
 }) {
   const cells = monthGrid(year, month);
+  const thisWeek = new Set(weekKeys(today));
   const conflicts = conflictGroups(events);
   const byDate = new Map<string, CalendarEvent[]>();
   for (const e of events) {
@@ -69,6 +71,9 @@ export function MonthView({
             ? groupSameTimeEvents(dayEvents)
             : dayEvents.map((event) => [event]);
           const isToday = cell.dateKey === today;
+          const inThisWeek = thisWeek.has(cell.dateKey);
+          const weekStart = inThisWeek && cell.dateKey === [...thisWeek][0];
+          const shown = inThisWeek ? groups.slice(0, 5) : groups.slice(0, 3);
           return (
             <div
               key={cell.dateKey}
@@ -86,12 +91,16 @@ export function MonthView({
               className={cn(
                 "flex min-h-[108px] flex-col items-stretch justify-start border-t border-r p-1 text-left align-top last:border-r-0",
                 !cell.inMonth && "bg-zinc-50/70",
-                isToday && "bg-blue-50/60",
+                inThisWeek && "bg-[#E8F1FF] min-h-[132px]",
+                isToday && "bg-[#D6E8FF]",
                 dayEvents.length === 0 && "cursor-pointer hover:bg-blue-50/40",
               )}
             >
               <div className="flex items-start justify-between gap-1">
                 <div className="flex min-w-0 items-baseline gap-1">
+                  {weekStart ? (
+                    <span className="rounded bg-[#1677FF] px-1 text-[9px] font-bold text-white">이번 주</span>
+                  ) : null}
                   <span
                     className={cn("text-sm font-semibold", isToday && "rounded-full bg-[#1677FF] px-1.5 text-white")}
                     style={isToday ? undefined : { color: dateNumberColor(cell.dateKey) }}
@@ -115,7 +124,7 @@ export function MonthView({
                 ) : null}
               </div>
               <div className="mt-0.5 w-full space-y-px self-start">
-                {groups.slice(0, 3).map((group) => (
+                {shown.map((group) => (
                   <EventChip
                     key={group.map((event) => event.id).join("-")}
                     group={group}
@@ -123,11 +132,14 @@ export function MonthView({
                     conflicts={conflicts}
                     state={state}
                     compact
+                    emphasize={inThisWeek}
                     onSelect={onSelectEvent}
                   />
                 ))}
-                {groups.length > 3 ? (
-                  <div className="text-[10px] text-muted-foreground">+{groups.length - 3}</div>
+                {groups.length > shown.length ? (
+                  <div className="text-[10px] font-medium text-[#1677FF]">
+                    +{groups.length - shown.length}
+                  </div>
                 ) : null}
               </div>
             </div>

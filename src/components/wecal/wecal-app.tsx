@@ -28,16 +28,15 @@ import { CreateCalendarDialog } from "./create-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { ImprovePanel } from "./improve-panel";
+import { UpcomingPollBanner } from "./upcoming-poll";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
 import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
 import { eventDateKey, eventTimeLabel, monthTitle } from "@/lib/format";
 import {
   addDays,
-  dateNumberColor,
   getHoliday,
   startOfWeek,
   todayKey,
-  WEEKDAYS,
   weekdayIndex,
 } from "@/lib/korean-calendar";
 import {
@@ -333,7 +332,24 @@ export function WecalApp({
         ) : null}
         {mobileTab === "cal" && active !== FEEDBACK_ID ? (
           <div className="space-y-3 p-3 pb-24 text-[12px]">
-            <WeekStrip today={today} />
+            <UpcomingPollBanner
+              state={state}
+              events={visibleEvents}
+              today={today}
+              onState={setState}
+              onOpen={(event) => setSelectedEventId(event.id)}
+            />
+            {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
+              <EventDetail
+                key={selectedEvent.id}
+                event={selectedEvent}
+                calendar={calendarsById.get(selectedEvent.calendarId)!}
+                state={state}
+                onState={setState}
+                onOpenEvent={setSelectedEventId}
+                onClose={() => setSelectedEventId(null)}
+              />
+            ) : null}
             <p className="text-[11px] text-muted-foreground">{briefing}</p>
             {view === "month" ? (
               <MonthView
@@ -360,16 +376,6 @@ export function WecalApp({
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
               />
             )}
-            {selectedEvent ? (
-              <EventDetail
-                event={selectedEvent}
-                calendar={calendarsById.get(selectedEvent.calendarId)!}
-                state={state}
-                onState={setState}
-                onOpenEvent={setSelectedEventId}
-                onClose={() => setSelectedEventId(null)}
-              />
-            ) : null}
             <Button className="w-full bg-[#1677FF]" onClick={() => openEventModal()}>
               + 일정 일괄 등록
             </Button>
@@ -562,6 +568,32 @@ export function WecalApp({
             <ImprovePanel state={state} onState={setState} />
           ) : null}
 
+          {active !== FEEDBACK_ID ? (
+            <div className="mt-3">
+              <UpcomingPollBanner
+                state={state}
+                events={visibleEvents}
+                today={today}
+                onState={setState}
+                onOpen={(event) => setSelectedEventId(event.id)}
+              />
+            </div>
+          ) : null}
+
+          {active !== FEEDBACK_ID && selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
+            <div className="mt-3">
+              <EventDetail
+                key={selectedEvent.id}
+                event={selectedEvent}
+                calendar={calendarsById.get(selectedEvent.calendarId)!}
+                state={state}
+                onState={setState}
+                onOpenEvent={setSelectedEventId}
+                onClose={() => setSelectedEventId(null)}
+              />
+            </div>
+          ) : null}
+
           {active !== FEEDBACK_ID && active === ALL_ID ? (
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
               {(Object.keys(layers) as Array<keyof typeof layers>).map((k) => (
@@ -618,19 +650,6 @@ export function WecalApp({
               />
             )}
           </div>
-          ) : null}
-
-          {active !== FEEDBACK_ID && selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
-            <div className="mt-4">
-              <EventDetail
-                event={selectedEvent}
-                calendar={calendarsById.get(selectedEvent.calendarId)!}
-                state={state}
-                onState={setState}
-                onOpenEvent={setSelectedEventId}
-                onClose={() => setSelectedEventId(null)}
-              />
-            </div>
           ) : null}
 
           {activeCal?.type === "SMALL" ? (
@@ -786,29 +805,6 @@ function contrastText(hex: string) {
   const b = Number.parseInt(normalized.slice(4, 6), 16);
   const brightness = (r * 299 + g * 587 + b * 114) / 1000;
   return brightness > 155 ? "#111111" : "#ffffff";
-}
-
-function WeekStrip({ today }: { today: string }) {
-  const start = startOfWeek(today);
-  const keys = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  return (
-    <div className="flex justify-between rounded-xl bg-white px-2 py-2">
-      {keys.map((k, i) => (
-        <div key={k} className="flex flex-col items-center text-[11px]">
-          <span style={{ color: dateNumberColor(k) }}>{WEEKDAYS[i]}</span>
-          <span
-            className={cn(
-              "mt-1 flex size-7 items-center justify-center rounded-full font-bold",
-              k === today && "bg-[#1677FF] text-white",
-            )}
-            style={k === today ? undefined : { color: dateNumberColor(k) }}
-          >
-            {Number(k.slice(8))}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 function EventCard({

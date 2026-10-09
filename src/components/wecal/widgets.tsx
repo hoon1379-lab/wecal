@@ -26,38 +26,35 @@ export function WidgetGallery({
   return (
     <div className="grid gap-4 md:grid-cols-3">
       <div className="rounded-2xl bg-zinc-900 p-3 text-white shadow-lg">
-        <p className="text-[10px] uppercase tracking-wide text-zinc-400">4×1 슬림</p>
-        <div className="mt-2 flex justify-between text-[10px]">
-          {week.map((d, i) => (
-            <div key={d} className="flex flex-col items-center gap-1">
-              <span className={i === 0 ? "text-red-400" : i === 6 ? "text-sky-400" : ""}>
-                {WEEKDAYS[i]}
-              </span>
-              <span className={d === today ? "rounded bg-white px-1 text-black" : ""}>
-                {Number(d.slice(8))}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex gap-1 overflow-hidden">
-          {todayGroups.slice(0, 3).map((group) => {
-            const primary = group[0];
-            const names = group
-              .map((event) => state.calendars.find((calendar) => calendar.id === event.calendarId)?.name)
-              .filter(Boolean)
-              .join(" · ");
-            const color =
-              group.length > 1
-                ? "#111111"
-                : state.calendars.find((calendar) => calendar.id === primary.calendarId)?.color;
+        <p className="text-[10px] uppercase tracking-wide text-zinc-400">이번 주</p>
+        <div className="mt-2 grid grid-cols-7 gap-1 text-[10px]">
+          {week.map((d, i) => {
+            const dayEvents = events.filter((event) => eventDateKey(event.startTime) === d);
             return (
-              <span
-                key={group.map((event) => event.id).join("-")}
-                className="truncate rounded px-1"
-                style={{ background: color, fontSize: 8 }}
-              >
-                {names} · {primary.title}
-              </span>
+              <div key={d} className="min-w-0">
+                <div className="flex flex-col items-center gap-0.5">
+                  <span className={i === 0 ? "text-red-400" : i === 6 ? "text-sky-400" : ""}>
+                    {WEEKDAYS[i]}
+                  </span>
+                  <span className={d === today ? "rounded bg-white px-1 text-black" : ""}>
+                    {Number(d.slice(8))}
+                  </span>
+                </div>
+                <div className="mt-1 space-y-0.5">
+                  {dayEvents.slice(0, 2).map((event) => {
+                    const color = state.calendars.find((calendar) => calendar.id === event.calendarId)?.color;
+                    return (
+                      <span
+                        key={event.id}
+                        className="block truncate rounded px-0.5 text-[8px] leading-3"
+                        style={{ background: color }}
+                      >
+                        {event.title}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </div>

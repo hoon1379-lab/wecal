@@ -5,6 +5,7 @@ import type {
   AttendanceStatus,
   BulkCreateRequest,
   Calendar,
+  CalendarEvent,
   DuesRecord,
 } from "./types";
 
@@ -367,6 +368,38 @@ export function bulkCreateFromRequest(req: BulkCreateRequest) {
   const result = bulkCreate(state, req, state.currentUserId);
   if (result.response.created_count > 0) state = result.state;
   return result;
+}
+
+export function updateEvent(
+  eventId: string,
+  patch: Partial<CalendarEvent>,
+) {
+  const event = state.events.find((item) => item.id === eventId);
+  if (!event) return { error: "일정을 찾을 수 없습니다." };
+  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  if (!calendar || calendar.isIcal || !calendar.canWrite) {
+    return { error: "이 일정은 수정할 수 없습니다." };
+  }
+  const title = patch.title?.trim() ?? event.title;
+  if (!title) return { error: "제목을 입력해 주세요." };
+  const startTime = patch.startTime ?? event.startTime;
+  const endTime = patch.endTime ?? event.endTime;
+  if (endTime <= startTime) return { error: "끝나는 시각이 시작보다 뒤여야 합니다." };
+  const hasPoll = patch.hasPoll ?? event.hasPoll;
+  const next = {
+    ...event,
+    ...patch,
+    title,
+    startTime,
+    endTime,
+    hasPoll,
+    pollId: hasPoll ? (patch.pollId ?? event.pollId ?? nid("poll")) : undefined,
+  };
+  state = {
+    ...state,
+    events: state.events.map((item) => (item.id === eventId ? next : item)),
+  };
+  return { ok: true as const, event: next, state: getState() };
 }
 
 export function rsvp(eventId: string, status: AttendanceStatus, guestCount = 0) {

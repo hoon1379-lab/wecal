@@ -28,6 +28,7 @@ export function WeekView({
   onSelectEvent: (e: CalendarEvent) => void;
 }) {
   const keys = weekKeys(anchor);
+  const thisWeek = new Set(weekKeys(today));
   const conflicts = conflictGroups(events);
   return (
     <div className="grid grid-cols-7 overflow-hidden rounded-xl border bg-white">
@@ -69,6 +70,7 @@ export function WeekView({
                   calendarsById={calendarsById}
                   conflicts={conflicts}
                   state={state}
+                  emphasize={thisWeek.has(key)}
                   onSelect={onSelectEvent}
                 />
               ))}

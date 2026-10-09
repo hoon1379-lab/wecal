@@ -1,4 +1,5 @@
 import { applyRsvp, bulkCreate, nid } from "./events";
+import { isoOnDate } from "./korean-calendar";
 import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
@@ -15,6 +16,7 @@ import type {
   Improvement,
   Member,
   PollResponse,
+  UpdateEventInput,
 } from "./types";
 
 const WORKSPACE_SLUG = "wecal-demo";
@@ -352,6 +354,73 @@ export async function bulkCreateApp(req: BulkCreateRequest): Promise<{
     }
   }
   return { response: result.response, status: result.status };
+}
+
+function parseClock(value: string) {
+  const [hour, minute] = value.split(":").map(Number);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null;
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return { hour, minute };
+}
+
+export async function updateEventApp(eventId: string, input: UpdateEventInput) {
+  const title = input.title.trim();
+  if (!title) return { error: "제목을 입력해 주세요." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    return { error: "날짜를 다시 선택해 주세요." };
+  }
+  const startClock = input.isAllDay ? { hour: 9, minute: 0 } : parseClock(input.start);
+  const endClock = input.isAllDay ? { hour: 18, minute: 0 } : parseClock(input.end);
+  if (!startClock || !endClock) return { error: "시작과 끝 시각을 확인해 주세요." };
+  const startTime = isoOnDate(input.date, startClock.hour, startClock.minute);
+  const endTime = isoOnDate(input.date, endClock.hour, endClock.minute);
+  if (endTime <= startTime) return { error: "끝나는 시각이 시작보다 뒤여야 합니다." };
+
+  if (!isSupabaseConfigured()) {
+    return memory.updateEvent(eventId, {
+      title,
+      location: input.location?.trim() || undefined,
+      startTime,
+      endTime,
+      isAllDay: input.isAllDay,
+      hasPoll: input.hasPoll,
+      capacityLimit: input.hasPoll ? (input.capacityLimit ?? null) : null,
+      allowWaitlist: Boolean(input.hasPoll && input.allowWaitlist),
+      allowGuest: Boolean(input.hasPoll && input.allowGuest),
+      workType: input.workType,
+      visibility: input.visibility,
+    });
+  }
+
+  const state = await getAppState();
+  const event = state.events.find((item) => item.id === eventId);
+  if (!event) return { error: "일정을 찾을 수 없습니다." };
+  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  if (!calendar || calendar.isIcal || !calendar.canWrite) {
+    return { error: "이 일정은 수정할 수 없습니다." };
+  }
+
+  const hasPoll = calendar.type === "WORK" ? false : Boolean(input.hasPoll);
+  const pollId = hasPoll ? event.pollId ?? nid("poll") : null;
+  const { error } = await getSupabase()
+    .from("events")
+    .update({
+      title,
+      location: input.location?.trim() || null,
+      start_time: startTime,
+      end_time: endTime,
+      is_all_day: input.isAllDay,
+      has_poll: hasPoll,
+      poll_id: pollId,
+      capacity_limit: hasPoll ? (input.capacityLimit ?? null) : null,
+      allow_waitlist: hasPoll && Boolean(input.allowWaitlist),
+      allow_guest: hasPoll && Boolean(input.allowGuest),
+      work_type: calendar.type === "WORK" ? (input.workType ?? null) : null,
+      visibility: input.visibility ?? event.visibility,
+    })
+    .eq("id", eventId);
+  assertNoError(error, "일정 수정 실패");
+  return { ok: true as const, state: await getAppState() };
 }
 
 export async function rsvpApp(

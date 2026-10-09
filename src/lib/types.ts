@@ -39,6 +39,21 @@ export interface Calendar {
   memberRoles?: Record<string, Role>;
 }
 
+export interface UpdateEventInput {
+  title: string;
+  location?: string;
+  date: string;
+  start: string;
+  end: string;
+  isAllDay: boolean;
+  hasPoll?: boolean;
+  capacityLimit?: number | null;
+  allowWaitlist?: boolean;
+  allowGuest?: boolean;
+  workType?: WorkType | null;
+  visibility?: Visibility;
+}
+
 export interface CreateCalendarInput {
   name: string;
   type: Exclude<CalendarType, "ICAL">;

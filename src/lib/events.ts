@@ -305,6 +305,14 @@ export function sameSlotSiblings(events: CalendarEvent[], event: CalendarEvent) 
 }
 
 /** 전체 요약에서 같은 제목·같은 시각으로 여러 캘린더에 넣은 일정을 한 줄로 묶는다. */
+export function nextUpcomingPoll(events: CalendarEvent[], fromDateKey: string) {
+  return (
+    events
+      .filter((event) => event.hasPoll && eventDateKey(event.startTime) >= fromDateKey)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0] ?? null
+  );
+}
+
 export function groupSameTimeEvents(events: CalendarEvent[]) {
   const groups: CalendarEvent[][] = [];
   const used = new Set<string>();

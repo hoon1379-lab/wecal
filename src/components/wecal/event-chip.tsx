@@ -10,6 +10,7 @@ export function EventChip({
   conflicts,
   state,
   compact,
+  emphasize,
   onSelect,
 }: {
   group: CalendarEvent[];
@@ -17,6 +18,7 @@ export function EventChip({
   conflicts: Set<string>;
   state: AppState;
   compact?: boolean;
+  emphasize?: boolean;
   onSelect: (event: CalendarEvent) => void;
 }) {
   const primary = group[0];
@@ -40,9 +42,11 @@ export function EventChip({
         onSelect(primary);
       }}
       className={
-        compact
-          ? "flex w-full items-center gap-0.5 truncate rounded px-1 py-px text-left text-[9px] leading-3 text-white"
-          : "w-full rounded px-1.5 py-1 text-left text-[11px] text-white"
+        emphasize
+          ? "flex w-full items-center gap-0.5 rounded px-1 py-0.5 text-left text-[10px] leading-4 font-semibold text-white"
+          : compact
+            ? "flex w-full items-center gap-0.5 truncate rounded px-1 py-px text-left text-[9px] leading-3 text-white"
+            : "w-full rounded px-1.5 py-1 text-left text-[11px] text-white"
       }
       style={{ background }}
       title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${eventTimeLabel(primary)}`}
@@ -55,12 +59,13 @@ export function EventChip({
           />
         </span>
       )}
-      <span className={compact ? "truncate" : "font-medium"}>
+      <span className={compact && !emphasize ? "truncate" : "font-medium"}>
         {conflict ? "⚠️ " : ""}
+        {emphasize && !primary.isAllDay ? `${eventTimeLabel(primary).slice(0, 5)} ` : ""}
         {displayTitle(primary, state.currentUserId, calendars[0].type)}
         {seats ? ` ${seats}` : ""}
       </span>
-      {compact ? null : <span className="block opacity-90">{eventTimeLabel(primary)}</span>}
+      {compact || emphasize ? null : <span className="block opacity-90">{eventTimeLabel(primary)}</span>}
     </button>
   );
 }
