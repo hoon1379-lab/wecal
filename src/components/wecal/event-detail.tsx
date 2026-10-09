@@ -2,7 +2,7 @@
 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { confirmedSeats } from "@/lib/events";
+import { confirmedSeats, sameSlotSiblings } from "@/lib/events";
 import { eventTimeLabel } from "@/lib/format";
 import { formatKoreanDate, eventDateKey } from "@/lib/korean-calendar";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
@@ -13,12 +13,14 @@ export function EventDetail({
   calendar,
   state,
   onState,
+  onOpenEvent,
   onClose,
 }: {
   event: CalendarEvent;
   calendar: Calendar;
   state: AppState;
   onState: (s: AppState) => void;
+  onOpenEvent?: (eventId: string) => void;
   onClose: () => void;
 }) {
   const responses = state.responses.filter((r) => r.eventId === event.id);
@@ -27,6 +29,17 @@ export function EventDetail({
   const wait = responses.filter((r) => r.status === "WAITLIST");
   const declined = responses.filter((r) => r.status === "DECLINED");
   const seats = confirmedSeats(event, state.responses);
+  const posted = [
+    event,
+    ...sameSlotSiblings(state.events, event),
+  ]
+    .map((item) => ({
+      event: item,
+      calendar: state.calendars.find((calendarItem) => calendarItem.id === item.calendarId),
+    }))
+    .filter(
+      (item): item is { event: CalendarEvent; calendar: Calendar } => Boolean(item.calendar),
+    );
   const reminders = state.reminders
     .filter((reminder) => reminder.eventId === event.id)
     .map(
@@ -70,6 +83,25 @@ export function EventDetail({
             {formatKoreanDate(eventDateKey(event.startTime))} · {eventTimeLabel(event)}
           </p>
           {event.location ? <p className="text-sm">{event.location}</p> : null}
+          {posted.length > 1 ? (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-xs text-muted-foreground">등록 캘린더</span>
+              {posted.map((item) => (
+                <button
+                  key={item.event.id}
+                  type="button"
+                  onClick={() => onOpenEvent?.(item.event.id)}
+                  className="rounded px-1.5 py-0.5 text-[10px] text-white"
+                  style={{
+                    background: item.calendar.color,
+                    outline: item.event.id === event.id ? "2px solid #111" : undefined,
+                  }}
+                >
+                  {item.calendar.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {event.recurrenceNote ? (
             <p className="text-xs text-blue-700">🔁 {event.recurrenceNote}</p>
           ) : null}

@@ -2,14 +2,24 @@
 
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
 import { addDays, todayKey, WEEKDAYS, weekdayIndex } from "@/lib/korean-calendar";
-import { confirmedSeats } from "@/lib/events";
+import { confirmedSeats, groupSameTimeEvents } from "@/lib/events";
 import type { AppState, CalendarEvent } from "@/lib/types";
-import { TYPE_LABEL } from "@/lib/types";
 
-export function WidgetGallery({ state, events }: { state: AppState; events: CalendarEvent[] }) {
+export function WidgetGallery({
+  state,
+  events,
+  mergeSameTime,
+}: {
+  state: AppState;
+  events: CalendarEvent[];
+  mergeSameTime?: boolean;
+}) {
   const today = todayKey();
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - weekdayIndex(today)));
   const todayEvents = events.filter((e) => eventDateKey(e.startTime) === today);
+  const todayGroups = mergeSameTime
+    ? groupSameTimeEvents(todayEvents)
+    : todayEvents.map((event) => [event]);
   const poll = events.find((e) => e.hasPoll && e.capacityLimit);
   const seats = poll ? confirmedSeats(poll, state.responses) : 0;
 
@@ -30,15 +40,20 @@ export function WidgetGallery({ state, events }: { state: AppState; events: Cale
           ))}
         </div>
         <div className="mt-2 flex gap-1 overflow-hidden">
-          {todayEvents.slice(0, 3).map((e) => {
-            const cal = state.calendars.find((c) => c.id === e.calendarId);
+          {todayGroups.slice(0, 3).map((group) => {
+            const primary = group[0];
+            const names = group
+              .map((event) => state.calendars.find((calendar) => calendar.id === event.calendarId)?.name)
+              .filter(Boolean)
+              .join(" · ");
+            const color = state.calendars.find((calendar) => calendar.id === primary.calendarId)?.color;
             return (
               <span
-                key={e.id}
+                key={group.map((event) => event.id).join("-")}
                 className="truncate rounded px-1"
-                style={{ background: cal?.color, fontSize: 8 }}
+                style={{ background: color, fontSize: 8 }}
               >
-                {cal ? TYPE_LABEL[cal.type] : ""} · {e.title}
+                {names} · {primary.title}
               </span>
             );
           })}
@@ -64,13 +79,13 @@ export function WidgetGallery({ state, events }: { state: AppState; events: Cale
             </tr>
           </thead>
           <tbody>
-            {todayEvents.slice(0, 3).map((e) => (
-              <tr key={e.id} className="border-t">
-                <td>{eventTimeLabel(e)}</td>
-                <td>{e.title}</td>
-                <td>{e.capacityLimit ? confirmedSeats(e, state.responses) : "—"}</td>
+            {todayGroups.slice(0, 3).map((group) => (
+              <tr key={group.map((event) => event.id).join("-")} className="border-t">
+                <td>{eventTimeLabel(group[0])}</td>
+                <td>{group[0].title}</td>
+                <td>{group[0].capacityLimit ? confirmedSeats(group[0], state.responses) : "—"}</td>
                 <td>
-                  {e.hasPoll ? (
+                  {group[0].hasPoll ? (
                     <span className="text-blue-600">Vote</span>
                   ) : (
                     <span className="text-emerald-600">Pay</span>

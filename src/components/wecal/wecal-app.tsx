@@ -62,6 +62,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
   const [mobileTab, setMobileTab] = useState<"cal" | "vote" | "dues" | "group">("cal");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState("박민수");
+  const [inviteCalendarId, setInviteCalendarId] = useState("");
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertId, setConvertId] = useState<string | null>(null);
   const today = todayKey();
@@ -104,17 +105,32 @@ export function WecalApp({ initial }: { initial: AppState }) {
     setMonth(d.getUTCMonth() + 1);
   }
 
+  const inviteTargets = state.calendars.filter((calendar) => !calendar.isIcal);
+
+  function openInvite(calendarId?: string) {
+    const preferred =
+      calendarId ??
+      (activeCal && !activeCal.isIcal ? activeCal.id : inviteTargets[0]?.id);
+    if (!preferred) {
+      toast.error("초대할 캘린더를 먼저 만들어 주세요.");
+      return;
+    }
+    setInviteCalendarId(preferred);
+    setInviteOpen(true);
+  }
+
   async function invite() {
-    if (!activeCal) return;
-    const res = await fetch(`/api/v1/calendars/${activeCal.id}/invite`, {
+    const calendarId = inviteCalendarId || activeCal?.id;
+    if (!calendarId || !inviteName.trim()) return;
+    const res = await fetch(`/api/v1/calendars/${calendarId}/invite`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: inviteName }),
+      body: JSON.stringify({ name: inviteName.trim() }),
     });
     const json = await res.json();
     if (json.state) setState(json.state);
     if (json.needsConvert) {
-      setConvertId(activeCal.id);
+      setConvertId(calendarId);
       setConvertOpen(true);
       setInviteOpen(false);
       return;
@@ -214,6 +230,9 @@ export function WecalApp({ initial }: { initial: AppState }) {
                   주간
                 </button>
               </div>
+              <Button size="sm" variant="outline" onClick={() => openInvite()}>
+                초대
+              </Button>
               <InsightsMenu
                 state={state}
                 onState={setState}
@@ -261,6 +280,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 events={visibleEvents}
                 calendarsById={calendarsById}
                 showLunar={state.settings.showLunar}
+                mergeSameTime={active === ALL_ID}
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
                 onPickDate={(date) => openEventModal(date)}
               />
@@ -272,6 +292,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 events={visibleEvents}
                 calendarsById={calendarsById}
                 showLunar={state.settings.showLunar}
+                mergeSameTime={active === ALL_ID}
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
               />
             )}
@@ -281,6 +302,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 calendar={calendarsById.get(selectedEvent.calendarId)!}
                 state={state}
                 onState={setState}
+                onOpenEvent={setSelectedEventId}
                 onClose={() => setSelectedEventId(null)}
               />
             ) : null}
@@ -313,7 +335,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
             activeCal={activeCal}
             freeSlots={freeSlots}
             workToday={workToday}
-            onInvite={() => setInviteOpen(true)}
+            onInvite={() => openInvite(activeCal?.id)}
           />
         ) : null}
         <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-4 border-t bg-white text-xs">
@@ -434,6 +456,9 @@ export function WecalApp({ initial }: { initial: AppState }) {
               <Button className="bg-[#1677FF] text-white hover:bg-blue-600" onClick={() => openEventModal()}>
                 + 일정 일괄 등록
               </Button>
+              <Button variant="outline" onClick={() => openInvite()}>
+                멤버 초대
+              </Button>
               <InsightsMenu
                 state={state}
                 onState={setState}
@@ -481,6 +506,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 events={visibleEvents}
                 calendarsById={calendarsById}
                 showLunar={state.settings.showLunar}
+                mergeSameTime={active === ALL_ID}
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
                 onPickDate={(date) => openEventModal(date)}
               />
@@ -492,6 +518,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 events={visibleEvents}
                 calendarsById={calendarsById}
                 showLunar={state.settings.showLunar}
+                mergeSameTime={active === ALL_ID}
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
               />
             )}
@@ -504,6 +531,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
                 calendar={calendarsById.get(selectedEvent.calendarId)!}
                 state={state}
                 onState={setState}
+                onOpenEvent={setSelectedEventId}
                 onClose={() => setSelectedEventId(null)}
               />
             </div>
@@ -513,7 +541,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
             <div className="mt-4 rounded-xl border bg-white p-4">
               <div className="flex items-center justify-between">
                 <p className="font-semibold">모두 비는 시간 추천</p>
-                <Button size="sm" variant="outline" onClick={() => setInviteOpen(true)}>
+                <Button size="sm" variant="outline" onClick={() => openInvite(activeCal.id)}>
                   멤버 초대
                 </Button>
               </div>
@@ -546,7 +574,11 @@ export function WecalApp({ initial }: { initial: AppState }) {
 
           <section className="mt-8">
             <h3 className="mb-3 text-sm font-semibold">홈 위젯 미리보기</h3>
-            <WidgetGallery state={state} events={visibleEvents} />
+            <WidgetGallery
+              state={state}
+              events={visibleEvents}
+              mergeSameTime={active === ALL_ID}
+            />
           </section>
         </main>
 
@@ -569,13 +601,28 @@ export function WecalApp({ initial }: { initial: AppState }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-xl bg-white p-4">
             <p className="font-semibold">멤버 초대</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              공유할 캘린더를 고르고 이름을 입력하면 그 캘린더 멤버로 초대됩니다.
+            </p>
+            <Label className="mt-3 block">캘린더</Label>
+            <select
+              className="mt-1 h-9 w-full rounded-md border bg-white px-2 text-sm"
+              value={inviteCalendarId}
+              onChange={(event) => setInviteCalendarId(event.target.value)}
+            >
+              {inviteTargets.map((calendar) => (
+                <option key={calendar.id} value={calendar.id}>
+                  {calendar.name}
+                </option>
+              ))}
+            </select>
             <Label className="mt-3 block">이름</Label>
             <Input className="mt-1" value={inviteName} onChange={(e) => setInviteName(e.target.value)} />
             <div className="mt-3 flex justify-end gap-2">
               <Button variant="outline" onClick={() => setInviteOpen(false)}>
                 취소
               </Button>
-              <Button onClick={invite}>초대</Button>
+              <Button onClick={invite}>초대하기</Button>
             </div>
           </div>
         </div>

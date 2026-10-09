@@ -7,16 +7,12 @@ import {
   monthGrid,
   WEEKDAYS,
 } from "@/lib/korean-calendar";
-import { eventDateKey, eventTimeLabel } from "@/lib/format";
-import {
-  conflictGroups,
-  confirmedSeats,
-  displayTitle,
-  sameCrossPostSiblings,
-} from "@/lib/events";
+import { eventDateKey } from "@/lib/format";
+import { conflictGroups, groupSameTimeEvents } from "@/lib/events";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
-import { COLOR_LUNAR, TYPE_DOT } from "@/lib/types";
+import { COLOR_LUNAR } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { EventChip } from "@/components/wecal/event-chip";
 
 export function MonthView({
   year,
@@ -26,6 +22,7 @@ export function MonthView({
   events,
   calendarsById,
   showLunar,
+  mergeSameTime,
   onSelectEvent,
   onPickDate,
 }: {
@@ -36,6 +33,7 @@ export function MonthView({
   events: CalendarEvent[];
   calendarsById: Map<string, Calendar>;
   showLunar: boolean;
+  mergeSameTime?: boolean;
   onSelectEvent: (e: CalendarEvent) => void;
   onPickDate: (dateKey: string) => void;
 }) {
@@ -67,13 +65,23 @@ export function MonthView({
           const holiday = getHoliday(cell.dateKey);
           const lunar = showLunar ? getLunar(cell.dateKey) : null;
           const dayEvents = byDate.get(cell.dateKey) ?? [];
+          const groups = mergeSameTime
+            ? groupSameTimeEvents(dayEvents)
+            : dayEvents.map((event) => [event]);
           const isToday = cell.dateKey === today;
           return (
-            <button
+            <div
               key={cell.dateKey}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => {
                 if (dayEvents.length === 0) onPickDate(cell.dateKey);
+              }}
+              onKeyDown={(event) => {
+                if (dayEvents.length === 0 && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  onPickDate(cell.dateKey);
+                }
               }}
               className={cn(
                 "flex min-h-[108px] flex-col items-stretch justify-start border-t border-r p-1 text-left align-top last:border-r-0",
@@ -107,50 +115,22 @@ export function MonthView({
                 ) : null}
               </div>
               <div className="mt-0.5 w-full space-y-px self-start">
-                {dayEvents.slice(0, 3).map((ev) => {
-                  const cal = calendarsById.get(ev.calendarId);
-                  if (!cal) return null;
-                  const title = displayTitle(ev, state.currentUserId, cal.type);
-                  const conflict = conflicts.has(ev.id);
-                  const siblings = sameCrossPostSiblings(events, ev);
-                  const seats =
-                    ev.hasPoll && ev.capacityLimit
-                      ? `${confirmedSeats(ev, state.responses)}/${ev.capacityLimit}`
-                      : null;
-                  return (
-                    <div
-                      key={ev.id}
-                      role="presentation"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectEvent(ev);
-                      }}
-                      className="flex w-full items-center gap-0.5 truncate rounded px-1 py-px text-[9px] leading-3 text-white"
-                      style={{ background: cal.color }}
-                      title={eventTimeLabel(ev)}
-                    >
-                      {cal.type !== "ICAL" ? (
-                        <span
-                          className="size-1 shrink-0 rounded-full"
-                          style={{ background: TYPE_DOT[cal.type] }}
-                        />
-                      ) : null}
-                      <span className="truncate">
-                        {conflict ? "⚠️ " : ""}
-                        {title}
-                        {seats ? ` ${seats}` : ""}
-                      </span>
-                      {siblings.length > 0 && !conflict ? (
-                        <span className="ml-auto shrink-0 text-[8px] opacity-90">복수</span>
-                      ) : null}
-                    </div>
-                  );
-                })}
-                {dayEvents.length > 3 ? (
-                  <div className="text-[10px] text-muted-foreground">+{dayEvents.length - 3}</div>
+                {groups.slice(0, 3).map((group) => (
+                  <EventChip
+                    key={group.map((event) => event.id).join("-")}
+                    group={group}
+                    calendarsById={calendarsById}
+                    conflicts={conflicts}
+                    state={state}
+                    compact
+                    onSelect={onSelectEvent}
+                  />
+                ))}
+                {groups.length > 3 ? (
+                  <div className="text-[10px] text-muted-foreground">+{groups.length - 3}</div>
                 ) : null}
               </div>
-            </button>
+            </div>
           );
         })}
       </div>

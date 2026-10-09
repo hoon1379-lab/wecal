@@ -282,7 +282,11 @@ export function conflictGroups(events: CalendarEvent[]) {
         a.crossPostGroupId === b.crossPostGroupId &&
         a.title === b.title &&
         a.startTime === b.startTime;
-      if (sameCross) continue;
+      const sameSlot =
+        a.title.trim() === b.title.trim() &&
+        a.startTime === b.startTime &&
+        a.endTime === b.endTime;
+      if (sameCross || sameSlot) continue;
       flagged.add(a.id);
       flagged.add(b.id);
     }
@@ -290,15 +294,27 @@ export function conflictGroups(events: CalendarEvent[]) {
   return flagged;
 }
 
-export function sameCrossPostSiblings(events: CalendarEvent[], event: CalendarEvent) {
-  if (!event.crossPostGroupId) return [];
+export function sameSlotSiblings(events: CalendarEvent[], event: CalendarEvent) {
   return events.filter(
-    (e) =>
-      e.id !== event.id &&
-      e.crossPostGroupId === event.crossPostGroupId &&
-      e.startTime === event.startTime &&
-      e.title === event.title,
+    (item) =>
+      item.id !== event.id &&
+      item.title.trim() === event.title.trim() &&
+      item.startTime === event.startTime &&
+      item.endTime === event.endTime,
   );
+}
+
+/** 전체 요약에서 같은 제목·같은 시각으로 여러 캘린더에 넣은 일정을 한 줄로 묶는다. */
+export function groupSameTimeEvents(events: CalendarEvent[]) {
+  const groups: CalendarEvent[][] = [];
+  const used = new Set<string>();
+  for (const event of events) {
+    if (used.has(event.id)) continue;
+    const group = [event, ...sameSlotSiblings(events, event)];
+    group.forEach((item) => used.add(item.id));
+    groups.push(group);
+  }
+  return groups;
 }
 
 export const MEETING_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];

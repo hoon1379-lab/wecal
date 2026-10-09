@@ -1,11 +1,12 @@
 "use client";
 
 import { dateNumberColor, getHoliday, getLunar, weekKeys, WEEKDAYS } from "@/lib/korean-calendar";
-import { eventDateKey, eventTimeLabel } from "@/lib/format";
-import { conflictGroups, displayTitle } from "@/lib/events";
+import { eventDateKey } from "@/lib/format";
+import { conflictGroups, groupSameTimeEvents } from "@/lib/events";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
 import { COLOR_LUNAR } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { EventChip } from "@/components/wecal/event-chip";
 
 export function WeekView({
   anchor,
@@ -14,6 +15,7 @@ export function WeekView({
   events,
   calendarsById,
   showLunar,
+  mergeSameTime,
   onSelectEvent,
 }: {
   anchor: string;
@@ -22,6 +24,7 @@ export function WeekView({
   events: CalendarEvent[];
   calendarsById: Map<string, Calendar>;
   showLunar: boolean;
+  mergeSameTime?: boolean;
   onSelectEvent: (e: CalendarEvent) => void;
 }) {
   const keys = weekKeys(anchor);
@@ -31,7 +34,10 @@ export function WeekView({
       {keys.map((key, i) => {
         const holiday = getHoliday(key);
         const lunar = showLunar ? getLunar(key) : null;
-        const dayEvents = events.filter((e) => eventDateKey(e.startTime) === key);
+            const dayEvents = events.filter((e) => eventDateKey(e.startTime) === key);
+            const groups = mergeSameTime
+              ? groupSameTimeEvents(dayEvents)
+              : dayEvents.map((event) => [event]);
         const isToday = key === today;
         return (
           <div key={key} className={cn("min-h-[420px] border-r p-2 last:border-r-0", isToday && "bg-blue-50/50")}>
@@ -56,25 +62,16 @@ export function WeekView({
               </p>
             ) : null}
             <div className="mt-2 space-y-1">
-              {dayEvents.map((ev) => {
-                const cal = calendarsById.get(ev.calendarId);
-                if (!cal) return null;
-                return (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    onClick={() => onSelectEvent(ev)}
-                    className="w-full rounded px-1.5 py-1 text-left text-[11px] text-white"
-                    style={{ background: cal.color }}
-                  >
-                    <div className="font-medium">
-                      {conflicts.has(ev.id) ? "⚠️ " : ""}
-                      {displayTitle(ev, state.currentUserId, cal.type)}
-                    </div>
-                    <div className="opacity-90">{eventTimeLabel(ev)}</div>
-                  </button>
-                );
-              })}
+              {groups.map((group) => (
+                <EventChip
+                  key={group.map((event) => event.id).join("-")}
+                  group={group}
+                  calendarsById={calendarsById}
+                  conflicts={conflicts}
+                  state={state}
+                  onSelect={onSelectEvent}
+                />
+              ))}
             </div>
           </div>
         );
