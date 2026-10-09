@@ -5,14 +5,23 @@ import {
   BarChart3,
   BellRing,
   CalendarDays,
+  ChevronRight,
   Crown,
   Menu,
   ReceiptText,
+  Trophy,
   Vote,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import {
   Sheet,
@@ -23,13 +32,19 @@ import {
 } from "@/components/ui/sheet";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import {
+  attendanceKing,
+  attendanceRanking,
+  memberTallies,
   overallAttendance,
   periodLabel,
   personalAttendance,
   pollEventsInPeriod,
   voteKing,
+  voteRanking,
   type AttendanceCounts,
   type AttendancePeriod,
+  type KingKind,
+  type MemberTally,
 } from "@/lib/attendance";
 import { confirmedSeats } from "@/lib/events";
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
@@ -492,12 +507,15 @@ function AttendanceOverview({ state }: { state: AppState }) {
   }, [state.events]);
   const [selectedYear, setSelectedYear] = useState(years[0] ?? 2026);
   const [period, setPeriod] = useState<AttendancePeriod>("year");
+  const [rankKind, setRankKind] = useState<KingKind | null>(null);
   const yearlyEvents = pollEventsInPeriod(state.events, selectedYear, "year");
   const yearly = overallAttendance(state, yearlyEvents);
   const selectedEvents = pollEventsInPeriod(state.events, selectedYear, period);
   const selectedOverall = overallAttendance(state, selectedEvents);
   const mine = personalAttendance(state, selectedEvents);
-  const king = voteKing(state, selectedEvents);
+  const tallies = memberTallies(state, selectedEvents);
+  const voter = voteKing(tallies);
+  const attendee = attendanceKing(tallies);
   const quarters = ([1, 2, 3, 4] as const).map((quarter) => ({
     quarter,
     stats: overallAttendance(
@@ -560,26 +578,36 @@ function AttendanceOverview({ state }: { state: AppState }) {
         ))}
       </div>
 
-      <article className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-        <div className="flex items-center gap-2 text-amber-800">
-          <Crown className="size-4" />
-          <p className="text-xs font-semibold">
-            {periodLabel(selectedYear, period)} 투표왕
-          </p>
-        </div>
-        {king ? (
-          <div className="mt-2">
-            <p className="text-lg font-black text-amber-950">{king.name}</p>
-            <p className="text-[11px] text-amber-800">
-              투표 {king.votes}건 · 참석 {king.confirmed}건
-            </p>
-          </div>
-        ) : (
-          <p className="mt-2 text-sm text-amber-900">
-            이 기간에 투표한 사람이 아직 없습니다.
-          </p>
-        )}
-      </article>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <KingCard
+          kind="vote"
+          periodText={periodLabel(selectedYear, period)}
+          tally={voter}
+          onOpen={() => setRankKind("vote")}
+        />
+        <KingCard
+          kind="attend"
+          periodText={periodLabel(selectedYear, period)}
+          tally={attendee}
+          onOpen={() => setRankKind("attend")}
+        />
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">
+        카드를 누르면 멤버 순위가 열립니다.
+      </p>
+
+      <RankingDialog
+        open={rankKind !== null}
+        kind={rankKind ?? "vote"}
+        periodText={periodLabel(selectedYear, period)}
+        currentUserId={state.currentUserId}
+        rows={
+          rankKind === "attend" ? attendanceRanking(tallies) : voteRanking(tallies)
+        }
+        onOpenChange={(open) => {
+          if (!open) setRankKind(null);
+        }}
+      />
 
       {period !== "year" ? (
         <RateCard
@@ -615,6 +643,141 @@ function AttendanceOverview({ state }: { state: AppState }) {
         ))}
       </div>
     </section>
+  );
+}
+
+function KingCard({
+  kind,
+  periodText,
+  tally,
+  onOpen,
+}: {
+  kind: KingKind;
+  periodText: string;
+  tally: MemberTally | null;
+  onOpen: () => void;
+}) {
+  const vote = kind === "vote";
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "rounded-xl border p-3 text-left",
+        vote
+          ? "border-amber-200 bg-amber-50"
+          : "border-emerald-200 bg-emerald-50",
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-center gap-1.5 text-xs font-semibold",
+          vote ? "text-amber-800" : "text-emerald-800",
+        )}
+      >
+        {vote ? <Crown className="size-4" /> : <Trophy className="size-4" />}
+        <span className="min-w-0 flex-1 truncate">
+          {periodText} {vote ? "투표왕" : "참석왕"}
+        </span>
+        <ChevronRight className="size-3.5 shrink-0 opacity-70" />
+      </div>
+      {tally ? (
+        <div className="mt-2">
+          <p
+            className={cn(
+              "truncate text-lg font-black",
+              vote ? "text-amber-950" : "text-emerald-950",
+            )}
+          >
+            {tally.name}
+          </p>
+          <p className={cn("text-[11px]", vote ? "text-amber-800" : "text-emerald-800")}>
+            {vote
+              ? `투표 ${tally.votes}건 · 참석 ${tally.confirmed}건`
+              : `참석 ${tally.confirmed}건 · 투표 ${tally.votes}건`}
+          </p>
+        </div>
+      ) : (
+        <p className={cn("mt-2 text-sm", vote ? "text-amber-900" : "text-emerald-900")}>
+          {vote ? "아직 투표한 사람이 없습니다." : "아직 참석한 사람이 없습니다."}
+        </p>
+      )}
+    </button>
+  );
+}
+
+function RankingDialog({
+  open,
+  kind,
+  periodText,
+  currentUserId,
+  rows,
+  onOpenChange,
+}: {
+  open: boolean;
+  kind: KingKind;
+  periodText: string;
+  currentUserId: string;
+  rows: MemberTally[];
+  onOpenChange: (open: boolean) => void;
+}) {
+  const vote = kind === "vote";
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="z-[80] max-h-[80vh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {periodText} {vote ? "투표 순위" : "참석 순위"}
+          </DialogTitle>
+          <DialogDescription>
+            {vote
+              ? "응답을 많이 남긴 순서입니다. 동점이면 참석이 많은 사람이 앞입니다."
+              : "참석 확정이 많은 순서입니다. 미응답은 순위에 넣되 참석으로 치지 않습니다."}
+          </DialogDescription>
+        </DialogHeader>
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">이 기간에 집계할 멤버가 없습니다.</p>
+        ) : (
+          <ol className="space-y-2">
+            {rows.map((row, index) => {
+              const mine = row.userId === currentUserId;
+              return (
+                <li
+                  key={row.userId}
+                  className={cn(
+                    "flex items-start gap-3 rounded-lg border px-3 py-2",
+                    index === 0 &&
+                      (vote
+                        ? "border-amber-200 bg-amber-50"
+                        : "border-emerald-200 bg-emerald-50"),
+                    mine && "ring-1 ring-blue-300",
+                  )}
+                >
+                  <span className="w-6 shrink-0 text-sm font-black text-muted-foreground">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">
+                      {row.name}
+                      {mine ? " · 나" : ""}
+                      {index === 0 ? (vote ? " · 투표왕" : " · 참석왕") : ""}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {vote
+                        ? `투표 ${row.votes}건 · 참석 ${row.confirmed}건 · 불참 ${row.declined}건`
+                        : `참석 ${row.confirmed}건 · 불참 ${row.declined}건 · 투표 ${row.votes}건`}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-sm font-bold">
+                    {vote ? `${row.votes}표` : `${row.confirmed}회`}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

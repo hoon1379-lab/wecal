@@ -1,6 +1,7 @@
 import type { AppState, AttendanceStatus, CalendarEvent } from "./types";
 
 export type AttendancePeriod = "year" | 1 | 2 | 3 | 4;
+export type KingKind = "vote" | "attend";
 
 export interface AttendanceCounts {
   confirmed: number;
@@ -12,11 +13,16 @@ export interface AttendanceCounts {
   rate: number;
 }
 
-export interface VoteKing {
+export interface MemberTally {
   userId: string;
   name: string;
   votes: number;
   confirmed: number;
+  declined: number;
+  waitlist: number;
+  unanswered: number;
+  pool: number;
+  rate: number;
 }
 
 export function eventQuarter(iso: string) {
@@ -86,35 +92,84 @@ export function overallAttendance(
   return toCounts(raw);
 }
 
-export function voteKing(
-  state: AppState,
-  events: CalendarEvent[],
-): VoteKing | null {
-  const tallies = new Map<string, { votes: number; confirmed: number }>();
+function emptyRow() {
+  return { votes: 0, confirmed: 0, declined: 0, waitlist: 0 };
+}
+
+export function memberTallies(state: AppState, events: CalendarEvent[]): MemberTally[] {
+  const invited = new Set<string>();
+  for (const event of events) {
+    const memberIds =
+      state.calendars.find((calendar) => calendar.id === event.calendarId)?.memberIds ??
+      [];
+    for (const memberId of memberIds) invited.add(memberId);
+  }
   const eventIds = new Set(events.map((event) => event.id));
+  const rows = new Map<string, ReturnType<typeof emptyRow>>();
+  for (const userId of invited) rows.set(userId, emptyRow());
   for (const response of state.responses) {
     if (!eventIds.has(response.eventId)) continue;
-    const current = tallies.get(response.userId) ?? { votes: 0, confirmed: 0 };
-    current.votes += 1;
-    if (response.status === "CONFIRMED") current.confirmed += 1;
-    tallies.set(response.userId, current);
+    const row = rows.get(response.userId) ?? emptyRow();
+    row.votes += 1;
+    if (response.status === "CONFIRMED") row.confirmed += 1;
+    else if (response.status === "DECLINED") row.declined += 1;
+    else if (response.status === "WAITLIST") row.waitlist += 1;
+    rows.set(response.userId, row);
   }
-  let best: VoteKing | null = null;
-  for (const [userId, tally] of tallies) {
-    if (
-      !best ||
-      tally.votes > best.votes ||
-      (tally.votes === best.votes && tally.confirmed > best.confirmed)
-    ) {
-      best = {
-        userId,
-        name: state.members.find((member) => member.id === userId)?.name ?? userId,
-        votes: tally.votes,
-        confirmed: tally.confirmed,
-      };
+  const result: MemberTally[] = [];
+  for (const [userId, row] of rows) {
+    let unanswered = 0;
+    for (const event of events) {
+      const memberIds =
+        state.calendars.find((calendar) => calendar.id === event.calendarId)?.memberIds ??
+        [];
+      if (!memberIds.includes(userId)) continue;
+      const answered = state.responses.some(
+        (response) => response.eventId === event.id && response.userId === userId,
+      );
+      if (!answered) unanswered += 1;
     }
+    const pool = row.confirmed + row.declined;
+    result.push({
+      userId,
+      name: state.members.find((member) => member.id === userId)?.name ?? userId,
+      votes: row.votes,
+      confirmed: row.confirmed,
+      declined: row.declined,
+      waitlist: row.waitlist,
+      unanswered,
+      pool,
+      rate: pool ? Math.round((row.confirmed / pool) * 100) : 0,
+    });
   }
-  return best;
+  return result;
+}
+
+function byName(a: MemberTally, b: MemberTally) {
+  return a.name.localeCompare(b.name, "ko");
+}
+
+export function voteRanking(tallies: MemberTally[]) {
+  return [...tallies].sort(
+    (a, b) => b.votes - a.votes || b.confirmed - a.confirmed || byName(a, b),
+  );
+}
+
+export function attendanceRanking(tallies: MemberTally[]) {
+  return [...tallies].sort(
+    (a, b) =>
+      b.confirmed - a.confirmed || b.rate - a.rate || b.votes - a.votes || byName(a, b),
+  );
+}
+
+export function voteKing(tallies: MemberTally[]) {
+  const top = voteRanking(tallies)[0];
+  return top && top.votes > 0 ? top : null;
+}
+
+export function attendanceKing(tallies: MemberTally[]) {
+  const top = attendanceRanking(tallies)[0];
+  return top && top.confirmed > 0 ? top : null;
 }
 
 export function periodLabel(year: number, period: AttendancePeriod) {
