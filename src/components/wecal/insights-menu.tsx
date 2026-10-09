@@ -1,7 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarChart3, CalendarDays, Menu, ReceiptText, Vote } from "lucide-react";
+import {
+  BarChart3,
+  BellRing,
+  CalendarDays,
+  Menu,
+  ReceiptText,
+  Vote,
+} from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
@@ -33,10 +41,12 @@ const sections: Array<{
 
 export function InsightsMenu({
   state,
+  onState,
   selectedCalendarIds,
   onCalendarSelectionChange,
 }: {
   state: AppState;
+  onState: (state: AppState) => void;
   selectedCalendarIds: Set<string>;
   onCalendarSelectionChange: (ids: Set<string>) => void;
 }) {
@@ -109,7 +119,9 @@ export function InsightsMenu({
                 }
               />
             ) : null}
-            {section === "polls" ? <PollOverview state={state} /> : null}
+            {section === "polls" ? (
+              <PollOverview state={state} onState={onState} />
+            ) : null}
             {section === "dues" ? <DuesOverview state={state} /> : null}
             {section === "attendance" ? <AttendanceOverview state={state} /> : null}
           </div>
@@ -183,7 +195,15 @@ function CalendarSelector({
   );
 }
 
-function PollOverview({ state }: { state: AppState }) {
+function PollOverview({
+  state,
+  onState,
+}: {
+  state: AppState;
+  onState: (state: AppState) => void;
+}) {
+  const [pokingEventId, setPokingEventId] = useState<string | null>(null);
+  const [pokedEvents, setPokedEvents] = useState(() => new Set<string>());
   const polls = state.events
     .filter((event) => event.hasPoll)
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
@@ -212,6 +232,20 @@ function PollOverview({ state }: { state: AppState }) {
           const calendar = state.calendars.find(
             (item) => item.id === event.calendarId,
           );
+          const respondedIds = new Set(
+            responses.map((response) => response.userId),
+          );
+          const nonResponders = (calendar?.memberIds ?? [])
+            .filter(
+              (memberId) =>
+                memberId !== state.currentUserId &&
+                !respondedIds.has(memberId),
+            )
+            .map(
+              (memberId) =>
+                state.members.find((member) => member.id === memberId)?.name ??
+                memberId,
+            );
           const capacity = event.capacityLimit ?? Math.max(confirmed, 1);
           return (
             <article key={event.id} className="rounded-lg border p-3">
@@ -241,6 +275,61 @@ function PollOverview({ state }: { state: AppState }) {
                   </p>
                 </div>
               ) : null}
+              <div className="mt-3 border-t pt-3">
+                {nonResponders.length ? (
+                  <>
+                    <p className="text-[11px] text-muted-foreground">
+                      미투표자 {nonResponders.length}명 ·{" "}
+                      {nonResponders.join(", ")}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mt-2 w-full border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
+                      disabled={
+                        pokingEventId === event.id || pokedEvents.has(event.id)
+                      }
+                      onClick={async () => {
+                        setPokingEventId(event.id);
+                        try {
+                          const response = await fetch(
+                            `/api/v1/events/${event.id}/poke`,
+                            { method: "POST" },
+                          );
+                          const result = await response.json();
+                          if (!response.ok) {
+                            toast.error(result.error ?? "콕 찌르기에 실패했습니다.");
+                            return;
+                          }
+                          if (result.state) onState(result.state);
+                          setPokedEvents((current) => {
+                            const next = new Set(current);
+                            next.add(event.id);
+                            return next;
+                          });
+                          toast.success(
+                            `미투표자 ${result.pokedCount}명에게 콕콕 찔렀습니다.`,
+                          );
+                        } catch {
+                          toast.error("네트워크 오류로 콕 찌르기에 실패했습니다.");
+                        } finally {
+                          setPokingEventId(null);
+                        }
+                      }}
+                    >
+                      <BellRing className="size-4" />
+                      {pokedEvents.has(event.id)
+                        ? "콕콕 알림 전송 완료"
+                        : `미투표자 ${nonResponders.length}명 콕콕 찌르기`}
+                    </Button>
+                  </>
+                ) : (
+                  <p className="text-center text-xs font-medium text-emerald-700">
+                    ✓ 전원 투표 완료
+                  </p>
+                )}
+              </div>
             </article>
           );
         })}

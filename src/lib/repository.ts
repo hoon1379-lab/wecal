@@ -366,6 +366,59 @@ export async function pokeApp(calendarId: string, userId: string) {
   return { message, state: await getAppState() };
 }
 
+export async function pokePollApp(eventId: string) {
+  if (!isSupabaseConfigured()) {
+    const result = memory.pokePoll(eventId);
+    return { ...result, state: memory.getState() };
+  }
+
+  const state = await getAppState();
+  const event = state.events.find((item) => item.id === eventId);
+  if (!event?.hasPoll) {
+    return { error: "투표 일정을 찾을 수 없습니다", state };
+  }
+  const calendar = state.calendars.find(
+    (item) => item.id === event.calendarId,
+  );
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다", state };
+
+  const responded = new Set(
+    state.responses
+      .filter((response) => response.eventId === eventId)
+      .map((response) => response.userId),
+  );
+  const recipients = calendar.memberIds.filter(
+    (memberId) =>
+      memberId !== state.currentUserId && !responded.has(memberId),
+  );
+  if (recipients.length === 0) {
+    return { pokedCount: 0, names: [], state };
+  }
+
+  const workspaceId = await getWorkspaceId();
+  const createdAt = new Date().toISOString();
+  const names = recipients.map(
+    (id) => state.members.find((member) => member.id === id)?.name ?? id,
+  );
+  const { error } = await getSupabase().from("notifications").insert(
+    recipients.map((memberId, index) => ({
+      id: nid("ntf"),
+      workspace_id: workspaceId,
+      channel: "PUSH",
+      calendar_id: calendar.id,
+      created_at: createdAt,
+      title: "투표 콕콕 찌르기",
+      message: `⏰ [${event.title} 투표] ${names[index]}님, 아직 투표하지 않으셨어요. 참석 여부를 체크해 주세요!`,
+    })),
+  );
+  assertNoError(error, "투표 콕콕 찌르기 저장 실패");
+  return {
+    pokedCount: recipients.length,
+    names,
+    state: await getAppState(),
+  };
+}
+
 export async function markPaidApp(
   calendarId: string,
   userId: string,

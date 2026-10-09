@@ -395,6 +395,45 @@ export function poke(calendarId: string, userId: string) {
   return { message: msg };
 }
 
+export function pokePoll(eventId: string) {
+  const event = state.events.find((item) => item.id === eventId);
+  if (!event?.hasPoll) return { error: "투표 일정을 찾을 수 없습니다" };
+  const calendar = state.calendars.find(
+    (item) => item.id === event.calendarId,
+  );
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다" };
+  const responded = new Set(
+    state.responses
+      .filter((response) => response.eventId === eventId)
+      .map((response) => response.userId),
+  );
+  const recipients = calendar.memberIds.filter(
+    (memberId) => memberId !== state.currentUserId && !responded.has(memberId),
+  );
+  const createdAt = new Date().toISOString();
+  const notifications = recipients.map((memberId) => {
+    const member = state.members.find((item) => item.id === memberId);
+    return {
+      id: nid("ntf"),
+      channel: "PUSH" as const,
+      calendarId: calendar.id,
+      createdAt,
+      title: "투표 콕콕 찌르기",
+      message: `⏰ [${event.title} 투표] ${member?.name ?? "멤버"}님, 아직 투표하지 않으셨어요. 참석 여부를 체크해 주세요!`,
+    };
+  });
+  state = {
+    ...state,
+    notifications: [...notifications, ...state.notifications],
+  };
+  return {
+    pokedCount: recipients.length,
+    names: recipients.map(
+      (id) => state.members.find((member) => member.id === id)?.name ?? id,
+    ),
+  };
+}
+
 export function markPaid(calendarId: string, userId: string, source: string) {
   const month = "2026-10";
   state = {

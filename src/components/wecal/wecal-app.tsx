@@ -209,6 +209,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
               </div>
               <InsightsMenu
                 state={state}
+                onState={setState}
                 selectedCalendarIds={selectedCalendarIds}
                 onCalendarSelectionChange={updateCalendarSelection}
               />
@@ -417,6 +418,7 @@ export function WecalApp({ initial }: { initial: AppState }) {
               </Button>
               <InsightsMenu
                 state={state}
+                onState={setState}
                 selectedCalendarIds={selectedCalendarIds}
                 onCalendarSelectionChange={updateCalendarSelection}
               />
