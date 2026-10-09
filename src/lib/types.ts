@@ -122,6 +122,7 @@ export interface CommonPayload {
   allow_guest?: boolean;
   is_kye_day?: boolean;
   reminder_offsets?: ReminderOffset[];
+  recurrence_note?: string;
 }
 
 export interface TypeOverride {

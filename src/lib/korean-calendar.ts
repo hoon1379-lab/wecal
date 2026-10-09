@@ -209,6 +209,32 @@ export function addDays(dateKey: string, days: number) {
   return toDateKey(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
 }
 
+export function addMonths(dateKey: string, months: number) {
+  const { year, month, day } = parseDateKey(dateKey);
+  const targetFirst = new Date(Date.UTC(year, month - 1 + months, 1));
+  const targetYear = targetFirst.getUTCFullYear();
+  const targetMonth = targetFirst.getUTCMonth() + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  return toDateKey(targetYear, targetMonth, Math.min(day, lastDay));
+}
+
+export function expandSolarRecurrence(
+  dateKeys: string[],
+  frequency: "NONE" | "WEEKLY" | "MONTHLY",
+  count: number,
+) {
+  if (frequency === "NONE") return [...new Set(dateKeys)].sort();
+  const safeCount = Math.min(24, Math.max(2, count));
+  const expanded = dateKeys.flatMap((dateKey) =>
+    Array.from({ length: safeCount }, (_, index) =>
+      frequency === "WEEKLY"
+        ? addDays(dateKey, index * 7)
+        : addMonths(dateKey, index),
+    ),
+  );
+  return [...new Set(expanded)].sort();
+}
+
 export function startOfWeek(dateKey: string) {
   return addDays(dateKey, -weekdayIndex(dateKey));
 }

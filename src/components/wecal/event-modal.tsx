@@ -19,6 +19,7 @@ import { ctaLabel } from "@/lib/format";
 import {
   chipDateLabel,
   expandLunarRecurrence,
+  expandSolarRecurrence,
   getLunar,
   holidayWarningForDates,
   isoOnDate,
@@ -90,6 +91,10 @@ export function EventModal({
   const [lunarRecur, setLunarRecur] = useState(false);
   const [lunarYearly, setLunarYearly] = useState(true);
   const [includeLeap, setIncludeLeap] = useState(false);
+  const [solarRecurrence, setSolarRecurrence] = useState<
+    "NONE" | "WEEKLY" | "MONTHLY"
+  >("NONE");
+  const [recurrenceCount, setRecurrenceCount] = useState(4);
   const [reminderOffsets, setReminderOffsets] = useState<ReminderOffset[]>([
     1440,
     60,
@@ -125,6 +130,8 @@ export function EventModal({
     setBusy(false);
     setKyeDay(false);
     setLunarRecur(false);
+    setSolarRecurrence("NONE");
+    setRecurrenceCount(4);
     setReminderOffsets([1440, 60]);
     setError(null);
   }
@@ -156,7 +163,12 @@ export function EventModal({
     });
   }, [lunarRecur, dates, lunarYearly, includeLeap]);
 
-  const effectiveDates = lunarRecur && lunarExpanded.length ? lunarExpanded : dates;
+  const solarExpanded = useMemo(
+    () => expandSolarRecurrence(dates, solarRecurrence, recurrenceCount),
+    [dates, solarRecurrence, recurrenceCount],
+  );
+  const effectiveDates =
+    lunarRecur && lunarExpanded.length ? lunarExpanded : solarExpanded;
 
   async function submit() {
     setError(null);
@@ -215,6 +227,11 @@ export function EventModal({
           work_type: workType || null,
           location: location || undefined,
           reminder_offsets: reminderOffsets,
+          recurrence_note: lunarRecur
+            ? `음력 ${lunarYearly ? "매년" : "매월"}${includeLeap ? " · 윤달 포함" : ""}`
+            : solarRecurrence === "NONE"
+              ? undefined
+              : `${solarRecurrence === "WEEKLY" ? "매주" : "매월"} · ${recurrenceCount}회`,
         },
         type_overrides,
         occurrences,
@@ -324,14 +341,17 @@ export function EventModal({
               />
             </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="loc">장소</Label>
+              <Label htmlFor="loc">📍 장소</Label>
               <Input
                 id="loc"
                 className="mt-1"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="합정 보드카페"
+                placeholder="장소명 또는 주소를 입력하세요 (예: 합정 보드카페)"
               />
+              <p className="mt-1 text-xs text-muted-foreground">
+                선택한 모든 날짜와 캘린더 일정에 같은 장소가 저장됩니다.
+              </p>
             </div>
           </div>
 
@@ -492,8 +512,65 @@ export function EventModal({
           </div>
 
           <div className="rounded-lg border p-3">
+            <p className="text-sm font-medium">🔁 양력 반복 일정</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {(
+                [
+                  ["NONE", "반복 안 함"],
+                  ["WEEKLY", "매주"],
+                  ["MONTHLY", "매월"],
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="xs"
+                  variant={solarRecurrence === value ? "default" : "outline"}
+                  onClick={() => {
+                    setSolarRecurrence(value);
+                    if (value !== "NONE") setLunarRecur(false);
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+              {solarRecurrence !== "NONE" ? (
+                <label className="ml-auto flex items-center gap-2 text-xs">
+                  반복 횟수
+                  <Input
+                    type="number"
+                    min={2}
+                    max={24}
+                    className="h-7 w-16"
+                    value={recurrenceCount}
+                    onChange={(event) =>
+                      setRecurrenceCount(
+                        Math.min(24, Math.max(2, Number(event.target.value))),
+                      )
+                    }
+                  />
+                </label>
+              ) : null}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              생성 예정 {solarExpanded.length}건
+              {hasPoll && solarExpanded.length > 1
+                ? " · 각 반복 일정에 독립 참석 투표가 생성됩니다."
+                : ""}
+            </p>
+          </div>
+
+          <div className="rounded-lg border p-3">
             <div className="flex items-center gap-2">
-              <Switch checked={lunarRecur} onCheckedChange={(v) => setLunarRecur(Boolean(v))} id="lunar" />
+              <Switch
+                checked={lunarRecur}
+                onCheckedChange={(value) => {
+                  const checked = Boolean(value);
+                  setLunarRecur(checked);
+                  if (checked) setSolarRecurrence("NONE");
+                }}
+                id="lunar"
+              />
               <Label htmlFor="lunar">🌙 음력 기준 반복</Label>
             </div>
             {lunarRecur ? (
@@ -524,7 +601,9 @@ export function EventModal({
                 </p>
               </div>
             ) : (
-              <p className="mt-1 text-xs text-muted-foreground">양력 반복은 선택한 날짜 칩만 생성됩니다.</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                음력 생일·기일·곗날처럼 음력 날짜를 기준으로 반복합니다.
+              </p>
             )}
           </div>
 
@@ -535,27 +614,34 @@ export function EventModal({
                 <Label htmlFor="poll">참석 투표 · 정원 · 대기자</Label>
               </div>
               {hasPoll ? (
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <Label>정원 N</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      className="mt-1"
-                      value={capacity}
-                      onChange={(e) => setCapacity(Number(e.target.value))}
-                    />
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                      <Label>정원 N</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        className="mt-1"
+                        value={capacity}
+                        onChange={(e) => setCapacity(Number(e.target.value))}
+                      />
+                    </div>
+                    <div className="flex flex-col justify-end gap-2">
+                      <label className="flex items-center gap-2 text-xs">
+                        <Checkbox checked={waitlist} onCheckedChange={(v) => setWaitlist(Boolean(v))} />
+                        초과는 대기
+                      </label>
+                      <label className="flex items-center gap-2 text-xs">
+                        <Checkbox checked={guest} onCheckedChange={(v) => setGuest(Boolean(v))} />
+                        +1명 동반
+                      </label>
+                    </div>
                   </div>
-                  <div className="flex flex-col justify-end gap-2">
-                    <label className="flex items-center gap-2 text-xs">
-                      <Checkbox checked={waitlist} onCheckedChange={(v) => setWaitlist(Boolean(v))} />
-                      초과는 대기
-                    </label>
-                    <label className="flex items-center gap-2 text-xs">
-                      <Checkbox checked={guest} onCheckedChange={(v) => setGuest(Boolean(v))} />
-                      +1명 동반
-                    </label>
-                  </div>
+                  {effectiveDates.length > 1 ? (
+                    <p className="text-xs text-blue-700">
+                      반복 일정 {effectiveDates.length}건마다 독립된 참석 투표를 생성합니다.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </div>

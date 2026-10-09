@@ -70,6 +70,9 @@ export function EventDetail({
             {formatKoreanDate(eventDateKey(event.startTime))} · {eventTimeLabel(event)}
           </p>
           {event.location ? <p className="text-sm">{event.location}</p> : null}
+          {event.recurrenceNote ? (
+            <p className="text-xs text-blue-700">🔁 {event.recurrenceNote}</p>
+          ) : null}
           {event.workType ? (
             <p className="text-xs text-violet-700">{WORK_TYPE_LABEL[event.workType]}</p>
           ) : null}
