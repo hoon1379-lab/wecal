@@ -37,6 +37,8 @@ export function EventDetail({
   const canVote = event.hasPoll && calendar.role !== "VIEWER" && !calendar.isIcal;
   const [editing, setEditing] = useState(false);
   const [revoting, setRevoting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [optimisticVote, setOptimisticVote] = useState<{
     status: AttendanceStatus;
     guestCount: number;
@@ -142,6 +144,29 @@ export function EventDetail({
     }
   }
 
+  async function remove() {
+    setDeleting(true);
+    keepOpen.current = true;
+    try {
+      const res = await fetch(`/api/v1/events/${event.id}`, { method: "DELETE" });
+      const json = (await res.json()) as { error?: string; state?: AppState };
+      if (!res.ok || !json.state) {
+        toast.error(json.error ?? "일정을 삭제하지 못했습니다.");
+        return;
+      }
+      onState(json.state);
+      toast.success("일정을 삭제했습니다.");
+      onClose();
+    } catch {
+      toast.error("일정을 삭제하지 못했습니다.");
+    } finally {
+      setDeleting(false);
+      window.setTimeout(() => {
+        keepOpen.current = false;
+      }, 400);
+    }
+  }
+
   return (
     <Dialog
       open
@@ -183,27 +208,38 @@ export function EventDetail({
                 {voteBusy ? " · 저장 중..." : ""}
               </p>
               {canVote && (!mineStatus || revoting) ? (
-                <div className="mt-2 flex gap-1.5">
-                  <VoteChoice
-                    label="참석"
-                    active={mineStatus === "CONFIRMED" && (!event.allowGuest || myGuests === 0)}
-                    tone="attend"
-                    onClick={() => void vote("CONFIRMED", 0)}
-                  />
-                  {event.allowGuest ? (
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex gap-1.5">
                     <VoteChoice
-                      label="+1"
-                      active={mineStatus === "CONFIRMED" && myGuests > 0}
+                      label="참석"
+                      active={mineStatus === "CONFIRMED" && (!event.allowGuest || myGuests === 0)}
                       tone="attend"
-                      onClick={() => void vote("CONFIRMED", 1)}
+                      onClick={() => void vote("CONFIRMED", 0)}
                     />
+                    {event.allowGuest ? (
+                      <VoteChoice
+                        label="+1"
+                        active={mineStatus === "CONFIRMED" && myGuests > 0}
+                        tone="attend"
+                        onClick={() => void vote("CONFIRMED", 1)}
+                      />
+                    ) : null}
+                    <VoteChoice
+                      label="불참"
+                      active={mineStatus === "DECLINED"}
+                      tone="decline"
+                      onClick={() => void vote("DECLINED")}
+                    />
+                  </div>
+                  {mineStatus ? (
+                    <button
+                      type="button"
+                      className="h-8 w-full touch-manipulation rounded-lg border border-input bg-white text-xs font-semibold"
+                      onClick={() => setRevoting(false)}
+                    >
+                      재투표 취소
+                    </button>
                   ) : null}
-                  <VoteChoice
-                    label="불참"
-                    active={mineStatus === "DECLINED"}
-                    tone="decline"
-                    onClick={() => void vote("DECLINED")}
-                  />
                 </div>
               ) : null}
               {canVote && mineStatus && !revoting ? (
@@ -259,13 +295,50 @@ export function EventDetail({
           ) : null}
 
           {canEdit && !editing ? (
-            <button
-              type="button"
-              className="h-9 w-full touch-manipulation rounded-lg border border-input bg-white text-sm font-semibold"
-              onClick={() => setEditing(true)}
-            >
-              일정 수정하기
-            </button>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                className="h-9 w-full touch-manipulation rounded-lg border border-input bg-white text-sm font-semibold"
+                onClick={() => {
+                  setConfirmDelete(false);
+                  setEditing(true);
+                }}
+              >
+                일정 수정하기
+              </button>
+              {confirmDelete ? (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2">
+                  <p className="text-xs text-red-800">
+                    이 캘린더의 일정을 삭제할까요? 다른 캘린더에 같이 올린 일정은 그대로 둡니다.
+                  </p>
+                  <div className="mt-2 flex gap-1.5">
+                    <button
+                      type="button"
+                      className="h-8 flex-1 rounded-lg border border-input bg-white text-xs font-semibold"
+                      onClick={() => setConfirmDelete(false)}
+                    >
+                      아니요
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      className="h-8 flex-1 rounded-lg bg-red-600 text-xs font-semibold text-white disabled:opacity-70"
+                      onClick={() => void remove()}
+                    >
+                      {deleting ? "삭제 중..." : "삭제하기"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="h-9 w-full touch-manipulation rounded-lg border border-red-200 bg-white text-sm font-semibold text-red-700"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  일정 삭제하기
+                </button>
+              )}
+            </div>
           ) : null}
           {canEdit && editing ? (
             <EventEditForm

@@ -17,6 +17,7 @@ export function WeekView({
   showLunar,
   mergeSameTime,
   onSelectEvent,
+  onPickDate,
 }: {
   anchor: string;
   today: string;
@@ -26,6 +27,7 @@ export function WeekView({
   showLunar: boolean;
   mergeSameTime?: boolean;
   onSelectEvent: (e: CalendarEvent) => void;
+  onPickDate: (dateKey: string) => void;
 }) {
   const keys = weekKeys(anchor);
   const thisWeek = new Set(weekKeys(today));
@@ -35,24 +37,52 @@ export function WeekView({
       {keys.map((key, i) => {
         const holiday = getHoliday(key);
         const lunar = showLunar ? getLunar(key) : null;
-            const dayEvents = events.filter((e) => eventDateKey(e.startTime) === key);
-            const groups = mergeSameTime
-              ? groupSameTimeEvents(dayEvents)
-              : dayEvents.map((event) => [event]);
+        const dayEvents = events.filter((e) => eventDateKey(e.startTime) === key);
+        const groups = mergeSameTime
+          ? groupSameTimeEvents(dayEvents)
+          : dayEvents.map((event) => [event]);
         const isToday = key === today;
         return (
-          <div key={key} className={cn("min-h-[420px] border-r p-2 last:border-r-0", isToday && "bg-blue-50/50")}>
+          <div
+            key={key}
+            role="button"
+            tabIndex={0}
+            onClick={() => onPickDate(key)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onPickDate(key);
+              }
+            }}
+            className={cn(
+              "min-h-[420px] cursor-pointer border-r p-2 last:border-r-0 hover:bg-blue-50/30",
+              isToday && "bg-blue-50/50",
+            )}
+          >
             <div className="text-center text-xs font-semibold" style={{ color: dateNumberColor(key) }}>
               {WEEKDAYS[i]}
             </div>
-            <div
-              className={cn(
-                "mx-auto mt-1 flex size-8 items-center justify-center rounded-full text-sm font-bold",
-                isToday && "bg-[#1677FF] text-white",
-              )}
-              style={isToday ? undefined : { color: dateNumberColor(key) }}
-            >
-              {Number(key.slice(8))}
+            <div className="mt-1 flex items-center justify-center gap-1">
+              <div
+                className={cn(
+                  "flex size-8 items-center justify-center rounded-full text-sm font-bold",
+                  isToday && "bg-[#1677FF] text-white",
+                )}
+                style={isToday ? undefined : { color: dateNumberColor(key) }}
+              >
+                {Number(key.slice(8))}
+              </div>
+              <button
+                type="button"
+                aria-label={`${Number(key.slice(8))}일 일정 추가`}
+                className="size-6 rounded text-sm font-bold text-[#1677FF] hover:bg-blue-100"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onPickDate(key);
+                }}
+              >
+                +
+              </button>
             </div>
             {holiday ? (
               <p className="mt-1 text-center text-[10px] text-[#FF4D4F]">{holiday.name}</p>

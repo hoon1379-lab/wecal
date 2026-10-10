@@ -430,6 +430,22 @@ export function updateEvent(
   return { ok: true as const, event: next, state: getState() };
 }
 
+export function deleteEvent(eventId: string) {
+  const event = state.events.find((item) => item.id === eventId);
+  if (!event) return { error: "일정을 찾을 수 없습니다." };
+  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  if (!calendar || calendar.isIcal || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
+    return { error: "방장과 부관리자만 일정을 삭제할 수 있습니다." };
+  }
+  state = {
+    ...state,
+    events: state.events.filter((item) => item.id !== eventId),
+    responses: state.responses.filter((item) => item.eventId !== eventId),
+    reminders: state.reminders.filter((item) => item.eventId !== eventId),
+  };
+  return { ok: true as const, state: getState() };
+}
+
 export function rsvp(eventId: string, status: AttendanceStatus, guestCount = 0) {
   const result = applyRsvp(state, eventId, state.currentUserId, status, guestCount);
   if (!result.error) state = result.state;

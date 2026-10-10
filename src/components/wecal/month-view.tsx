@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   dateNumberColor,
   getHoliday,
@@ -41,6 +42,7 @@ export function MonthView({
   const cells = monthGrid(year, month);
   const thisWeek = new Set(weekKeys(today));
   const conflicts = conflictGroups(events);
+  const [openDays, setOpenDays] = useState<Set<string>>(new Set());
   const byDate = new Map<string, CalendarEvent[]>();
   for (const e of events) {
     const k = eventDateKey(e.startTime);
@@ -73,27 +75,26 @@ export function MonthView({
           const isToday = cell.dateKey === today;
           const inThisWeek = thisWeek.has(cell.dateKey);
           const weekStart = inThisWeek && cell.dateKey === [...thisWeek][0];
-          const shown = inThisWeek ? groups.slice(0, 5) : groups.slice(0, 3);
+          const limit = inThisWeek ? 5 : 3;
+          const expanded = openDays.has(cell.dateKey);
+          const shown = expanded ? groups : groups.slice(0, limit);
           return (
             <div
               key={cell.dateKey}
               role="button"
               tabIndex={0}
-              onClick={() => {
-                if (dayEvents.length === 0) onPickDate(cell.dateKey);
-              }}
+              onClick={() => onPickDate(cell.dateKey)}
               onKeyDown={(event) => {
-                if (dayEvents.length === 0 && (event.key === "Enter" || event.key === " ")) {
+                if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   onPickDate(cell.dateKey);
                 }
               }}
               className={cn(
-                "flex min-h-[108px] flex-col items-stretch justify-start border-t border-r p-1 text-left align-top last:border-r-0",
+                "flex min-h-[108px] cursor-pointer flex-col items-stretch justify-start border-t border-r p-1 text-left align-top last:border-r-0 hover:bg-blue-50/40",
                 !cell.inMonth && "bg-zinc-50/70",
                 inThisWeek && "bg-[#E8F1FF] min-h-[132px]",
                 isToday && "bg-[#D6E8FF]",
-                dayEvents.length === 0 && "cursor-pointer hover:bg-blue-50/40",
               )}
             >
               <div className="flex items-start justify-between gap-1">
@@ -117,11 +118,24 @@ export function MonthView({
                     </span>
                   ) : null}
                 </div>
-                {holiday ? (
-                  <span className="max-w-[70%] truncate rounded bg-red-50 px-1 text-[9px] text-[#FF4D4F]">
-                    {holiday.name}
-                  </span>
-                ) : null}
+                <div className="flex shrink-0 items-center gap-0.5">
+                  {holiday ? (
+                    <span className="max-w-14 truncate rounded bg-red-50 px-1 text-[9px] text-[#FF4D4F]">
+                      {holiday.name}
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label={`${Number(cell.dateKey.slice(8))}일 일정 추가`}
+                    className="size-5 rounded text-[13px] font-bold leading-none text-[#1677FF] hover:bg-blue-100"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onPickDate(cell.dateKey);
+                    }}
+                  >
+                    +
+                  </button>
+                </div>
               </div>
               <div className="mt-0.5 w-full space-y-px self-start">
                 {shown.map((group) => (
@@ -137,9 +151,32 @@ export function MonthView({
                   />
                 ))}
                 {groups.length > shown.length ? (
-                  <div className="text-[10px] font-medium text-[#1677FF]">
-                    +{groups.length - shown.length}
-                  </div>
+                  <button
+                    type="button"
+                    className="w-full text-left text-[10px] font-medium text-[#1677FF]"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setOpenDays((current) => new Set(current).add(cell.dateKey));
+                    }}
+                  >
+                    +{groups.length - shown.length}개 더 보기
+                  </button>
+                ) : null}
+                {expanded && groups.length > limit ? (
+                  <button
+                    type="button"
+                    className="w-full text-left text-[10px] text-muted-foreground"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setOpenDays((current) => {
+                        const next = new Set(current);
+                        next.delete(cell.dateKey);
+                        return next;
+                      });
+                    }}
+                  >
+                    접기
+                  </button>
                 ) : null}
               </div>
             </div>

@@ -359,6 +359,7 @@ export function WecalApp({
                 showLunar={state.settings.showLunar}
                 mergeSameTime={active === ALL_ID}
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
+                onPickDate={(date) => openEventModal(date)}
               />
             )}
           </div>
@@ -600,6 +601,7 @@ export function WecalApp({
                 showLunar={state.settings.showLunar}
                 mergeSameTime={active === ALL_ID}
                 onSelectEvent={(e) => setSelectedEventId(e.id)}
+                onPickDate={(date) => openEventModal(date)}
               />
             )}
           </div>

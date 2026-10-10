@@ -423,6 +423,29 @@ export async function updateEventApp(eventId: string, input: UpdateEventInput) {
   return { ok: true as const, state: await getAppState() };
 }
 
+export async function deleteEventApp(eventId: string) {
+  if (!isSupabaseConfigured()) {
+    return memory.deleteEvent(eventId);
+  }
+
+  const state = await getAppState();
+  const event = state.events.find((item) => item.id === eventId);
+  if (!event) return { error: "일정을 찾을 수 없습니다." };
+  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  if (!calendar || calendar.isIcal || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
+    return { error: "방장과 부관리자만 일정을 삭제할 수 있습니다." };
+  }
+
+  const supabase = getSupabase();
+  const responses = await supabase.from("poll_responses").delete().eq("event_id", eventId);
+  assertNoError(responses.error, "참석 응답 삭제 실패");
+  const reminders = await supabase.from("event_reminders").delete().eq("event_id", eventId);
+  assertNoError(reminders.error, "알림 삭제 실패");
+  const { error } = await supabase.from("events").delete().eq("id", eventId);
+  assertNoError(error, "일정 삭제 실패");
+  return { ok: true as const, state: await getAppState() };
+}
+
 export async function rsvpApp(
   eventId: string,
   status: AttendanceStatus,
