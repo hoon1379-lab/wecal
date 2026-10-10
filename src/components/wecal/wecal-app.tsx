@@ -156,6 +156,12 @@ export function WecalApp({
       setInviteOpen(false);
       return;
     }
+    if (json.needsBilling) {
+      setInviteOpen(false);
+      toast.message("이 캘린더 인원에 맞는 이용권을 먼저 선택해 주세요.");
+      router.push(`/billing?calendar=${calendarId}`);
+      return;
+    }
     if (json.error) toast.error(json.error);
     else toast.success(`${json.member.name}님을 초대했습니다.`);
     setInviteOpen(false);

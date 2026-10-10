@@ -1,3 +1,4 @@
+import { billingGate } from "./billing-plans";
 import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import { readSessionToken } from "./session";
@@ -168,6 +169,10 @@ export async function getAppState(): Promise<AppState> {
       kyeDay: row.kye_day ?? undefined,
       icalUrl: row.ical_url ?? undefined,
       shareDuesHistory: Boolean(row.share_dues_history),
+      billingPlan:
+        row.billing_plan === "seat14" || row.billing_plan === "seat100"
+          ? row.billing_plan
+          : null,
     };
   });
   const events: CalendarEvent[] = (eventsResult.data ?? []).map((row) => ({
@@ -681,6 +686,8 @@ export async function inviteMemberApp(calendarId: string, name: string) {
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
     return { needsConvert: true as const, calendarId, state };
   }
+  const gate = billingGate(calendar);
+  if (gate) return { ...gate, state };
   let member = state.members.find((item) => item.name === name);
   if (!member) {
     member = { id: nid("user"), name };
@@ -939,6 +946,12 @@ export async function acceptInviteApp(token: string) {
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
     return {
       error: "소모임은 4명까지입니다. 방장에게 동호회 전환을 요청한 뒤 다시 열어 주세요.",
+    };
+  }
+  const gate = billingGate(calendar);
+  if (gate) {
+    return {
+      error: "이 캘린더 인원에 맞는 이용권이 필요합니다. 방장·부관리자에게 VIP 또는 VVIP를 요청해 주세요.",
     };
   }
   const { error } = await getSupabase().from("calendar_members").insert({

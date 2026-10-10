@@ -1,3 +1,4 @@
+import { billingGate } from "./billing-plans";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import {
@@ -592,6 +593,8 @@ export function inviteMember(calendarId: string, name: string) {
   if (cal.type === "SMALL" && cal.memberIds.length >= 4) {
     return { needsConvert: true as const, calendarId };
   }
+  const gate = billingGate(cal);
+  if (gate) return gate;
   let member = state.members.find((m) => m.name === name);
   if (!member) {
     member = { id: nid("user"), name };
@@ -646,9 +649,22 @@ export function setShowLunar(showLunar: boolean) {
   return state.settings;
 }
 
-export function setBillingPlan(billingPlan: AppState["settings"]["billingPlan"]) {
-  state = { ...state, settings: { ...state.settings, billingPlan } };
-  return state.settings;
+export function setCalendarBillingPlan(
+  calendarId: string,
+  billingPlan: AppState["settings"]["billingPlan"],
+) {
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "캘린더 없음" as const };
+  if (calendar.role !== "OWNER" && calendar.role !== "ADMIN") {
+    return { error: "이 캘린더의 방장과 부관리자만 이용권을 바꿀 수 있습니다." as const };
+  }
+  state = {
+    ...state,
+    calendars: state.calendars.map((item) =>
+      item.id === calendarId ? { ...item, billingPlan } : item,
+    ),
+  };
+  return { ok: true as const, calendar: state.calendars.find((item) => item.id === calendarId) };
 }
 
 const inviteTokens = new Map<string, string>();
@@ -677,6 +693,12 @@ export function acceptInvite(token: string) {
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
     return {
       error: "소모임은 4명까지입니다. 방장에게 동호회 전환을 요청한 뒤 다시 열어 주세요.",
+    };
+  }
+  const gate = billingGate(calendar);
+  if (gate) {
+    return {
+      error: "이 캘린더 인원에 맞는 이용권이 필요합니다. 방장·부관리자에게 VIP 또는 VVIP를 요청해 주세요.",
     };
   }
   state = {

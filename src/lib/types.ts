@@ -13,6 +13,7 @@ export type Role = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
 export type ReminderOffset = 10080 | 2880 | 1440 | 720 | 240 | 120 | 60 | 30 | 10;
 
 export type AuthProvider = "kakao" | "google" | "naver" | "apple";
+export type BillingPlanId = "seat14" | "seat100";
 
 export interface Member {
   id: string;
@@ -37,6 +38,7 @@ export interface Calendar {
   icalUrl?: string;
   shareDuesHistory?: boolean;
   memberRoles?: Record<string, Role>;
+  billingPlan?: BillingPlanId | null;
 }
 
 export type SeriesScope = "this" | "future" | "all";
@@ -129,8 +131,6 @@ export interface EventReminder {
   channel: "PUSH" | "KAKAO";
   sentAt?: string;
 }
-
-export type BillingPlanId = "seat14" | "seat100";
 
 export interface AppSettings {
   showLunar: boolean;

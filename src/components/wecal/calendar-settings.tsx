@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { InviteLinkBox } from "@/components/wecal/invite-dialog";
+import { billingPlanById, calendarPlanStatus, isBillableCalendar } from "@/lib/billing-plans";
 import {
   Sheet,
   SheetContent,
@@ -63,6 +65,26 @@ export function CalendarSettings({
                   업무 캘린더와 13명 이하 모임은 멤버도 일정을 등록하고 수정할 수 있습니다.
                 </p>
               ) : null}
+              {isBillableCalendar(calendar) ? (
+                <p className="text-xs text-muted-foreground">
+                  이용권{" "}
+                  {billingPlanById(calendarPlanStatus(calendar).current)?.name ??
+                    (calendarPlanStatus(calendar).need ? "필요" : "무료")}
+                  {isOfficerRole(calendar.role) ? (
+                    <>
+                      {" "}
+                      ·{" "}
+                      <Link href={`/billing?calendar=${calendar.id}`} className="text-[#1677FF]">
+                        이 캘린더 이용권
+                      </Link>
+                    </>
+                  ) : (
+                    " · 방장·부관리자가 이 캘린더만 결제"
+                  )}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">개인·구독 캘린더는 이용권 대상이 아닙니다.</p>
+              )}
             </div>
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4">
               {members.length === 0 ? (

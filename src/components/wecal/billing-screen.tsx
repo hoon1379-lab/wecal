@@ -1,16 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BILLING_PLANS,
+  billableMemberCount,
   billingPlanById,
+  calendarPlanStatus,
+  canManageCalendarBilling,
   formatWon,
+  isBillableCalendar,
   type BillingPlan,
 } from "@/lib/billing-plans";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
-import type { BillingPlanId } from "@/lib/types";
+import {
+  ROLE_LABEL,
+  TYPE_LABEL,
+  type AppState,
+  type BillingPlanId,
+  type Calendar,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function nextChargeLabel() {
@@ -22,30 +32,68 @@ function nextChargeLabel() {
   }).format(next);
 }
 
-export function BillingScreen({ currentPlan }: { currentPlan: BillingPlanId | null }) {
+export function BillingScreen({
+  state,
+  focusCalendarId,
+}: {
+  state: AppState;
+  focusCalendarId?: string;
+}) {
   const router = useRouter();
-  const [selectedId, setSelectedId] = useState<BillingPlanId>(currentPlan ?? "seat14");
+  const billable = useMemo(
+    () => state.calendars.filter((calendar) => isBillableCalendar(calendar)),
+    [state.calendars],
+  );
+  const skipped = state.calendars.filter((calendar) => !isBillableCalendar(calendar));
+  const focused =
+    billable.find((calendar) => calendar.id === focusCalendarId) ?? billable[0] ?? null;
+  const [calendarId, setCalendarId] = useState(focused?.id ?? "");
+  const [selectedId, setSelectedId] = useState<BillingPlanId>(
+    focused?.billingPlan ?? "seat14",
+  );
   const [step, setStep] = useState<"pick" | "review" | "done">("pick");
-  const [activePlan, setActivePlan] = useState<BillingPlanId | null>(currentPlan);
+  const [calendars, setCalendars] = useState(state.calendars);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const selected = billingPlanById(selectedId) ?? BILLING_PLANS[0];
+  const target = calendars.find((calendar) => calendar.id === calendarId) ?? focused;
+
+  function choose(calendar: Calendar, planId: BillingPlanId) {
+    setCalendarId(calendar.id);
+    setSelectedId(planId);
+    setError("");
+    setStep("review");
+  }
 
   async function confirm() {
+    if (!target) {
+      setError("이용권을 적용할 캘린더를 선택해 주세요.");
+      return;
+    }
     setSaving(true);
     setError("");
     const response = await fetch("/api/v1/billing", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan: selected.id }),
+      body: JSON.stringify({ plan: selected.id, calendarId: target.id }),
     });
-    const json = (await response.json()) as { error?: string };
+    const json = (await response.json()) as {
+      error?: string;
+      state?: AppState;
+    };
     setSaving(false);
     if (!response.ok) {
       setError(json.error ?? "이용권을 저장하지 못했습니다.");
       return;
     }
-    setActivePlan(selected.id);
+    if (json.state) setCalendars(json.state.calendars);
+    else {
+      setCalendars((current) =>
+        current.map((calendar) =>
+          calendar.id === target.id ? { ...calendar, billingPlan: selected.id } : calendar,
+        ),
+      );
+    }
     setStep("done");
     router.refresh();
   }
@@ -62,13 +110,18 @@ export function BillingScreen({ currentPlan }: { currentPlan: BillingPlanId | nu
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-10 pb-28">
         {step === "pick" ? (
           <PickStep
-            selectedId={selectedId}
-            activePlan={activePlan}
-            onSelect={setSelectedId}
+            calendars={billable.map(
+              (calendar) => calendars.find((item) => item.id === calendar.id) ?? calendar,
+            )}
+            skipped={skipped}
+            focusCalendarId={focusCalendarId}
+            onChoose={choose}
           />
         ) : null}
-        {step === "review" ? <ReviewStep plan={selected} error={error} /> : null}
-        {step === "done" ? <DoneStep plan={selected} /> : null}
+        {step === "review" && target ? (
+          <ReviewStep calendar={target} plan={selected} error={error} />
+        ) : null}
+        {step === "done" && target ? <DoneStep calendar={target} plan={selected} /> : null}
       </div>
 
       {step === "done" ? (
@@ -82,188 +135,236 @@ export function BillingScreen({ currentPlan }: { currentPlan: BillingPlanId | nu
             </Link>
           </div>
         </div>
-      ) : (
+      ) : step === "review" ? (
         <div className="sticky bottom-0 border-t border-[#dadce0] bg-white px-5 py-4">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="truncate text-sm text-[#5f6368]">{selected.name}</p>
+              <p className="truncate text-sm text-[#5f6368]">
+                {target?.name} · {selected.name}
+              </p>
               <p className="text-lg">{formatWon(selected.price)} / 월</p>
             </div>
-            {step === "pick" ? (
+            <div className="flex shrink-0 gap-2">
               <button
                 type="button"
-                className="h-12 shrink-0 rounded-full bg-[#1a73e8] px-6 text-sm font-medium text-white"
-                onClick={() => setStep("review")}
+                className="h-12 rounded-full px-4 text-sm font-medium text-[#1a73e8]"
+                onClick={() => setStep("pick")}
               >
-                계속
+                뒤로
               </button>
-            ) : (
-              <div className="flex shrink-0 gap-2">
-                <button
-                  type="button"
-                  className="h-12 rounded-full px-4 text-sm font-medium text-[#1a73e8]"
-                  onClick={() => setStep("pick")}
-                >
-                  뒤로
-                </button>
-                <button
-                  type="button"
-                  className="h-12 rounded-full bg-[#1a73e8] px-6 text-sm font-medium text-white disabled:opacity-60"
-                  disabled={saving}
-                  onClick={confirm}
-                >
-                  {saving ? "처리 중..." : `${formatWon(selected.price)} 결제하기`}
-                </button>
-              </div>
-            )}
+              <button
+                type="button"
+                className="h-12 rounded-full bg-[#1a73e8] px-6 text-sm font-medium text-white disabled:opacity-60"
+                disabled={saving || !target || !canManageCalendarBilling(target)}
+                onClick={() => void confirm()}
+              >
+                {saving ? "처리 중..." : `${formatWon(selected.price)} 결제하기`}
+              </button>
+            </div>
           </div>
         </div>
-      )}
+      ) : null}
     </main>
   );
 }
 
 function PickStep({
-  selectedId,
-  activePlan,
-  onSelect,
+  calendars,
+  skipped,
+  focusCalendarId,
+  onChoose,
 }: {
-  selectedId: BillingPlanId;
-  activePlan: BillingPlanId | null;
-  onSelect: (id: BillingPlanId) => void;
+  calendars: Calendar[];
+  skipped: Calendar[];
+  focusCalendarId?: string;
+  onChoose: (calendar: Calendar, planId: BillingPlanId) => void;
 }) {
   return (
     <section>
-      <h1 className="text-[32px] leading-tight font-normal tracking-tight">월간 이용권</h1>
+      <h1 className="text-[32px] leading-tight font-normal tracking-tight">캘린더별 이용권</h1>
       <p className="mt-3 max-w-xl text-base text-[#5f6368]">
-        14명부터는 월 4,900원, 100명부터는 월 9,900원입니다. 13명 이하는 결제 없이 그대로 씁니다.
+        이용권은 워크스페이스 전체가 아니라 캘린더마다 따로 발생합니다. 동호회마다 활동이
+        다를 수 있고, 어떤 캘린더에서는 일반 멤버일 수 있으니 방장·부관리자만 그 캘린더의
+        VIP 또는 VVIP를 켭니다.
       </p>
-      <div className="mt-5 rounded-2xl border border-[#dadce0] bg-[#f8f9fa] px-4 py-3 text-sm text-[#3c4043]">
-        <p className="font-medium text-[#202124]">전환 기준</p>
-        <ul className="mt-2 list-disc space-y-1 pl-4">
-          <li>가장 큰 모임 캘린더의 멤버 수로 요금을 정합니다. 워크스페이스 전체가 아닙니다.</li>
-          <li>개인 캘린더, iCal 구독, 보기 권한은 인원에 넣지 않습니다.</li>
-          <li>14번째 초대를 누르는 순간 결제를 안내하고, 7일 안에는 기존 일정을 그대로 둡니다.</li>
-          <li>인원이 13명 이하로 줄면 다음 결제일부터 무료로 돌아갑니다.</li>
-        </ul>
+
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        {BILLING_PLANS.map((plan) => (
+          <article key={plan.id} className="rounded-3xl border border-[#dadce0] bg-white p-6">
+            <p className="text-sm text-[#5f6368]">{plan.audience}</p>
+            <h2 className="mt-1 text-2xl font-medium tracking-tight">{plan.name}</h2>
+            <p className="mt-2 text-sm text-[#3c4043]">{plan.tagline}</p>
+            <p className="mt-5 flex items-end gap-1">
+              <span className="text-[40px] leading-none tracking-tight">{formatWon(plan.price)}</span>
+              <span className="mb-1 text-sm text-[#5f6368]">/ 월</span>
+            </p>
+            <p className="mt-6 text-xs font-medium text-[#188038]">장점</p>
+            <ul className="mt-2 space-y-1.5 text-sm">
+              {plan.pros.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </article>
+        ))}
       </div>
-      <div role="radiogroup" aria-label="월간 이용권" className="mt-8 grid gap-4 md:grid-cols-2">
-        {BILLING_PLANS.map((plan) => {
-          const selected = plan.id === selectedId;
-          return (
-            <button
-              key={plan.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onSelect(plan.id)}
-              className={cn(
-                "flex h-full flex-col rounded-3xl border bg-white p-6 text-left",
-                selected ? "border-[#1a73e8] ring-1 ring-[#1a73e8]" : "border-[#dadce0]",
-              )}
-            >
-              <span className="flex items-start justify-between gap-3">
-                <span>
-                  <span className="block text-sm text-[#5f6368]">{plan.audience}</span>
-                  <span className="mt-1 block text-lg">{plan.name}</span>
-                </span>
-                <span
-                  className={cn(
-                    "mt-1 flex size-5 shrink-0 items-center justify-center rounded-full border-2",
-                    selected ? "border-[#1a73e8]" : "border-[#80868b]",
-                  )}
-                >
-                  {selected ? <span className="size-2.5 rounded-full bg-[#1a73e8]" /> : null}
-                </span>
-              </span>
-              {activePlan === plan.id ? (
-                <span className="mt-3 w-fit rounded-full bg-[#e8f0fe] px-2.5 py-1 text-xs font-medium text-[#1967d2]">
-                  현재 이용권
-                </span>
-              ) : null}
-              <span className="mt-6 flex items-end gap-1">
-                <span className="text-[40px] leading-none tracking-tight">{formatWon(plan.price)}</span>
-                <span className="mb-1 text-sm text-[#5f6368]">/ 월</span>
-              </span>
-              <span className="mt-6 grid gap-4 text-sm sm:grid-cols-2 md:grid-cols-1">
-                <span>
-                  <span className="block text-xs font-medium text-[#188038]">장점</span>
-                  <span className="mt-2 block space-y-1.5">
-                    {plan.pros.map((item) => (
-                      <span key={item} className="block text-[#202124]">
-                        {item}
-                      </span>
-                    ))}
-                  </span>
-                </span>
-                <span>
-                  <span className="block text-xs font-medium text-[#5f6368]">단점</span>
-                  <span className="mt-2 block space-y-1.5">
-                    {plan.cons.map((item) => (
-                      <span key={item} className="block text-[#5f6368]">
-                        {item}
-                      </span>
-                    ))}
-                  </span>
-                </span>
-              </span>
-            </button>
-          );
-        })}
+
+      <h2 className="mt-12 text-xl font-medium">내 캘린더</h2>
+      <p className="mt-2 text-sm text-[#5f6368]">
+        13명 이하는 무료입니다. 14번째 초대부터는 그 캘린더에 VIP가, 100명부터는 VVIP가
+        필요합니다.
+      </p>
+      <div className="mt-5 space-y-3">
+        {calendars.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-[#dadce0] p-5 text-sm text-[#5f6368]">
+            이용권 대상 캘린더가 없습니다. 개인·구독 캘린더는 결제하지 않습니다.
+          </p>
+        ) : (
+          calendars.map((calendar) => (
+            <CalendarBillingCard
+              key={calendar.id}
+              calendar={calendar}
+              focused={calendar.id === focusCalendarId}
+              onChoose={onChoose}
+            />
+          ))
+        )}
       </div>
+
+      {skipped.length ? (
+        <p className="mt-6 text-xs text-[#5f6368]">
+          이용권 대상 아님: {skipped.map((calendar) => calendar.name).join(" · ")}
+        </p>
+      ) : null}
     </section>
   );
 }
 
-function ReviewStep({ plan, error }: { plan: BillingPlan; error: string }) {
+function CalendarBillingCard({
+  calendar,
+  focused,
+  onChoose,
+}: {
+  calendar: Calendar;
+  focused?: boolean;
+  onChoose: (calendar: Calendar, planId: BillingPlanId) => void;
+}) {
+  const status = calendarPlanStatus(calendar);
+  const officer = canManageCalendarBilling(calendar);
+  const current = billingPlanById(status.current);
+  const need = billingPlanById(status.need);
+  const seats = status.seats || billableMemberCount(calendar);
+
+  return (
+    <article
+      className={cn(
+        "rounded-2xl border bg-white p-4",
+        focused ? "border-[#1a73e8] ring-1 ring-[#1a73e8]" : "border-[#dadce0]",
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="size-2.5 rounded-full" style={{ background: calendar.color }} />
+            <p className="truncate font-medium">{calendar.name}</p>
+          </div>
+          <p className="mt-1 text-xs text-[#5f6368]">
+            {TYPE_LABEL[calendar.type]} · 내 권한 {ROLE_LABEL[calendar.role]} · 유료 정원 {seats}명
+          </p>
+        </div>
+        <span
+          className={cn(
+            "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium",
+            current
+              ? "bg-[#e8f0fe] text-[#1967d2]"
+              : status.need
+                ? "bg-[#fce8e6] text-[#c5221f]"
+                : "bg-[#e6f4ea] text-[#137333]",
+          )}
+        >
+          {current ? `${current.name} 이용 중` : status.need ? `${need?.name} 필요` : "무료"}
+        </span>
+      </div>
+      {officer ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {BILLING_PLANS.map((plan) => (
+            <button
+              key={plan.id}
+              type="button"
+              onClick={() => onChoose(calendar, plan.id)}
+              className={cn(
+                "h-10 rounded-full border text-sm font-medium",
+                calendar.billingPlan === plan.id
+                  ? "border-[#1a73e8] bg-[#e8f0fe] text-[#1967d2]"
+                  : "border-[#dadce0] bg-white text-[#202124]",
+              )}
+            >
+              {plan.name} {formatWon(plan.price)}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 text-sm text-[#5f6368]">
+          이 캘린더에서는 {ROLE_LABEL[calendar.role]}입니다. 이용권은 방장·부관리자가 이
+          캘린더에만 결제합니다. 일반 멤버는 요금이 나가지 않습니다.
+        </p>
+      )}
+    </article>
+  );
+}
+
+function ReviewStep({
+  calendar,
+  plan,
+  error,
+}: {
+  calendar: Calendar;
+  plan: BillingPlan;
+  error: string;
+}) {
   return (
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name}은 매월 같은 날에 {formatWon(plan.price)}이 청구됩니다.
+        {plan.name}은 「{calendar.name}」 캘린더에만 적용됩니다. 다른 모임 캘린더는 각자
+        따로 고릅니다.
       </p>
       <dl className="mt-8 divide-y divide-[#dadce0] border-y border-[#dadce0] text-sm">
+        <Row label="캘린더" value={calendar.name} />
+        <Row label="내 권한" value={ROLE_LABEL[calendar.role]} />
         <Row label="이용권" value={plan.name} />
         <Row label="대상" value={plan.audience} />
         <Row label="결제 주기" value="매월" />
         <Row label="다음 결제일" value={nextChargeLabel()} />
         <Row label="금액" value={`${formatWon(plan.price)} / 월`} />
       </dl>
-      <div className="mt-8 grid gap-6 sm:grid-cols-2">
-        <div>
-          <p className="text-xs font-medium text-[#188038]">장점</p>
-          <ul className="mt-2 space-y-1.5 text-sm">
-            {plan.pros.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <p className="text-xs font-medium text-[#5f6368]">단점</p>
-          <ul className="mt-2 space-y-1.5 text-sm text-[#5f6368]">
-            {plan.cons.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
+      <div className="mt-8">
+        <p className="text-xs font-medium text-[#188038]">장점</p>
+        <ul className="mt-2 space-y-1.5 text-sm">
+          {plan.pros.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
       </div>
       <p className="mt-8 text-xs leading-5 text-[#5f6368]">
-        카드 청구는 결제 대행을 연결한 뒤 이 금액으로 시작됩니다. 그 전까지는 고른 이용권만 저장됩니다.
+        카드 청구는 결제 대행을 연결한 뒤 이 금액으로 시작됩니다. 그 전까지는 고른 이용권만
+        이 캘린더에 저장됩니다.
       </p>
       {error ? <p className="mt-3 text-sm text-[#d93025]">{error}</p> : null}
     </section>
   );
 }
 
-function DoneStep({ plan }: { plan: BillingPlan }) {
+function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan }) {
   return (
     <section className="pt-8">
       <span className="flex size-12 items-center justify-center rounded-full bg-[#e8f0fe] text-xl text-[#1a73e8]">
         ✓
       </span>
-      <h1 className="mt-6 text-[32px] leading-tight font-normal tracking-tight">이용권을 선택했습니다</h1>
+      <h1 className="mt-6 text-[32px] leading-tight font-normal tracking-tight">
+        {calendar.name}에 {plan.name}을 적용했습니다
+      </h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name} · {formatWon(plan.price)} / 월 · {plan.audience}
+        {plan.name} · {formatWon(plan.price)} / 월 · 이 캘린더 전용
       </p>
     </section>
   );

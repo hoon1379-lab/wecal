@@ -6,10 +6,15 @@ import { readSessionToken } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function BillingPage() {
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ calendar?: string }>;
+}) {
   const token = await readSessionToken();
   const account = token ? await findAccountByToken(token) : null;
   if (!account) return <SignupScreen returnTo="/billing" />;
+  const { calendar } = await searchParams;
   const state = await getAppState();
-  return <BillingScreen currentPlan={state.settings.billingPlan} />;
+  return <BillingScreen state={state} focusCalendarId={calendar} />;
 }

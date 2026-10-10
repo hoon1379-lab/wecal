@@ -1,36 +1,42 @@
-import type { BillingPlanId, Calendar } from "./types";
+import { isOfficerRole, type BillingPlanId, type Calendar } from "./types";
 
 export interface BillingPlan {
   id: BillingPlanId;
   name: string;
   price: number;
   audience: string;
+  tagline: string;
   pros: string[];
-  cons: string[];
 }
 
 export const BILLING_PLANS: readonly BillingPlan[] = [
   {
     id: "seat14",
-    name: "14인 이용권",
+    name: "VIP",
     price: 4900,
-    audience: "14명부터 99명",
+    audience: "14~99명 모임",
+    tagline: "이 캘린더만 켜는 기본 유료 이용권",
     pros: [
-      "동호회와 계모임에 부담이 적은 월 요금",
-      "회비, 참석 투표, 초대 링크를 그대로 사용",
+      "이 캘린더에만 적용됩니다. 다른 동호회·계모임 요금과 섞이지 않습니다.",
+      "14명부터 99명까지 초대할 수 있습니다.",
+      "회비, 참석 투표, 초대 링크를 그대로 씁니다.",
+      "일반 멤버는 결제하지 않습니다. 방장·부관리자만 이 캘린더 이용권을 켭니다.",
+      "인원이 13명 이하로 줄면 다음 달부터 이 캘린더는 무료로 돌아갑니다.",
     ],
-    cons: ["한 캘린더에 99명까지", "100명이 넘으면 자리를 늘릴 수 없음"],
   },
   {
     id: "seat100",
-    name: "100인 이용권",
+    name: "VVIP",
     price: 9900,
-    audience: "100명 이상",
+    audience: "100명 이상 대형 모임",
+    tagline: "큰 동호회·연합 모임을 한 캘린더에서 운영",
     pros: [
-      "큰 모임도 한 캘린더에서 운영",
-      "100명으로 나누면 한 사람당 요금이 더 낮음",
+      "VIP의 모든 장점을 포함합니다.",
+      "100명 이상도 이 캘린더 하나로 운영합니다.",
+      "인원이 많을수록 1인당 요금이 VIP보다 낮아집니다.",
+      "러닝 크루와 계모임처럼 활동이 다른 캘린더는 각자 따로 고를 수 있습니다.",
+      "일반 멤버는 결제하지 않고, 그 캘린더 운영진만 VVIP를 켭니다.",
     ],
-    cons: ["월 요금이 4,900원보다 높음", "인원이 적은 모임에는 정원이 많이 남음"],
   },
 ];
 
@@ -38,17 +44,14 @@ export function billingPlanById(id: string | null | undefined) {
   return BILLING_PLANS.find((plan) => plan.id === id) ?? null;
 }
 
-/** 개인·구독·보기 권한은 유료 정원에서 빼 본다. */
-export function billableMemberCount(calendar: Calendar) {
-  if (calendar.type === "PERSONAL" || calendar.type === "ICAL" || calendar.isIcal) {
-    return 0;
-  }
-  return calendar.memberIds.filter((id) => calendar.memberRoles?.[id] !== "VIEWER").length;
+export function isBillableCalendar(calendar: Calendar) {
+  return calendar.type !== "PERSONAL" && calendar.type !== "ICAL" && !calendar.isIcal;
 }
 
-/** 워크스페이스 요금은 가장 큰 모임 캘린더의 유료 정원으로 정한다. */
-export function workspaceBillableSeats(calendars: Calendar[]) {
-  return calendars.reduce((max, calendar) => Math.max(max, billableMemberCount(calendar)), 0);
+/** 개인·구독·보기 권한은 유료 정원에서 빼 본다. */
+export function billableMemberCount(calendar: Calendar) {
+  if (!isBillableCalendar(calendar)) return 0;
+  return calendar.memberIds.filter((id) => calendar.memberRoles?.[id] !== "VIEWER").length;
 }
 
 export function requiredPlanForSeats(seats: number): BillingPlanId | null {
@@ -57,6 +60,43 @@ export function requiredPlanForSeats(seats: number): BillingPlanId | null {
   return "seat100";
 }
 
+export function planCovers(
+  have: BillingPlanId | null | undefined,
+  need: BillingPlanId | null,
+) {
+  if (!need) return true;
+  if (!have) return false;
+  if (need === "seat14") return have === "seat14" || have === "seat100";
+  return have === "seat100";
+}
+
+export function calendarPlanStatus(calendar: Calendar) {
+  const seats = billableMemberCount(calendar);
+  const need = requiredPlanForSeats(seats);
+  const covered = planCovers(calendar.billingPlan, need);
+  return { seats, need, covered, current: calendar.billingPlan ?? null };
+}
+
+export function billingGate(calendar: Calendar, extraMembers = 1) {
+  if (!isBillableCalendar(calendar)) return null;
+  const nextSeats = billableMemberCount(calendar) + extraMembers;
+  const need = requiredPlanForSeats(nextSeats);
+  if (planCovers(calendar.billingPlan, need)) return null;
+  return {
+    needsBilling: true as const,
+    calendarId: calendar.id,
+    requiredPlan: need,
+  };
+}
+
+export function canManageCalendarBilling(calendar: Calendar) {
+  return isBillableCalendar(calendar) && isOfficerRole(calendar.role);
+}
+
 export function formatWon(amount: number) {
   return `${new Intl.NumberFormat("ko-KR").format(amount)}원`;
+}
+
+export function workspaceBillableSeats(calendars: Calendar[]) {
+  return calendars.reduce((max, calendar) => Math.max(max, billableMemberCount(calendar)), 0);
 }
