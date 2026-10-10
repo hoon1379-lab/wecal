@@ -311,24 +311,13 @@ export function EventDetail({
           ) : null}
 
           {canEdit && !editing ? (
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                className="h-9 w-full touch-manipulation rounded-lg border border-input bg-white text-sm font-semibold"
-                onClick={() => setEditing(true)}
-              >
-                일정 수정하기
-              </button>
-              {canDelete ? (
-                <button
-                  type="button"
-                  className="h-9 w-full touch-manipulation rounded-lg bg-red-600 text-sm font-semibold text-white"
-                  onClick={() => setDeleteAsk(true)}
-                >
-                  일정 삭제하기
-                </button>
-              ) : null}
-            </div>
+            <button
+              type="button"
+              className="h-9 w-full touch-manipulation rounded-lg border border-input bg-white text-sm font-semibold"
+              onClick={() => setEditing(true)}
+            >
+              일정 수정하기
+            </button>
           ) : null}
           {canEdit && editing ? (
             <EventEditForm
@@ -431,7 +420,7 @@ export function EventDetail({
                 <button
                   type="button"
                   disabled={deleting}
-                  className="h-11 w-full rounded-lg bg-red-600 text-sm font-semibold text-white disabled:opacity-70"
+                  className="h-9 w-full rounded-lg bg-red-600 text-sm font-semibold text-white disabled:opacity-70"
                   onClick={() => setDeleteAsk(true)}
                 >
                   {deleting ? "삭제 중..." : "일정 삭제하기"}

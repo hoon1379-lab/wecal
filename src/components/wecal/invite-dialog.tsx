@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppPopup, AppPopupFooter } from "@/components/wecal/app-popup";
+import { shareInviteGeneric, shareInviteToKakao } from "@/lib/kakao-share";
 import type { Calendar } from "@/lib/types";
 
 export { InviteLinkBox };
@@ -150,28 +151,30 @@ function InviteLinkBox({ calendar }: { calendar: Calendar }) {
       window.location.href = `mailto:?subject=${subject}&body=${encodeURIComponent(message)}`;
       return;
     }
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: `WeCal 초대: ${calendar.name}`,
-          text: message,
-          url,
-        });
-        return;
-      } catch (shareError) {
-        if (shareError instanceof Error && shareError.name === "AbortError") return;
-      }
+    if (channel === "kakao") {
+      const result = await shareInviteToKakao({
+        calendarName: calendar.name,
+        url,
+        message,
+      });
+      if (result === "kakao" || result === "sheet" || result === "abort") return;
+      const ok = await copyText(message);
+      if (ok) toast.success("카카오톡이 바로 열리지 않아 초대 문구를 복사했습니다. 카카오톡에 붙여 넣으세요.");
+      else toast.error("카카오톡으로 공유하지 못했습니다.");
+      return;
     }
+    const result = await shareInviteGeneric({
+      calendarName: calendar.name,
+      url,
+      message,
+    });
+    if (result === "sheet" || result === "abort") return;
     const ok = await copyText(message);
     if (!ok) {
       toast.error("공유하지 못했습니다.");
       return;
     }
-    toast.success(
-      channel === "kakao"
-        ? "카카오톡으로 바로 열 수 없어 초대 문구를 복사했습니다. 카카오톡에 붙여 넣으세요."
-        : "이 브라우저에서는 공유 시트를 열 수 없어 초대 문구를 복사했습니다.",
-    );
+    toast.success("이 브라우저에서는 공유 시트를 열 수 없어 초대 문구를 복사했습니다.");
   }
 
   return (
@@ -203,11 +206,20 @@ function InviteLinkBox({ calendar }: { calendar: Calendar }) {
           바로 공유하기
         </Button>
       </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        휴대폰에서 카카오톡을 누르면 공유 창이 열립니다. 데스크톱에서는 링크를 복사해 카카오톡에
+        붙여 넣습니다.
+      </p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("sms")}>
           문자
         </Button>
-        <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("kakao")}>
+        <Button
+          type="button"
+          className="bg-[#FEE500] text-[#191919] hover:bg-[#FEE500]/90"
+          disabled={!url}
+          onClick={() => void shareChannel("kakao")}
+        >
           카카오톡
         </Button>
         <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("mail")}>
