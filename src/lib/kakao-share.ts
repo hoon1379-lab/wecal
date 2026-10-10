@@ -1,8 +1,23 @@
+import { kakaoJsKey } from "./kakao-oauth";
+
 const KAKAO_SDK = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.5/kakao.min.js";
+
+type KakaoAuthResult = {
+  access_token?: string;
+};
 
 type KakaoSdk = {
   isInitialized: () => boolean;
   init: (key: string) => void;
+  Auth: {
+    login: (options: {
+      scope?: string;
+      throughTalk?: boolean;
+      success: (auth: KakaoAuthResult) => void;
+      fail: (error: { error?: string; error_description?: string }) => void;
+    }) => void;
+    setAccessToken: (token: string) => void;
+  };
   Share: {
     sendDefault: (options: {
       objectType: "feed";
@@ -26,9 +41,7 @@ declare global {
   }
 }
 
-export function kakaoJsKey() {
-  return process.env.NEXT_PUBLIC_KAKAO_JS_KEY?.trim() || "";
-}
+export { kakaoJsKey };
 
 async function ensureKakao(key: string) {
   if (window.Kakao?.isInitialized()) return;
@@ -53,14 +66,45 @@ async function ensureKakao(key: string) {
   if (window.Kakao && !window.Kakao.isInitialized()) window.Kakao.init(key);
 }
 
+export async function loginWithKakaoSdk() {
+  const key = kakaoJsKey();
+  if (!key) return { status: "missing-key" as const };
+  await ensureKakao(key);
+  const auth = await new Promise<KakaoAuthResult>((resolve, reject) => {
+    if (!window.Kakao?.Auth) {
+      reject(new Error("kakao-auth"));
+      return;
+    }
+    window.Kakao.Auth.login({
+      scope: "profile_nickname,talk_message",
+      throughTalk: true,
+      success: resolve,
+      fail: (error) => reject(new Error(error.error_description || error.error || "kakao-login")),
+    });
+  });
+  if (!auth.access_token) return { status: "denied" as const };
+  const linked = await fetch("/api/v1/auth/kakao/link", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ accessToken: auth.access_token }),
+  });
+  if (!linked.ok) return { status: "denied" as const };
+  return { status: "ok" as const, accessToken: auth.access_token };
+}
+
 export async function shareInviteToKakao(input: {
   calendarName: string;
   url: string;
   message: string;
+  authenticated?: boolean;
 }) {
   const key = kakaoJsKey();
   if (key) {
     try {
+      if (!input.authenticated) {
+        const login = await loginWithKakaoSdk();
+        if (login.status !== "ok") return login.status === "missing-key" ? ("copy" as const) : login.status;
+      }
       await ensureKakao(key);
       window.Kakao?.Share.sendDefault({
         objectType: "feed",

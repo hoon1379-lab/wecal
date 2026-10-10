@@ -118,7 +118,7 @@ export function CalendarSettings({
               )}
             </div>
             <div className="space-y-3 p-4">
-              <InviteLinkBox calendar={calendar} />
+              <InviteLinkBox calendar={calendar} kakao={state.kakao} />
               <Button
                 className="w-full"
                 variant="outline"

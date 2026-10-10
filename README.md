@@ -32,6 +32,15 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
+카카오톡 초대는 카카오 계정 인증 후에 보냅니다. 카카오 개발자 앱의 JavaScript 키와 REST API 키를 넣으면 카카오 로그인과 초대 카드가 열립니다. 키가 없으면 로컬에서 이름 인증으로 연결합니다.
+
+```bash
+NEXT_PUBLIC_KAKAO_JS_KEY=...
+KAKAO_REST_API_KEY=...
+KAKAO_CLIENT_SECRET=...
+KAKAO_REDIRECT_URI=http://127.0.0.1:43123/api/v1/auth/kakao/callback
+```
+
 DB 스키마와 seed는 `supabase/migrations/`에 있습니다. `workspaces`, `members`, `calendars`, `calendar_members`, `events`, `poll_responses`, `dues_records`, `notifications`, `workspace_settings`를 사용하며 모든 공개 테이블에 RLS가 적용됩니다.
 
 현재 MVP는 인증 없는 데모 워크스페이스 정책입니다. 실제 사용자 출시 전에는 Supabase Auth와 캘린더 멤버십 기반 정책으로 교체해야 합니다.
@@ -51,7 +60,7 @@ DB 스키마와 seed는 `supabase/migrations/`에 있습니다. `workspaces`, `m
 - 재투표 취소. 일정 수정 권한이 있으면 삭제 버튼도 같이 보인다 (`DELETE /api/v1/events/{id}`)
 - 업무·개인 캘린더와 멤버 13명 이하 일반 캘린더는 멤버도 일정 등록·수정·삭제
 - 이용권은 캘린더별: 「내가 방장/부방장이다!」 4,900원(14–99명), 「내가 회장 부회장이다!」 9,900원(100명 이상). 운영진만 그 캘린더를 결제하고 일반 멤버는 요금이 없다
-- 초대 창과 캘린더 설정에서 링크 복사하기·바로 공유하기(문자/카카오톡/이메일/다른 앱)
+- 초대 창과 캘린더 설정에서 링크 복사하기·바로 공유하기(문자/카카오톡/이메일/다른 앱). 카카오톡 초대는 카카오 계정 인증 후 보낸다.
 - 모바일에서는 일정·초대·등록 창이 하단 시트로 열려 삭제·공유 버튼이 탭 바에 가리지 않는다
 - 다른 멤버의 일정 변경을 바로 반영하고, 같은 일정 동시 저장은 최신본을 살림
 

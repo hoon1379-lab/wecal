@@ -22,7 +22,7 @@ export async function findAccountByToken(token: string) {
   if (!token || !isSupabaseConfigured()) return null;
   const { data, error } = await getSupabase()
     .from("accounts")
-    .select("member_id,display_name,provider")
+    .select("member_id,display_name,provider,kakao_id")
     .eq("session_token", token)
     .maybeSingle();
   assertNoError(error, "세션 조회 실패");
@@ -31,7 +31,39 @@ export async function findAccountByToken(token: string) {
     memberId: data.member_id as string,
     name: data.display_name as string,
     provider: data.provider as AuthProvider,
+    kakaoAuthenticated: Boolean(data.kakao_id),
   };
+}
+
+export async function joinSharedCalendars(memberId: string) {
+  if (!isSupabaseConfigured()) return;
+  const supabase = getSupabase();
+  const workspaceId = await getWorkspaceId();
+  const { data: calendars, error } = await supabase
+    .from("calendars")
+    .select("id,type,is_ical,can_write")
+    .eq("workspace_id", workspaceId);
+  assertNoError(error, "공유 캘린더 조회 실패");
+  const shared = (calendars ?? []).filter(
+    (calendar) => calendar.type !== "PERSONAL" && !calendar.is_ical,
+  );
+  if (shared.length === 0) return;
+  const { data: existing, error: existingError } = await supabase
+    .from("calendar_members")
+    .select("calendar_id")
+    .eq("member_id", memberId);
+  assertNoError(existingError, "캘린더 멤버 조회 실패");
+  const have = new Set((existing ?? []).map((row) => row.calendar_id));
+  const rows = shared
+    .filter((calendar) => !have.has(calendar.id))
+    .map((calendar) => ({
+      calendar_id: calendar.id,
+      member_id: memberId,
+      role: calendar.can_write === false ? "VIEWER" : "MEMBER",
+    }));
+  if (rows.length === 0) return;
+  const { error: insertError } = await supabase.from("calendar_members").insert(rows);
+  assertNoError(insertError, "공유 캘린더 참여 실패");
 }
 
 export async function signUpAccount(provider: string, rawName: string) {
@@ -57,6 +89,7 @@ export async function signUpAccount(provider: string, rawName: string) {
     .maybeSingle();
   assertNoError(findError, "계정 조회 실패");
   if (existing) {
+    await joinSharedCalendars(existing.member_id as string);
     return {
       token: existing.session_token as string,
       memberId: existing.member_id as string,
@@ -82,6 +115,7 @@ export async function signUpAccount(provider: string, rawName: string) {
       .maybeSingle();
     assertNoError(linked.error, "계정 조회 실패");
     if (linked.data) {
+      await joinSharedCalendars(memberId);
       return {
         token: linked.data.session_token as string,
         memberId,
@@ -110,5 +144,86 @@ export async function signUpAccount(provider: string, rawName: string) {
     session_token: token,
   });
   assertNoError(error, "계정 저장 실패");
+  await joinSharedCalendars(memberId);
   return { token, memberId, name, provider: provider as AuthProvider };
+}
+
+export async function linkKakaoAccount(input: {
+  kakaoId: string;
+  name: string;
+  accessToken: string;
+  refreshToken?: string;
+  currentToken?: string | null;
+}) {
+  if (!isSupabaseConfigured()) {
+    return { error: "카카오 인증 저장소를 사용할 수 없습니다." };
+  }
+  const supabase = getSupabase();
+  const workspaceId = await getWorkspaceId();
+  const now = new Date().toISOString();
+  const { data: byKakao, error: kakaoError } = await supabase
+    .from("accounts")
+    .select("member_id,display_name,provider,session_token")
+    .eq("workspace_id", workspaceId)
+    .eq("kakao_id", input.kakaoId)
+    .maybeSingle();
+  assertNoError(kakaoError, "카카오 계정 조회 실패");
+
+  if (byKakao) {
+    const { error } = await supabase
+      .from("accounts")
+      .update({
+        kakao_access_token: input.accessToken,
+        kakao_refresh_token: input.refreshToken ?? null,
+        kakao_authenticated_at: now,
+        provider: "kakao",
+      })
+      .eq("kakao_id", input.kakaoId);
+    assertNoError(error, "카카오 계정 갱신 실패");
+    await joinSharedCalendars(byKakao.member_id as string);
+    return {
+      token: byKakao.session_token as string,
+      memberId: byKakao.member_id as string,
+      name: byKakao.display_name as string,
+      provider: "kakao" as const,
+    };
+  }
+
+  if (input.currentToken) {
+    const current = await findAccountByToken(input.currentToken);
+    if (current) {
+      const { error } = await supabase
+        .from("accounts")
+        .update({
+          kakao_id: input.kakaoId,
+          kakao_access_token: input.accessToken,
+          kakao_refresh_token: input.refreshToken ?? null,
+          kakao_authenticated_at: now,
+          provider: "kakao",
+        })
+        .eq("member_id", current.memberId);
+      assertNoError(error, "카카오 계정 연결 실패");
+      await joinSharedCalendars(current.memberId);
+      return {
+        token: input.currentToken,
+        memberId: current.memberId,
+        name: current.name,
+        provider: "kakao" as const,
+      };
+    }
+  }
+
+  const created = await signUpAccount("kakao", input.name);
+  if ("error" in created) return created;
+  const { error } = await supabase
+    .from("accounts")
+    .update({
+      kakao_id: input.kakaoId,
+      kakao_access_token: input.accessToken,
+      kakao_refresh_token: input.refreshToken ?? null,
+      kakao_authenticated_at: now,
+    })
+    .eq("session_token", created.token);
+  assertNoError(error, "카카오 계정 저장 실패");
+  return created;
 }

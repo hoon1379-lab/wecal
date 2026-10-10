@@ -6,16 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppPopup, AppPopupFooter } from "@/components/wecal/app-popup";
+import { CalendarChipList } from "@/components/wecal/calendar-chips";
 import { shareInviteGeneric, shareInviteToKakao } from "@/lib/kakao-share";
-import type { Calendar } from "@/lib/types";
-
-export { InviteLinkBox };
+import { canInviteToCalendar, type Calendar, type KakaoAuthState } from "@/lib/types";
 
 export function InviteDialog({
   open,
   calendars,
   calendarId,
   inviteName,
+  kakao,
   onCalendarId,
   onInviteName,
   onClose,
@@ -25,41 +25,48 @@ export function InviteDialog({
   calendars: Calendar[];
   calendarId: string;
   inviteName: string;
+  kakao: KakaoAuthState;
   onCalendarId: (id: string) => void;
   onInviteName: (name: string) => void;
   onClose: () => void;
   onInviteByName: () => void;
 }) {
-  const resolvedId = calendarId || calendars[0]?.id || "";
+  const resolvedId = calendarId || calendars.find((item) => canInviteToCalendar(item))?.id || "";
   const calendar = calendars.find((item) => item.id === resolvedId);
 
   return (
-    <AppPopup open={open} labelledBy="invite-title" onClose={onClose}>
+    <AppPopup open={open} labelledBy="invite-title" onClose={onClose} size="wide">
       <div className="shrink-0 border-b px-3 py-2.5">
         <h2 id="invite-title" className="font-semibold">
           멤버 초대
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          링크를 복사하거나 바로 공유하면 받은 사람이 이 캘린더에 들어옵니다.
+          초대할 캘린더를 고른 뒤 링크를 복사하거나 카카오톡으로 바로 보냅니다.
         </p>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
         <div>
-          <Label>캘린더</Label>
-          <select
-            className="mt-1 h-9 w-full rounded-md border bg-white px-2 text-sm"
-            value={resolvedId}
-            onChange={(event) => onCalendarId(event.target.value)}
-          >
-            {calendars.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+          <Label className="mb-1.5 block text-sm">초대할 캘린더</Label>
+          <p className="mb-2 text-xs text-muted-foreground">
+            칩을 눌러 어떤 캘린더로 초대할지 고릅니다. 보기 전용과 iCal은 대상이 아닙니다.
+          </p>
+          <CalendarChipList
+            calendars={calendars.map((item) => ({
+              calendar: item,
+              enabled: canInviteToCalendar(item),
+              hint:
+                item.isIcal || item.type === "ICAL"
+                  ? "구독"
+                  : item.role === "VIEWER"
+                    ? "보기"
+                    : undefined,
+            }))}
+            selected={resolvedId ? [resolvedId] : []}
+            onToggle={(id) => onCalendarId(id)}
+          />
         </div>
-        {calendar ? (
-          <InviteLinkBox key={calendar.id} calendar={calendar} />
+        {calendar && canInviteToCalendar(calendar) ? (
+          <InviteLinkBox key={calendar.id} calendar={calendar} kakao={kakao} />
         ) : (
           <p className="text-xs text-red-600">초대할 캘린더를 먼저 선택해 주세요.</p>
         )}
@@ -91,7 +98,7 @@ export function InviteDialog({
   );
 }
 
-function InviteLinkBox({ calendar }: { calendar: Calendar }) {
+export function InviteLinkBox({ calendar, kakao }: { calendar: Calendar; kakao?: KakaoAuthState }) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const message = `WeCal에서 「${calendar.name}」 캘린더에 초대합니다.\n${url}`;
@@ -152,10 +159,15 @@ function InviteLinkBox({ calendar }: { calendar: Calendar }) {
       return;
     }
     if (channel === "kakao") {
+      if (!kakao?.authenticated) {
+        window.location.href = `/api/v1/auth/kakao/start?returnTo=${encodeURIComponent("/?invite=1")}`;
+        return;
+      }
       const result = await shareInviteToKakao({
         calendarName: calendar.name,
         url,
         message,
+        authenticated: kakao.authenticated,
       });
       if (result === "kakao" || result === "sheet" || result === "abort") return;
       const ok = await copyText(message);
@@ -207,8 +219,9 @@ function InviteLinkBox({ calendar }: { calendar: Calendar }) {
         </Button>
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">
-        휴대폰에서 카카오톡을 누르면 공유 창이 열립니다. 데스크톱에서는 링크를 복사해 카카오톡에
-        붙여 넣습니다.
+        {kakao?.authenticated
+          ? "카카오 인증이 되어 있습니다. 카카오톡을 누르면 초대 카드가 열립니다."
+          : "카카오톡 초대는 카카오 계정 인증 후에 보낼 수 있습니다."}
       </p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("sms")}>
@@ -220,7 +233,7 @@ function InviteLinkBox({ calendar }: { calendar: Calendar }) {
           disabled={!url}
           onClick={() => void shareChannel("kakao")}
         >
-          카카오톡
+          {kakao?.authenticated ? "카카오톡" : "카카오 인증 후 보내기"}
         </Button>
         <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("mail")}>
           이메일

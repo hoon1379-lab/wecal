@@ -402,6 +402,11 @@ function seed(): AppState {
     ],
     improvements: [],
     settings: { showLunar: true, billingPlan: null },
+    kakao: {
+      jsConfigured: false,
+      restConfigured: false,
+      authenticated: false,
+    },
   };
 }
 

@@ -23,13 +23,13 @@ import {
   weekdayIndex,
   type SolarFrequency,
 } from "@/lib/korean-calendar";
+import { CalendarChipList } from "@/components/wecal/calendar-chips";
 import {
   canCreateCalendarEvents,
   REMINDER_OPTIONS,
   WORK_TYPE_LABEL,
   type AppState,
   type BulkCreateResponse,
-  type Calendar,
   type ReminderOffset,
   type WorkType,
 } from "@/lib/types";
@@ -54,20 +54,18 @@ export function EventModal({
   onCreated: (state: AppState, result: BulkCreateResponse) => void;
 }) {
   const writable = writableCalendars(state);
-  const ownedCalendars = [...state.calendars]
-    .filter((calendar) => calendar.memberIds.includes(state.currentUserId))
-    .sort((a, b) => {
-      if (a.id === activeCalendarId) return -1;
-      if (b.id === activeCalendarId) return 1;
-      const aWrite = canCreateCalendarEvents(a) ? 0 : 1;
-      const bWrite = canCreateCalendarEvents(b) ? 0 : 1;
-      if (aWrite !== bWrite) return aWrite - bWrite;
-      return a.name.localeCompare(b.name, "ko");
-    });
+  const listedCalendars = [...state.calendars].sort((a, b) => {
+    if (a.id === activeCalendarId) return -1;
+    if (b.id === activeCalendarId) return 1;
+    const aWrite = canCreateCalendarEvents(a) ? 0 : 1;
+    const bWrite = canCreateCalendarEvents(b) ? 0 : 1;
+    if (aWrite !== bWrite) return aWrite - bWrite;
+    return a.name.localeCompare(b.name, "ko");
+  });
 
   const defaultChecked = () => {
     if (activeCalendarId === ALL_ID) return [];
-    const current = ownedCalendars.find((calendar) => calendar.id === activeCalendarId);
+    const current = listedCalendars.find((calendar) => calendar.id === activeCalendarId);
     if (current && canCreateCalendarEvents(current)) return [current.id];
     return [];
   };
@@ -311,25 +309,29 @@ export function EventModal({
             <p className="mb-2 text-xs text-muted-foreground">
               칩을 눌러 여러 캘린더를 고르고, 다시 누르면 빠집니다.
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {ownedCalendars
-                .filter((cal) => canCreateCalendarEvents(cal))
-                .map((cal) => (
-                  <CalendarCheck
-                    key={cal.id}
-                    calendar={cal}
-                    checked={selected.includes(cal.id)}
-                    onChange={() => toggleCal(cal.id)}
-                  />
-                ))}
-              <button
-                type="button"
-                disabled
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed px-2.5 text-xs text-muted-foreground"
-              >
-                ⭐ 전체 요약 (조회 전용)
-              </button>
-            </div>
+            <CalendarChipList
+              calendars={listedCalendars.map((calendar) => ({
+                calendar,
+                enabled: canCreateCalendarEvents(calendar),
+                hint:
+                  calendar.isIcal || calendar.type === "ICAL"
+                    ? "구독"
+                    : calendar.role === "VIEWER"
+                      ? "보기"
+                      : undefined,
+              }))}
+              selected={selected}
+              onToggle={toggleCal}
+              extra={
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed px-2.5 text-xs text-muted-foreground"
+                >
+                  ⭐ 전체 요약 (조회 전용)
+                </button>
+              }
+            />
             <p className="mt-2 text-xs text-muted-foreground">
               선택됨:{" "}
               {selectedCals.length
@@ -825,46 +827,6 @@ export function EventModal({
           </div>
         </AppPopupFooter>
     </AppPopup>
-  );
-}
-
-function CalendarCheck({
-  calendar,
-  checked,
-  onChange,
-}: {
-  calendar: Calendar;
-  checked: boolean;
-  onChange: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={checked}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onChange();
-      }}
-      className={cn(
-        "inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-full border bg-white px-2.5 text-xs font-medium",
-        checked
-          ? "border-[#1677FF] bg-blue-50 text-blue-900"
-          : "border-zinc-200 text-foreground",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "flex size-3.5 items-center justify-center rounded-full border",
-          checked ? "border-[#1677FF] bg-[#1677FF]" : "border-zinc-400 bg-white",
-        )}
-      >
-        {checked ? <span className="size-1.5 rounded-full bg-white" /> : null}
-      </span>
-      {calendar.name}
-    </button>
   );
 }
 

@@ -20,6 +20,13 @@ export interface Member {
   name: string;
   isMe?: boolean;
   provider?: AuthProvider;
+  kakaoAuthenticated?: boolean;
+}
+
+export interface KakaoAuthState {
+  jsConfigured: boolean;
+  restConfigured: boolean;
+  authenticated: boolean;
 }
 
 export interface Calendar {
@@ -148,6 +155,7 @@ export interface Improvement {
 export interface AppState {
   currentUserId: string;
   members: Member[];
+  kakao: KakaoAuthState;
   calendars: Calendar[];
   events: CalendarEvent[];
   responses: PollResponse[];
@@ -261,6 +269,10 @@ function isWritableMember(calendar: Calendar) {
 
 export function canCreateCalendarEvents(calendar: Calendar) {
   return canEditCalendarEvents(calendar);
+}
+
+export function canInviteToCalendar(calendar: Calendar) {
+  return !calendar.isIcal && calendar.type !== "ICAL" && calendar.role !== "VIEWER";
 }
 
 export function canEditCalendarEvents(calendar: Calendar) {

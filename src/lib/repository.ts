@@ -1,4 +1,5 @@
 import { billingGate } from "./billing-plans";
+import { isKakaoJsConfigured, isKakaoRestConfigured } from "./kakao-oauth";
 import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import { readSessionToken } from "./session";
@@ -108,7 +109,7 @@ export async function getAppState(): Promise<AppState> {
       .select("show_lunar,billing_plan")
       .eq("workspace_id", workspaceId)
       .single(),
-    supabase.from("accounts").select("member_id,provider,session_token"),
+    supabase.from("accounts").select("member_id,provider,session_token,kakao_id"),
     supabase.from("dues_expenses").select("*").order("spent_on", { ascending: false }),
     supabase
       .from("improvements")
@@ -139,12 +140,16 @@ export async function getAppState(): Promise<AppState> {
   const providerByMember = new Map(
     accounts.map((account) => [account.member_id, account.provider as AuthProvider]),
   );
+  const kakaoByMember = new Set(
+    accounts.filter((account) => account.kakao_id).map((account) => account.member_id),
+  );
 
   const members: Member[] = (membersResult.data ?? []).map((row) => ({
     id: row.id,
     name: row.name,
     isMe: row.id === viewerId,
     provider: providerByMember.get(row.id),
+    kakaoAuthenticated: kakaoByMember.has(row.id),
   }));
   const links = calendarMembersResult.data ?? [];
   const calendars: Calendar[] = (calendarsResult.data ?? []).map((row) => {
@@ -245,6 +250,11 @@ export async function getAppState(): Promise<AppState> {
   return {
     currentUserId: viewerId,
     members,
+    kakao: {
+      jsConfigured: isKakaoJsConfigured(),
+      restConfigured: isKakaoRestConfigured(),
+      authenticated: kakaoByMember.has(viewerId),
+    },
     calendars,
     events,
     responses,

@@ -124,9 +124,11 @@ export function WecalApp({
     setMonth(d.getUTCMonth() + 1);
   }
 
-  const inviteTargets = state.calendars.filter(
-    (calendar) => !calendar.isIcal && calendar.role !== "VIEWER",
-  );
+  const inviteTargets = [...state.calendars].sort((a, b) => {
+    if (a.id === active) return -1;
+    if (b.id === active) return 1;
+    return a.name.localeCompare(b.name, "ko");
+  });
 
   function openInvite(calendarId?: string) {
     const preferred =
@@ -233,6 +235,15 @@ export function WecalApp({
       return next;
     });
   }, [state.calendars]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("invite") !== "1") return;
+    openInvite();
+    params.delete("invite");
+    const next = params.toString();
+    router.replace(next ? `/?${next}` : "/");
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
@@ -721,6 +732,7 @@ export function WecalApp({
         calendars={inviteTargets}
         calendarId={inviteCalendarId}
         inviteName={inviteName}
+        kakao={state.kakao}
         onCalendarId={setInviteCalendarId}
         onInviteName={setInviteName}
         onClose={() => setInviteOpen(false)}

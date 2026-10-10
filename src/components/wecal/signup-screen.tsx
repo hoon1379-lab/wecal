@@ -84,7 +84,13 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setProvider(item.id)}
+                onClick={() => {
+                  if (item.id === "kakao") {
+                    window.location.href = "/api/v1/auth/kakao/start";
+                    return;
+                  }
+                  setProvider(item.id);
+                }}
                 className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-semibold"
                 style={{
                   background: item.background,
