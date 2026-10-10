@@ -325,8 +325,8 @@ function ReviewStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name}은 「{calendar.name}」 캘린더에만 적용됩니다. 다른 모임 캘린더는 각자
-        따로 고릅니다.
+        {plan.name} 이용권은 「{calendar.name}」 캘린더에만 적용됩니다. 다른 모임 캘린더는
+        각자 따로 고릅니다.
       </p>
       <dl className="mt-8 divide-y divide-[#dadce0] border-y border-[#dadce0] text-sm">
         <Row label="캘린더" value={calendar.name} />
@@ -361,7 +361,7 @@ function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan })
         ✓
       </span>
       <h1 className="mt-6 text-[32px] leading-tight font-normal tracking-tight">
-        {calendar.name}에 {plan.name}을 적용했습니다
+        {calendar.name}에 {plan.name} 이용권을 적용했습니다
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
         {plan.name} · {formatWon(plan.price)} / 월 · 이 캘린더 전용
