@@ -23,6 +23,7 @@ import { TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const calendarTypes: Array<Exclude<CalendarType, "ICAL">> = [
+  "PERSONAL",
   "CLUB",
   "KYE",
   "SMALL",
@@ -30,10 +31,19 @@ const calendarTypes: Array<Exclude<CalendarType, "ICAL">> = [
 ];
 
 const typeColors: Record<Exclude<CalendarType, "ICAL">, string> = {
+  PERSONAL: "#0891b2",
   CLUB: "#ca8a04",
   KYE: "#16a34a",
   SMALL: "#ea580c",
   WORK: "#7c3aed",
+};
+
+const typeHints: Record<Exclude<CalendarType, "ICAL">, string> = {
+  PERSONAL: "나만 보는 개인 일정. 참석 투표는 넣지 않습니다.",
+  CLUB: "정기 모임과 참석 투표를 운영합니다.",
+  KYE: "곗날과 회비를 같이 관리합니다.",
+  SMALL: "최대 4명까지 일정을 겹쳐 봅니다.",
+  WORK: "외근·연차 태그와 바쁨 표시를 씁니다.",
 };
 
 const colorOptions = [
@@ -162,6 +172,7 @@ export function CreateCalendarDialog({
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-xs text-muted-foreground">{typeHints[type]}</p>
             </div>
 
             <div>

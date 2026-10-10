@@ -20,11 +20,15 @@ import {
   chipDateLabel,
   expandLunarRecurrence,
   expandSolarRecurrence,
+  formatSolarRecurrenceNote,
   getLunar,
   holidayWarningForDates,
   isoOnDate,
   monthGrid,
+  parseDateKey,
   WEEKDAYS,
+  weekdayIndex,
+  type SolarFrequency,
 } from "@/lib/korean-calendar";
 import {
   canCreateCalendarEvents,
@@ -37,7 +41,7 @@ import {
   type ReminderOffset,
   type WorkType,
 } from "@/lib/types";
-import { MEETING_TYPES, writableCalendars } from "@/lib/events";
+import { MEETING_TYPES, NO_POLL_TYPES, writableCalendars } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
 const ALL_ID = "__all__";
@@ -88,10 +92,10 @@ export function EventModal({
   const [lunarRecur, setLunarRecur] = useState(false);
   const [lunarYearly, setLunarYearly] = useState(true);
   const [includeLeap, setIncludeLeap] = useState(false);
-  const [solarRecurrence, setSolarRecurrence] = useState<
-    "NONE" | "WEEKLY" | "MONTHLY"
-  >("NONE");
+  const [solarRecurrence, setSolarRecurrence] = useState<SolarFrequency>("NONE");
   const [recurrenceCount, setRecurrenceCount] = useState(4);
+  const [weekdays, setWeekdays] = useState<number[]>([]);
+  const [monthDays, setMonthDays] = useState<number[]>([]);
   const [reminderOffsets, setReminderOffsets] = useState<ReminderOffset[]>([
     1440,
     60,
@@ -102,7 +106,8 @@ export function EventModal({
   const selectedCals = writable.filter((c) => selected.includes(c.id));
   const selectedTypes = new Set(selectedCals.map((c) => c.type));
   const mixed =
-    [...selectedTypes].some((t) => MEETING_TYPES.includes(t)) && selectedTypes.has("WORK");
+    [...selectedTypes].some((t) => MEETING_TYPES.includes(t)) &&
+    [...selectedTypes].some((t) => t === "WORK" || t === "PERSONAL");
 
   const holidayNote = holidayWarningForDates(dates);
 
@@ -126,6 +131,8 @@ export function EventModal({
     setLunarRecur(false);
     setSolarRecurrence("NONE");
     setRecurrenceCount(4);
+    setWeekdays([]);
+    setMonthDays([]);
     setReminderOffsets([1440, 60]);
     setError(null);
   }
@@ -160,8 +167,12 @@ export function EventModal({
   }, [lunarRecur, dates, lunarYearly, includeLeap]);
 
   const solarExpanded = useMemo(
-    () => expandSolarRecurrence(dates, solarRecurrence, recurrenceCount),
-    [dates, solarRecurrence, recurrenceCount],
+    () =>
+      expandSolarRecurrence(dates, solarRecurrence, recurrenceCount, {
+        weekdays,
+        monthDays,
+      }),
+    [dates, solarRecurrence, recurrenceCount, weekdays, monthDays],
   );
   const effectiveDates =
     lunarRecur && lunarExpanded.length ? lunarExpanded : solarExpanded;
@@ -187,6 +198,10 @@ export function EventModal({
         type_overrides[cal.id] = {
           work_type: workType || null,
           visibility: busy ? "BUSY" : "PUBLIC",
+          has_poll: false,
+        };
+      } else if (NO_POLL_TYPES.includes(cal.type)) {
+        type_overrides[cal.id] = {
           has_poll: false,
         };
       } else {
@@ -225,9 +240,10 @@ export function EventModal({
           reminder_offsets: reminderOffsets,
           recurrence_note: lunarRecur
             ? `음력 ${lunarYearly ? "매년" : "매월"}${includeLeap ? " · 윤달 포함" : ""}`
-            : solarRecurrence === "NONE"
-              ? undefined
-              : `${solarRecurrence === "WEEKLY" ? "매주" : "매월"} · ${recurrenceCount}회`,
+            : formatSolarRecurrenceNote(solarRecurrence, recurrenceCount, {
+                weekdays,
+                monthDays,
+              }),
         },
         type_overrides,
         occurrences,
@@ -324,7 +340,7 @@ export function EventModal({
 
           {mixed ? (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              투표·정원은 동호회/소모임에만, 업무 태그는 업무 캘린더에만 적용됩니다.
+              투표·정원은 동호회/소모임에만, 업무 태그는 업무 캘린더에만 적용됩니다. 개인 캘린더에는 투표를 넣지 않습니다.
             </p>
           ) : null}
 
@@ -361,7 +377,7 @@ export function EventModal({
               label="참석 여부 투표 받기"
             />
             <p className="text-xs text-muted-foreground">
-              동호회·소모임·계모임에 저장됩니다. 업무 캘린더에는 넣지 않습니다.
+              동호회·소모임·계모임에 저장됩니다. 업무·개인 캘린더에는 넣지 않습니다.
             </p>
             {hasPoll ? (
               <div className="space-y-2">
@@ -594,6 +610,7 @@ export function EventModal({
                   ["NONE", "반복 안 함"],
                   ["WEEKLY", "매주"],
                   ["MONTHLY", "매월"],
+                  ["YEARLY", "매년"],
                 ] as const
               ).map(([value, label]) => (
                 <Button
@@ -604,6 +621,20 @@ export function EventModal({
                   onClick={() => {
                     setSolarRecurrence(value);
                     if (value !== "NONE") setLunarRecur(false);
+                    if (value === "WEEKLY") {
+                      setWeekdays(
+                        [...new Set(dates.map((key) => weekdayIndex(key)))].sort(
+                          (a, b) => a - b,
+                        ),
+                      );
+                    }
+                    if (value === "MONTHLY") {
+                      setMonthDays(
+                        [...new Set(dates.map((key) => parseDateKey(key).day))].sort(
+                          (a, b) => a - b,
+                        ),
+                      );
+                    }
                   }}
                 >
                   {label}
@@ -627,6 +658,99 @@ export function EventModal({
                 </label>
               ) : null}
             </div>
+            {solarRecurrence === "WEEKLY" ? (
+              <div className="mt-3">
+                <p className="text-xs font-medium">요일</p>
+                <div className="mt-1.5 grid grid-cols-7 gap-1">
+                  {WEEKDAYS.map((label, day) => {
+                    const checked = weekdays.includes(day);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={checked}
+                        onClick={() =>
+                          setWeekdays((current) => {
+                            const base =
+                              current.length > 0
+                                ? current
+                                : [...new Set(dates.map((key) => weekdayIndex(key)))];
+                            if (base.includes(day)) {
+                              const next = base.filter((item) => item !== day);
+                              return next.length > 0 ? next : base;
+                            }
+                            return [...base, day].sort((a, b) => a - b);
+                          })
+                        }
+                        className={cn(
+                          "h-8 rounded-md border text-xs font-semibold",
+                          checked
+                            ? "border-blue-500 bg-blue-50 text-blue-800"
+                            : "border-zinc-200 bg-white text-muted-foreground",
+                          day === 0 && !checked && "text-[#FF4D4F]",
+                          day === 6 && !checked && "text-[#1890FF]",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  고른 요일마다 반복합니다. 요일은 하나 이상 남겨 주세요.
+                </p>
+              </div>
+            ) : null}
+            {solarRecurrence === "MONTHLY" ? (
+              <div className="mt-3">
+                <p className="text-xs font-medium">일자</p>
+                <div className="mt-1.5 grid grid-cols-7 gap-1">
+                  {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => {
+                    const checked = monthDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        aria-pressed={checked}
+                        onClick={() =>
+                          setMonthDays((current) => {
+                            const base =
+                              current.length > 0
+                                ? current
+                                : [...new Set(dates.map((key) => parseDateKey(key).day))];
+                            if (base.includes(day)) {
+                              const next = base.filter((item) => item !== day);
+                              return next.length > 0 ? next : base;
+                            }
+                            return [...base, day].sort((a, b) => a - b);
+                          })
+                        }
+                        className={cn(
+                          "h-8 rounded-md border text-xs font-semibold",
+                          checked
+                            ? "border-blue-500 bg-blue-50 text-blue-800"
+                            : "border-zinc-200 bg-white text-muted-foreground",
+                        )}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  매월 같은 날에 반복합니다. 31일처럼 없는 날은 그달 말일에 넣습니다.
+                </p>
+              </div>
+            ) : null}
+            {solarRecurrence === "YEARLY" ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                선택한 날짜와 같은 월·일에 매년 반복합니다
+                {dates[0]
+                  ? ` · 기준 ${parseDateKey(dates[0]).month}월 ${parseDateKey(dates[0]).day}일`
+                  : ""}
+                .
+              </p>
+            ) : null}
             <p className="mt-2 text-xs text-muted-foreground">
               생성 예정 {solarExpanded.length}건
               {hasPoll && solarExpanded.length > 1

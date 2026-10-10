@@ -63,7 +63,7 @@ export function WidgetGallery({
       <div className="rounded-2xl border bg-white p-3 shadow-lg">
         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">4×2 미디엄</p>
         <div className="mt-1 flex gap-1 text-[10px] font-bold">
-          {["⭐All", "🏃Club", "💰Kye", "👥4-Max", "💼Work"].map((t) => (
+          {["⭐All", "🙋개인", "🏃Club", "💰Kye", "👥4-Max", "💼Work"].map((t) => (
             <span key={t} className="rounded bg-zinc-100 px-1 py-0.5">
               {t}
             </span>

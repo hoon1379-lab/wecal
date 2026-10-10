@@ -1,4 +1,4 @@
-import { applyRsvp, bulkCreate, nid } from "./events";
+import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES } from "./events";
 import { isoOnDate } from "./korean-calendar";
 import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
@@ -411,7 +411,7 @@ export async function updateEventApp(eventId: string, input: UpdateEventInput) {
     });
   }
 
-  const hasPoll = calendar.type === "WORK" ? false : Boolean(input.hasPoll);
+  const hasPoll = NO_POLL_TYPES.includes(calendar.type) ? false : Boolean(input.hasPoll);
   const pollId = hasPoll ? event.pollId ?? nid("poll") : null;
   let query = getSupabase()
     .from("events")

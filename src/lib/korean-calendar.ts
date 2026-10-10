@@ -218,21 +218,108 @@ export function addMonths(dateKey: string, months: number) {
   return toDateKey(targetYear, targetMonth, Math.min(day, lastDay));
 }
 
+export function addYears(dateKey: string, years: number) {
+  const { year, month, day } = parseDateKey(dateKey);
+  const lastDay = new Date(Date.UTC(year + years, month, 0)).getUTCDate();
+  return toDateKey(year + years, month, Math.min(day, lastDay));
+}
+
+export type SolarFrequency = "NONE" | "WEEKLY" | "MONTHLY" | "YEARLY";
+
+export interface SolarRecurrenceOptions {
+  weekdays?: number[];
+  monthDays?: number[];
+}
+
+function uniqueSorted(values: number[]) {
+  return [...new Set(values)].sort((a, b) => a - b);
+}
+
+function nextWeekdayOnOrAfter(dateKey: string, weekday: number) {
+  return addDays(dateKey, (weekday - weekdayIndex(dateKey) + 7) % 7);
+}
+
+function monthDateFromStart(fromDateKey: string, monthDay: number, monthOffset: number) {
+  const { year, month } = parseDateKey(fromDateKey);
+  const targetFirst = new Date(Date.UTC(year, month - 1 + monthOffset, 1));
+  const targetYear = targetFirst.getUTCFullYear();
+  const targetMonth = targetFirst.getUTCMonth() + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  const day = Math.min(Math.max(1, monthDay), lastDay);
+  return toDateKey(targetYear, targetMonth, day);
+}
+
 export function expandSolarRecurrence(
   dateKeys: string[],
-  frequency: "NONE" | "WEEKLY" | "MONTHLY",
+  frequency: SolarFrequency,
   count: number,
+  options: SolarRecurrenceOptions = {},
 ) {
-  if (frequency === "NONE") return [...new Set(dateKeys)].sort();
+  const unique = [...new Set(dateKeys)].sort();
+  if (frequency === "NONE" || unique.length === 0) return unique;
   const safeCount = Math.min(24, Math.max(2, count));
-  const expanded = dateKeys.flatMap((dateKey) =>
-    Array.from({ length: safeCount }, (_, index) =>
-      frequency === "WEEKLY"
-        ? addDays(dateKey, index * 7)
-        : addMonths(dateKey, index),
-    ),
+  const start = unique[0];
+
+  if (frequency === "WEEKLY") {
+    const weekdays = uniqueSorted(
+      (options.weekdays?.length ? options.weekdays : unique.map(weekdayIndex)).filter(
+        (day) => day >= 0 && day <= 6,
+      ),
+    );
+    const expanded = weekdays.flatMap((weekday) => {
+      const first = nextWeekdayOnOrAfter(start, weekday);
+      return Array.from({ length: safeCount }, (_, index) => addDays(first, index * 7));
+    });
+    return [...new Set(expanded)].sort();
+  }
+
+  if (frequency === "MONTHLY") {
+    const monthDays = uniqueSorted(
+      (options.monthDays?.length
+        ? options.monthDays
+        : unique.map((key) => parseDateKey(key).day)
+      ).filter((day) => day >= 1 && day <= 31),
+    );
+    const expanded: string[] = [];
+    for (const day of monthDays) {
+      let offset = 0;
+      let produced = 0;
+      while (produced < safeCount && offset < safeCount + 3) {
+        const key = monthDateFromStart(start, day, offset);
+        offset += 1;
+        if (key < start) continue;
+        expanded.push(key);
+        produced += 1;
+      }
+    }
+    return [...new Set(expanded)].sort();
+  }
+
+  const expanded = unique.flatMap((dateKey) =>
+    Array.from({ length: safeCount }, (_, index) => addYears(dateKey, index)),
   );
   return [...new Set(expanded)].sort();
+}
+
+export function formatSolarRecurrenceNote(
+  frequency: SolarFrequency,
+  count: number,
+  options: SolarRecurrenceOptions = {},
+) {
+  if (frequency === "NONE") return undefined;
+  if (frequency === "WEEKLY") {
+    const days = uniqueSorted(options.weekdays ?? [])
+      .map((day) => WEEKDAYS[day])
+      .join("·");
+    return days ? `매주 ${days} · ${count}회` : `매주 · ${count}회`;
+  }
+  if (frequency === "MONTHLY") {
+    const days = uniqueSorted(options.monthDays ?? [])
+      .map((day) => `${day}일`)
+      .join("·");
+    return days ? `매월 ${days} · ${count}회` : `매월 · ${count}회`;
+  }
+  return `매년 · ${count}회`;
 }
 
 export function startOfWeek(dateKey: string) {

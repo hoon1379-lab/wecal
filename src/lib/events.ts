@@ -31,7 +31,7 @@ export function mergePayload(
 }
 
 export function shouldAttachPoll(calendar: Calendar, payload: CommonPayload) {
-  if (calendar.type === "WORK" || calendar.type === "ICAL") return false;
+  if (NO_POLL_TYPES.includes(calendar.type)) return false;
   return Boolean(payload.has_poll);
 }
 
@@ -41,7 +41,7 @@ export function applyTypeRules(calendar: Calendar, payload: CommonPayload): Comm
     next.work_type = null;
     if (next.visibility === "BUSY") next.visibility = "PUBLIC";
   }
-  if (calendar.type === "WORK" || calendar.type === "ICAL") {
+  if (NO_POLL_TYPES.includes(calendar.type)) {
     next.has_poll = false;
     next.capacity_limit = null;
     next.allow_waitlist = false;
@@ -352,3 +352,4 @@ export function groupSameTimeEvents(events: CalendarEvent[]) {
 
 export const MEETING_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];
 export const POLL_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];
+export const NO_POLL_TYPES: CalendarType[] = ["WORK", "PERSONAL", "ICAL"];

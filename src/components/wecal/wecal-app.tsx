@@ -65,6 +65,7 @@ export function WecalApp({
   const [modalDate, setModalDate] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [layers, setLayers] = useState<Record<Exclude<CalendarType, "ICAL">, boolean>>({
+    PERSONAL: true,
     KYE: true,
     CLUB: true,
     SMALL: true,
@@ -428,7 +429,7 @@ export function WecalApp({
               label="⭐ 전체 요약 / All"
               hint="조회 전용"
             />
-            {(["CLUB", "KYE", "SMALL", "WORK"] as CalendarType[]).map((type) => (
+            {(["PERSONAL", "CLUB", "KYE", "SMALL", "WORK"] as CalendarType[]).map((type) => (
               <div key={type} className="pt-3">
                 <p className="px-2 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
                   {TYPE_LABEL[type]}

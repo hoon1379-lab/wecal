@@ -25,6 +25,16 @@ function seed(): AppState {
 
   const calendars: Calendar[] = [
     {
+      id: "cal_personal_01",
+      name: "내 일정",
+      type: "PERSONAL",
+      color: "#0891b2",
+      role: "OWNER",
+      canWrite: true,
+      isIcal: false,
+      memberIds: [ME],
+    },
+    {
       id: "cal_kye_01",
       name: "삼총사 곗돈",
       type: "KYE",
@@ -93,6 +103,19 @@ function seed(): AppState {
   ];
 
   const events: AppState["events"] = [
+    {
+      id: "evt_personal_13",
+      calendarId: "cal_personal_01",
+      title: "치과 정기검진",
+      startTime: isoOnDate("2026-10-13", 10),
+      endTime: isoOnDate("2026-10-13", 11),
+      isAllDay: false,
+      location: "합정 치과",
+      workType: null,
+      visibility: "PUBLIC",
+      hasPoll: false,
+      createdBy: ME,
+    },
     {
       id: "evt_wfh_06",
       calendarId: "cal_work_team_01",
@@ -560,7 +583,7 @@ export function inviteMember(calendarId: string, name: string) {
 
 export function createCalendar(input: {
   name: string;
-  type: "KYE" | "CLUB" | "SMALL" | "WORK";
+  type: Exclude<Calendar["type"], "ICAL">;
   color: string;
 }) {
   const calendar = {

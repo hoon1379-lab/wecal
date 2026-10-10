@@ -1,4 +1,4 @@
-export type CalendarType = "KYE" | "CLUB" | "SMALL" | "WORK" | "ICAL";
+export type CalendarType = "KYE" | "CLUB" | "SMALL" | "WORK" | "PERSONAL" | "ICAL";
 
 export type WorkType =
   | "FIELD"
@@ -235,6 +235,7 @@ export const TYPE_DOT: Record<Exclude<CalendarType, "ICAL">, string> = {
   CLUB: "#eab308",
   SMALL: "#f97316",
   WORK: "#8b5cf6",
+  PERSONAL: "#0891b2",
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -257,13 +258,15 @@ function isWritableMember(calendar: Calendar) {
 
 export function canCreateCalendarEvents(calendar: Calendar) {
   if (!isWritableMember(calendar)) return false;
-  if (calendar.type === "WORK") return true;
+  if (calendar.type === "WORK" || calendar.type === "PERSONAL") return true;
   return calendar.canWrite;
 }
 
 export function canEditCalendarEvents(calendar: Calendar) {
   if (!isWritableMember(calendar)) return false;
-  if (isOfficerRole(calendar.role) || calendar.type === "WORK") return true;
+  if (isOfficerRole(calendar.role) || calendar.type === "WORK" || calendar.type === "PERSONAL") {
+    return true;
+  }
   return calendar.memberIds.length <= OPEN_EVENT_EDIT_LIMIT;
 }
 
@@ -275,7 +278,11 @@ export function eventEditDeniedMessage(calendar: Calendar | undefined) {
   if (!calendar || calendar.isIcal || calendar.type === "ICAL" || calendar.role === "VIEWER") {
     return "보기 권한과 구독 캘린더에서는 일정을 수정할 수 없습니다.";
   }
-  if (calendar.type !== "WORK" && calendar.memberIds.length > OPEN_EVENT_EDIT_LIMIT) {
+  if (
+    calendar.type !== "WORK" &&
+    calendar.type !== "PERSONAL" &&
+    calendar.memberIds.length > OPEN_EVENT_EDIT_LIMIT
+  ) {
     return "14명 이상 캘린더는 방장과 부관리자만 일정을 수정할 수 있습니다.";
   }
   return "이 캘린더에서는 일정을 수정할 수 없습니다.";
@@ -286,6 +293,7 @@ export const TYPE_LABEL: Record<CalendarType, string> = {
   CLUB: "동호회",
   SMALL: "소모임",
   WORK: "업무",
+  PERSONAL: "개인",
   ICAL: "iCal",
 };
 
@@ -311,4 +319,5 @@ export const MOBILE_BADGE: Record<
   CLUB: { bg: "#000000", fg: "#ffffff" },
   SMALL: { bg: "#ffffff", fg: "#111111", border: "#2E7D32" },
   WORK: { bg: "#D95C1C", fg: "#ffffff" },
+  PERSONAL: { bg: "#0891b2", fg: "#ffffff" },
 };
