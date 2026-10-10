@@ -39,6 +39,8 @@ export interface Calendar {
   memberRoles?: Record<string, Role>;
 }
 
+export type SeriesScope = "this" | "future" | "all";
+
 export interface UpdateEventInput {
   title: string;
   location?: string;
@@ -53,6 +55,7 @@ export interface UpdateEventInput {
   workType?: WorkType | null;
   visibility?: Visibility;
   updatedAt?: string;
+  scope?: SeriesScope;
 }
 
 export interface CreateCalendarInput {

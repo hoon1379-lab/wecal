@@ -1,5 +1,5 @@
-import { applyRsvp, bulkCreate, nid } from "./events";
-import { isoOnDate } from "./korean-calendar";
+import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
+import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import {
   canEditCalendarEvents,
   eventEditDeniedMessage,
@@ -9,6 +9,7 @@ import {
   type Calendar,
   type CalendarEvent,
   type DuesRecord,
+  type SeriesScope,
 } from "./types";
 
 const ME = "user_me";
@@ -426,6 +427,7 @@ export function bulkCreateFromRequest(req: BulkCreateRequest) {
 export function updateEvent(
   eventId: string,
   patch: Partial<CalendarEvent>,
+  scope: SeriesScope = "this",
 ) {
   const event = state.events.find((item) => item.id === eventId);
   if (!event) return { error: "일정을 찾을 수 없습니다." };
@@ -438,36 +440,59 @@ export function updateEvent(
   const startTime = patch.startTime ?? event.startTime;
   const endTime = patch.endTime ?? event.endTime;
   if (endTime <= startTime) return { error: "끝나는 시각이 시작보다 뒤여야 합니다." };
-  const hasPoll = patch.hasPoll ?? event.hasPoll;
-  const next = {
-    ...event,
-    ...patch,
-    title,
-    startTime,
-    endTime,
-    hasPoll,
-    pollId: hasPoll ? (patch.pollId ?? event.pollId ?? nid("poll")) : undefined,
-    updatedAt: patch.updatedAt ?? new Date().toISOString(),
-  };
+  const targets = new Set(scopedSeriesEvents(state, event, scope).map((item) => item.id));
+  const dayDelta = dateKeyDiffDays(eventDateKey(event.startTime), eventDateKey(startTime));
+  const startClock = startTime.slice(11, 16);
+  const endClock = endTime.slice(11, 16);
+  const [sh, sm] = startClock.split(":").map(Number);
+  const [eh, em] = endClock.split(":").map(Number);
+  const now = patch.updatedAt ?? new Date().toISOString();
   state = {
     ...state,
-    events: state.events.map((item) => (item.id === eventId ? next : item)),
+    events: state.events.map((item) => {
+      if (!targets.has(item.id)) return item;
+      const nextDate = addDays(eventDateKey(item.startTime), dayDelta);
+      const nextStart = isoOnDate(nextDate, sh, sm);
+      const nextEnd = isoOnDate(nextDate, eh, em);
+      const hasPoll = patch.hasPoll ?? item.hasPoll;
+      return {
+        ...item,
+        title,
+        location: patch.location,
+        isAllDay: patch.isAllDay ?? item.isAllDay,
+        startTime: nextStart,
+        endTime: nextEnd,
+        hasPoll,
+        pollId: hasPoll ? (item.pollId ?? nid("poll")) : undefined,
+        capacityLimit: patch.capacityLimit ?? item.capacityLimit,
+        allowWaitlist: patch.allowWaitlist ?? item.allowWaitlist,
+        allowGuest: patch.allowGuest ?? item.allowGuest,
+        workType: patch.workType ?? item.workType,
+        visibility: patch.visibility ?? item.visibility,
+        updatedAt: now,
+      };
+    }),
   };
-  return { ok: true as const, event: next, state: getState() };
+  return {
+    ok: true as const,
+    event: state.events.find((item) => item.id === eventId),
+    state: getState(),
+  };
 }
 
-export function deleteEvent(eventId: string) {
+export function deleteEvent(eventId: string, scope: SeriesScope = "this") {
   const event = state.events.find((item) => item.id === eventId);
   if (!event) return { error: "일정을 찾을 수 없습니다." };
   const calendar = state.calendars.find((item) => item.id === event.calendarId);
   if (!calendar || calendar.isIcal || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
     return { error: "방장과 부관리자만 일정을 삭제할 수 있습니다." };
   }
+  const ids = new Set(scopedSeriesEvents(state, event, scope).map((item) => item.id));
   state = {
     ...state,
-    events: state.events.filter((item) => item.id !== eventId),
-    responses: state.responses.filter((item) => item.eventId !== eventId),
-    reminders: state.reminders.filter((item) => item.eventId !== eventId),
+    events: state.events.filter((item) => !ids.has(item.id)),
+    responses: state.responses.filter((item) => !ids.has(item.eventId)),
+    reminders: state.reminders.filter((item) => !ids.has(item.eventId)),
   };
   return { ok: true as const, state: getState() };
 }

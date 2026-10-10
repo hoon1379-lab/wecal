@@ -1,5 +1,10 @@
 import { deleteEventApp, updateEventApp } from "@/lib/repository";
-import type { UpdateEventInput } from "@/lib/types";
+import type { SeriesScope, UpdateEventInput } from "@/lib/types";
+
+function readScope(value: string | null | undefined): SeriesScope {
+  if (value === "future" || value === "all" || value === "this") return value;
+  return "this";
+}
 
 export async function PATCH(
   request: Request,
@@ -7,7 +12,7 @@ export async function PATCH(
 ) {
   const { id } = await ctx.params;
   const body = (await request.json()) as UpdateEventInput;
-  const result = await updateEventApp(id, body);
+  const result = await updateEventApp(id, { ...body, scope: readScope(body.scope) });
   if ("conflict" in result && result.conflict) {
     return Response.json(result, { status: 409 });
   }
@@ -18,11 +23,12 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
   const { id } = await ctx.params;
-  const result = await deleteEventApp(id);
+  const scope = readScope(new URL(request.url).searchParams.get("scope"));
+  const result = await deleteEventApp(id, scope);
   if ("error" in result && result.error) {
     return Response.json({ error: result.error }, { status: 400 });
   }

@@ -9,6 +9,7 @@ import {
   type CalendarEvent,
   type CalendarType,
   type CommonPayload,
+  type SeriesScope,
   type EventReminder,
   type PartialFailure,
   type PollResponse,
@@ -353,3 +354,26 @@ export function groupSameTimeEvents(events: CalendarEvent[]) {
 export const MEETING_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];
 export const POLL_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];
 export const NO_POLL_TYPES: CalendarType[] = ["WORK", "PERSONAL", "ICAL"];
+
+export function seriesEvents(state: AppState, event: CalendarEvent) {
+  if (!event.bulkGroupId && !event.recurrenceNote) return [event];
+  const series = state.events
+    .filter((item) => {
+      if (item.calendarId !== event.calendarId) return false;
+      if (event.bulkGroupId) return item.bulkGroupId === event.bulkGroupId;
+      return Boolean(item.recurrenceNote) && item.recurrenceNote === event.recurrenceNote;
+    })
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  return series.length > 0 ? series : [event];
+}
+
+export function scopedSeriesEvents(
+  state: AppState,
+  event: CalendarEvent,
+  scope: SeriesScope = "this",
+) {
+  const series = seriesEvents(state, event);
+  if (scope === "this" || series.length <= 1) return [event];
+  if (scope === "all") return series;
+  return series.filter((item) => item.startTime >= event.startTime);
+}

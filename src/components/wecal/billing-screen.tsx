@@ -138,6 +138,15 @@ function PickStep({
       <p className="mt-3 max-w-xl text-base text-[#5f6368]">
         14명부터는 월 4,900원, 100명부터는 월 9,900원입니다. 13명 이하는 결제 없이 그대로 씁니다.
       </p>
+      <div className="mt-5 rounded-2xl border border-[#dadce0] bg-[#f8f9fa] px-4 py-3 text-sm text-[#3c4043]">
+        <p className="font-medium text-[#202124]">전환 기준</p>
+        <ul className="mt-2 list-disc space-y-1 pl-4">
+          <li>가장 큰 모임 캘린더의 멤버 수로 요금을 정합니다. 워크스페이스 전체가 아닙니다.</li>
+          <li>개인 캘린더, iCal 구독, 보기 권한은 인원에 넣지 않습니다.</li>
+          <li>14번째 초대를 누르는 순간 결제를 안내하고, 7일 안에는 기존 일정을 그대로 둡니다.</li>
+          <li>인원이 13명 이하로 줄면 다음 결제일부터 무료로 돌아갑니다.</li>
+        </ul>
+      </div>
       <div role="radiogroup" aria-label="월간 이용권" className="mt-8 grid gap-4 md:grid-cols-2">
         {BILLING_PLANS.map((plan) => {
           const selected = plan.id === selectedId;

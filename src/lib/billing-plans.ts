@@ -1,4 +1,4 @@
-import type { BillingPlanId } from "./types";
+import type { BillingPlanId, Calendar } from "./types";
 
 export interface BillingPlan {
   id: BillingPlanId;
@@ -36,6 +36,25 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
 
 export function billingPlanById(id: string | null | undefined) {
   return BILLING_PLANS.find((plan) => plan.id === id) ?? null;
+}
+
+/** 개인·구독·보기 권한은 유료 정원에서 빼 본다. */
+export function billableMemberCount(calendar: Calendar) {
+  if (calendar.type === "PERSONAL" || calendar.type === "ICAL" || calendar.isIcal) {
+    return 0;
+  }
+  return calendar.memberIds.filter((id) => calendar.memberRoles?.[id] !== "VIEWER").length;
+}
+
+/** 워크스페이스 요금은 가장 큰 모임 캘린더의 유료 정원으로 정한다. */
+export function workspaceBillableSeats(calendars: Calendar[]) {
+  return calendars.reduce((max, calendar) => Math.max(max, billableMemberCount(calendar)), 0);
+}
+
+export function requiredPlanForSeats(seats: number): BillingPlanId | null {
+  if (seats <= 13) return null;
+  if (seats <= 99) return "seat14";
+  return "seat100";
 }
 
 export function formatWon(amount: number) {

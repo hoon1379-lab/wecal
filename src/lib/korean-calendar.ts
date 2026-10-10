@@ -203,6 +203,15 @@ export function monthGrid(year: number, month: number): MonthCell[] {
   return cells;
 }
 
+export function dateKeyDiffDays(from: string, to: string) {
+  const a = parseDateKey(from);
+  const b = parseDateKey(to);
+  return Math.round(
+    (Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) /
+      86_400_000,
+  );
+}
+
 export function addDays(dateKey: string, days: number) {
   const { year, month, day } = parseDateKey(dateKey);
   const d = new Date(Date.UTC(year, month - 1, day + days));

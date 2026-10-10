@@ -285,23 +285,20 @@ export function EventModal({
       }}
     >
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        className="flex max-h-[min(80vh,38rem)] w-[min(100%-1.25rem,24rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-sm"
         showCloseButton
       >
-        <DialogHeader>
-          <DialogTitle>일정 일괄 등록</DialogTitle>
-          <DialogDescription>
-            여러 캘린더와 여러 날짜를 한 번에 등록합니다. 전체 요약과 iCal은 대상이 아닙니다.
+        <DialogHeader className="border-b px-3 py-2.5">
+          <DialogTitle className="text-[15px]">일정 등록</DialogTitle>
+          <DialogDescription className="text-xs">
+            캘린더 칩을 눌러 여러 곳에 같이 넣을 수 있습니다.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
           <div>
-            <Label className="mb-2 block">등록할 캘린더 (여러 개 가능)</Label>
-            <p className="mb-2 text-xs text-muted-foreground">
-              칩을 눌러 여러 캘린더를 같이 고를 수 있습니다. 다시 누르면 빠집니다.
-            </p>
-            <div className="flex flex-wrap gap-2">
+            <Label className="mb-1.5 block text-sm">등록할 캘린더</Label>
+            <div className="pointer-events-auto flex flex-wrap gap-1.5">
               {writable.map((cal) => (
                 <CalendarCheck
                   key={cal.id}
@@ -313,7 +310,7 @@ export function EventModal({
               <button
                 type="button"
                 disabled
-                className="rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground opacity-70"
+                className="rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground"
               >
                 ⭐ 전체 요약 (조회 전용)
               </button>
@@ -370,7 +367,7 @@ export function EventModal({
             </div>
           </div>
 
-          <div className="space-y-2 rounded-lg border border-[#1677FF]/30 bg-blue-50/40 p-3">
+          <div className="space-y-2 rounded-lg border border-[#1677FF]/30 bg-blue-50/40 p-2.5">
             <NativeToggle
               checked={hasPoll}
               onChange={setHasPoll}
@@ -414,7 +411,7 @@ export function EventModal({
             ) : null}
           </div>
 
-          <div className="space-y-2 rounded-lg border p-3">
+          <div className="space-y-2 rounded-lg border p-2.5">
             <p className="text-sm font-medium">업무 태그</p>
             <p className="text-xs text-muted-foreground">업무 캘린더에만 저장됩니다.</p>
             <div className="flex flex-wrap gap-1">
@@ -437,7 +434,7 @@ export function EventModal({
             />
           </div>
 
-          <div className="space-y-1 rounded-lg border p-3">
+          <div className="space-y-1 rounded-lg border p-2.5">
             <NativeToggle
               checked={kyeDay}
               onChange={setKyeDay}
@@ -567,7 +564,7 @@ export function EventModal({
             <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{holidayNote}</p>
           ) : null}
 
-          <div className="rounded-lg border p-3">
+          <div className="rounded-lg border p-2.5">
             <p className="text-sm font-medium">🔔 사전 알림</p>
             <p className="mt-1 text-xs text-muted-foreground">
               필요한 알림을 여러 개 선택할 수 있습니다.
@@ -602,7 +599,7 @@ export function EventModal({
             </div>
           </div>
 
-          <div className="rounded-lg border p-3">
+          <div className="rounded-lg border p-2.5">
             <p className="text-sm font-medium">🔁 양력 반복 일정</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {(
@@ -759,7 +756,7 @@ export function EventModal({
             </p>
           </div>
 
-          <div className="rounded-lg border p-3">
+          <div className="rounded-lg border p-2.5">
             <div className="flex items-center gap-2">
               <Switch
                 checked={lunarRecur}
@@ -809,11 +806,11 @@ export function EventModal({
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
         </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="mx-0 mb-0 mt-0 flex-row justify-stretch bg-white p-2.5">
+          <Button type="button" variant="outline" className="h-9 flex-1" onClick={() => onOpenChange(false)}>
             취소
           </Button>
-          <Button type="button" className="bg-[#1677FF] text-white hover:bg-[#1677FF]/90" disabled={saving} onClick={submit}>
+          <Button type="button" className="h-9 flex-1 bg-[#1677FF] text-white hover:bg-[#1677FF]/90" disabled={saving} onClick={submit}>
             {ctaLabel(effectiveDates.length, selected.length)}
           </Button>
         </DialogFooter>
@@ -835,10 +832,18 @@ function CalendarCheck({
     <button
       type="button"
       aria-pressed={checked}
-      onClick={onChange}
+      disabled={false}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onChange();
+      }}
       className={cn(
-        "inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-md px-2.5 text-xs font-bold ring-2 ring-offset-1 transition",
-        checked ? "ring-[#1677FF] ring-offset-2" : "opacity-70 ring-transparent",
+        "inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-md px-2.5 text-xs font-bold ring-2 ring-offset-1 transition",
+        checked
+          ? "ring-[#1677FF] ring-offset-2"
+          : "ring-zinc-300 hover:ring-[#1677FF]",
       )}
       style={{
         background: calendar.color,

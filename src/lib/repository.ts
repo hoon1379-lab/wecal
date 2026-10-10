@@ -1,5 +1,5 @@
-import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES } from "./events";
-import { isoOnDate } from "./korean-calendar";
+import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
+import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
@@ -18,6 +18,7 @@ import {
   type Improvement,
   type Member,
   type PollResponse,
+  type SeriesScope,
   type UpdateEventInput,
 } from "./types";
 
@@ -394,58 +395,78 @@ export async function updateEventApp(eventId: string, input: UpdateEventInput) {
     };
   }
 
+  const scope: SeriesScope = input.scope ?? "this";
+  const targets = scopedSeriesEvents(current, event, scope);
+  const dayDelta = dateKeyDiffDays(eventDateKey(event.startTime), input.date);
+  const [sh, sm] = startTime.slice(11, 16).split(":").map(Number);
+  const [eh, em] = endTime.slice(11, 16).split(":").map(Number);
+  const now = new Date().toISOString();
+
   if (!isSupabaseConfigured()) {
-    return memory.updateEvent(eventId, {
-      title,
-      location: input.location?.trim() || undefined,
-      startTime,
-      endTime,
-      isAllDay: input.isAllDay,
-      hasPoll: input.hasPoll,
-      capacityLimit: input.hasPoll ? (input.capacityLimit ?? null) : null,
-      allowWaitlist: Boolean(input.hasPoll && input.allowWaitlist),
-      allowGuest: Boolean(input.hasPoll && input.allowGuest),
-      workType: input.workType,
-      visibility: input.visibility,
-      updatedAt: new Date().toISOString(),
-    });
+    return memory.updateEvent(
+      eventId,
+      {
+        title,
+        location: input.location?.trim() || undefined,
+        startTime,
+        endTime,
+        isAllDay: input.isAllDay,
+        hasPoll: input.hasPoll,
+        capacityLimit: input.hasPoll ? (input.capacityLimit ?? null) : null,
+        allowWaitlist: Boolean(input.hasPoll && input.allowWaitlist),
+        allowGuest: Boolean(input.hasPoll && input.allowGuest),
+        workType: input.workType,
+        visibility: input.visibility,
+        updatedAt: now,
+      },
+      scope,
+    );
   }
 
-  const hasPoll = NO_POLL_TYPES.includes(calendar.type) ? false : Boolean(input.hasPoll);
-  const pollId = hasPoll ? event.pollId ?? nid("poll") : null;
-  let query = getSupabase()
-    .from("events")
-    .update({
-      title,
-      location: input.location?.trim() || null,
-      start_time: startTime,
-      end_time: endTime,
-      is_all_day: input.isAllDay,
-      has_poll: hasPoll,
-      poll_id: pollId,
-      capacity_limit: hasPoll ? (input.capacityLimit ?? null) : null,
-      allow_waitlist: hasPoll && Boolean(input.allowWaitlist),
-      allow_guest: hasPoll && Boolean(input.allowGuest),
-      work_type: calendar.type === "WORK" ? (input.workType ?? null) : null,
-      visibility: input.visibility ?? event.visibility,
-    })
-    .eq("id", eventId);
-  if (input.updatedAt) query = query.eq("updated_at", input.updatedAt);
-  const { data, error } = await query.select("id");
-  assertNoError(error, "일정 수정 실패");
-  if (input.updatedAt && (!data || data.length === 0)) {
-    return {
-      error: "다른 멤버가 먼저 수정했습니다.",
-      conflict: true as const,
-      state: await getAppState(),
-    };
+  const supabase = getSupabase();
+  for (const target of targets) {
+    const nextDate = addDays(eventDateKey(target.startTime), dayDelta);
+    const nextStart = isoOnDate(nextDate, sh, sm);
+    const nextEnd = isoOnDate(nextDate, eh, em);
+    const hasPoll = NO_POLL_TYPES.includes(calendar.type) ? false : Boolean(input.hasPoll);
+    const pollId = hasPoll ? target.pollId ?? nid("poll") : null;
+    let query = supabase
+      .from("events")
+      .update({
+        title,
+        location: input.location?.trim() || null,
+        start_time: nextStart,
+        end_time: nextEnd,
+        is_all_day: input.isAllDay,
+        has_poll: hasPoll,
+        poll_id: pollId,
+        capacity_limit: hasPoll ? (input.capacityLimit ?? null) : null,
+        allow_waitlist: hasPoll && Boolean(input.allowWaitlist),
+        allow_guest: hasPoll && Boolean(input.allowGuest),
+        work_type: calendar.type === "WORK" ? (input.workType ?? null) : null,
+        visibility: input.visibility ?? target.visibility,
+        updated_at: now,
+      })
+      .eq("id", target.id);
+    if (input.updatedAt && target.id === eventId) {
+      query = query.eq("updated_at", input.updatedAt);
+    }
+    const { data, error } = await query.select("id");
+    assertNoError(error, "일정 수정 실패");
+    if (input.updatedAt && target.id === eventId && (!data || data.length === 0)) {
+      return {
+        error: "다른 멤버가 먼저 수정했습니다.",
+        conflict: true as const,
+        state: await getAppState(),
+      };
+    }
   }
   return { ok: true as const, state: await getAppState() };
 }
 
-export async function deleteEventApp(eventId: string) {
+export async function deleteEventApp(eventId: string, scope: SeriesScope = "this") {
   if (!isSupabaseConfigured()) {
-    return memory.deleteEvent(eventId);
+    return memory.deleteEvent(eventId, scope);
   }
 
   const state = await getAppState();
@@ -455,13 +476,14 @@ export async function deleteEventApp(eventId: string) {
   if (!calendar || calendar.isIcal || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
     return { error: "방장과 부관리자만 일정을 삭제할 수 있습니다." };
   }
+  const ids = scopedSeriesEvents(state, event, scope).map((item) => item.id);
 
   const supabase = getSupabase();
-  const responses = await supabase.from("poll_responses").delete().eq("event_id", eventId);
+  const responses = await supabase.from("poll_responses").delete().in("event_id", ids);
   assertNoError(responses.error, "참석 응답 삭제 실패");
-  const reminders = await supabase.from("event_reminders").delete().eq("event_id", eventId);
+  const reminders = await supabase.from("event_reminders").delete().in("event_id", ids);
   assertNoError(reminders.error, "알림 삭제 실패");
-  const { error } = await supabase.from("events").delete().eq("id", eventId);
+  const { error } = await supabase.from("events").delete().in("id", ids);
   assertNoError(error, "일정 삭제 실패");
   return { ok: true as const, state: await getAppState() };
 }
