@@ -9,12 +9,14 @@ export function AppPopup({
   children,
   labelledBy,
   className,
+  size = "compact",
 }: {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   labelledBy?: string;
   className?: string;
+  size?: "compact" | "wide";
 }) {
   useEffect(() => {
     if (!open) return;
@@ -47,7 +49,10 @@ export function AppPopup({
         className={cn(
           "absolute flex flex-col overflow-hidden bg-white shadow-2xl",
           "inset-x-0 bottom-0 max-h-[min(92dvh,44rem)] rounded-t-2xl",
-          "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[min(100%-1.5rem,24rem)] sm:max-h-[min(88vh,40rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl",
+          "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[min(88vh,40rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl",
+          size === "wide"
+            ? "sm:w-[min(100%-1.5rem,36rem)]"
+            : "sm:w-[min(100%-1.5rem,24rem)]",
           className,
         )}
       >

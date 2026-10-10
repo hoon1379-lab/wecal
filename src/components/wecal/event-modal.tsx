@@ -26,7 +26,6 @@ import {
 import {
   canCreateCalendarEvents,
   REMINDER_OPTIONS,
-  TYPE_LABEL,
   WORK_TYPE_LABEL,
   type AppState,
   type BulkCreateResponse,
@@ -283,14 +282,27 @@ export function EventModal({
       open={open}
       labelledBy="event-create-title"
       onClose={() => onOpenChange(false)}
+      size="wide"
     >
         <div className="shrink-0 border-b px-3 py-2.5">
-          <h2 id="event-create-title" className="text-[15px] font-semibold">
-            일정 등록
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            여러 캘린더와 여러 날짜를 한 번에 등록합니다. 전체 요약과 iCal은 대상이 아닙니다.
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 id="event-create-title" className="text-[15px] font-semibold">
+                일정 등록
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                여러 캘린더와 여러 날짜를 한 번에 등록합니다. 전체 요약과 iCal은 대상이 아닙니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={() => onOpenChange(false)}
+              className="flex size-8 shrink-0 items-center justify-center rounded-md text-lg leading-none text-muted-foreground hover:bg-muted"
+            >
+              ×
+            </button>
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
@@ -299,25 +311,21 @@ export function EventModal({
             <p className="mb-2 text-xs text-muted-foreground">
               칩을 눌러 여러 캘린더를 고르고, 다시 누르면 빠집니다.
             </p>
-            <div className="flex flex-wrap gap-2">
-              {ownedCalendars.map((cal) => {
-                const enabled = canCreateCalendarEvents(cal);
-                return (
+            <div className="flex flex-wrap items-center gap-2">
+              {ownedCalendars
+                .filter((cal) => canCreateCalendarEvents(cal))
+                .map((cal) => (
                   <CalendarCheck
                     key={cal.id}
                     calendar={cal}
-                    checked={enabled && selected.includes(cal.id)}
-                    disabled={!enabled}
-                    onChange={() => {
-                      if (enabled) toggleCal(cal.id);
-                    }}
+                    checked={selected.includes(cal.id)}
+                    onChange={() => toggleCal(cal.id)}
                   />
-                );
-              })}
+                ))}
               <button
                 type="button"
                 disabled
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed px-2.5 text-xs text-muted-foreground"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed px-2.5 text-xs text-muted-foreground"
               >
                 ⭐ 전체 요약 (조회 전용)
               </button>
@@ -824,31 +832,26 @@ function CalendarCheck({
   calendar,
   checked,
   onChange,
-  disabled,
 }: {
   calendar: Calendar;
   checked: boolean;
   onChange: () => void;
-  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       aria-pressed={checked}
-      disabled={disabled}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (!disabled) onChange();
+        onChange();
       }}
       className={cn(
-        "inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold",
-        disabled
-          ? "cursor-not-allowed border-zinc-200 bg-zinc-50 text-muted-foreground"
-          : checked
-            ? "border-[#1677FF] bg-blue-50 text-blue-900 ring-2 ring-[#1677FF]/30"
-            : "border-zinc-200 bg-white text-foreground",
+        "inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-full border bg-white px-2.5 text-xs font-medium",
+        checked
+          ? "border-[#1677FF] bg-blue-50 text-blue-900"
+          : "border-zinc-200 text-foreground",
       )}
     >
       <span
