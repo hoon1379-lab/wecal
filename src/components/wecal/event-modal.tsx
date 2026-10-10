@@ -26,20 +26,19 @@ import {
   monthGrid,
   WEEKDAYS,
 } from "@/lib/korean-calendar";
-import type {
-  AppState,
-  BulkCreateResponse,
-  Calendar,
-  CalendarType,
-  ReminderOffset,
-  WorkType,
-} from "@/lib/types";
 import {
+  canCreateCalendarEvents,
   REMINDER_OPTIONS,
   TYPE_LABEL,
   WORK_TYPE_LABEL,
+  type AppState,
+  type BulkCreateResponse,
+  type Calendar,
+  type CalendarType,
+  type ReminderOffset,
+  type WorkType,
 } from "@/lib/types";
-import { MEETING_TYPES, POLL_TYPES } from "@/lib/events";
+import { MEETING_TYPES, POLL_TYPES, writableCalendars } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
 const ALL_ID = "__all__";
@@ -59,8 +58,8 @@ export function EventModal({
   initialDate?: string;
   onCreated: (state: AppState, result: BulkCreateResponse) => void;
 }) {
-  const writable = state.calendars.filter((c) => c.canWrite && !c.isIcal);
-  const disabledCals = state.calendars.filter((c) => c.isIcal || !c.canWrite);
+  const writable = writableCalendars(state);
+  const disabledCals = state.calendars.filter((c) => !canCreateCalendarEvents(c));
 
   const defaultChecked = () =>
     activeCalendarId === ALL_ID

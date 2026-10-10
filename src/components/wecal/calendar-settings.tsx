@@ -9,8 +9,14 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
-import type { AppState, Calendar } from "@/lib/types";
-import { ROLE_LABEL, TYPE_LABEL } from "@/lib/types";
+import {
+  canEditCalendarEvents,
+  isOfficerRole,
+  ROLE_LABEL,
+  TYPE_LABEL,
+  type AppState,
+  type Calendar,
+} from "@/lib/types";
 
 export function CalendarSettings({
   calendar,
@@ -46,9 +52,16 @@ export function CalendarSettings({
                 {TYPE_LABEL[calendar.type]} · 멤버 {members.length}명
               </SheetDescription>
             </SheetHeader>
-            <div className="flex items-center gap-2 px-4 text-sm">
-              <span className="size-3 rounded-full" style={{ background: calendar.color }} />
-              <span>내 권한 {ROLE_LABEL[calendar.role]}</span>
+            <div className="space-y-1 px-4 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="size-3 rounded-full" style={{ background: calendar.color }} />
+                <span>내 권한 {ROLE_LABEL[calendar.role]}</span>
+              </div>
+              {canEditCalendarEvents(calendar) && !isOfficerRole(calendar.role) ? (
+                <p className="text-xs text-muted-foreground">
+                  업무 캘린더와 13명 이하 모임은 멤버도 일정을 등록하고 수정할 수 있습니다.
+                </p>
+              ) : null}
             </div>
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4">
               {members.length === 0 ? (

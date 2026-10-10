@@ -15,7 +15,12 @@ import { eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import type { AppState, AttendanceStatus, Calendar, CalendarEvent, UpdateEventInput } from "@/lib/types";
 import { POLL_TYPES } from "@/lib/events";
-import { isOfficerRole, REMINDER_OPTIONS, WORK_TYPE_LABEL } from "@/lib/types";
+import {
+  canDeleteCalendarEvents,
+  canEditCalendarEvents,
+  REMINDER_OPTIONS,
+  WORK_TYPE_LABEL,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function EventDetail({
@@ -33,7 +38,8 @@ export function EventDetail({
   onOpenEvent?: (eventId: string) => void;
   onClose: () => void;
 }) {
-  const canEdit = isOfficerRole(calendar.role) && !calendar.isIcal;
+  const canEdit = canEditCalendarEvents(calendar);
+  const canDelete = canDeleteCalendarEvents(calendar);
   const canVote = event.hasPoll && calendar.role !== "VIEWER" && !calendar.isIcal;
   const [editing, setEditing] = useState(false);
   const [revoting, setRevoting] = useState(false);
@@ -294,19 +300,21 @@ export function EventDetail({
             <p className="text-[11px] text-blue-700">🔔 {reminders.join(" · ")}</p>
           ) : null}
 
-          {canEdit && !editing ? (
+          {(canEdit || canDelete) && !editing ? (
             <div className="space-y-1.5">
-              <button
-                type="button"
-                className="h-9 w-full touch-manipulation rounded-lg border border-input bg-white text-sm font-semibold"
-                onClick={() => {
-                  setConfirmDelete(false);
-                  setEditing(true);
-                }}
-              >
-                일정 수정하기
-              </button>
-              {confirmDelete ? (
+              {canEdit ? (
+                <button
+                  type="button"
+                  className="h-9 w-full touch-manipulation rounded-lg border border-input bg-white text-sm font-semibold"
+                  onClick={() => {
+                    setConfirmDelete(false);
+                    setEditing(true);
+                  }}
+                >
+                  일정 수정하기
+                </button>
+              ) : null}
+              {canDelete && confirmDelete ? (
                 <div className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-2">
                   <p className="text-xs text-red-800">
                     이 캘린더의 일정을 삭제할까요? 다른 캘린더에 같이 올린 일정은 그대로 둡니다.
@@ -329,7 +337,8 @@ export function EventDetail({
                     </button>
                   </div>
                 </div>
-              ) : (
+              ) : null}
+              {canDelete && !confirmDelete ? (
                 <button
                   type="button"
                   className="h-9 w-full touch-manipulation rounded-lg border border-red-200 bg-white text-sm font-semibold text-red-700"
@@ -337,7 +346,7 @@ export function EventDetail({
                 >
                   일정 삭제하기
                 </button>
-              )}
+              ) : null}
             </div>
           ) : null}
           {canEdit && editing ? (

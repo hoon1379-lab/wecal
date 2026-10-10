@@ -246,6 +246,39 @@ export function isOfficerRole(role: Role) {
   return role === "OWNER" || role === "ADMIN";
 }
 
+/** 13명 이하 일반 캘린더는 멤버도 일정을 수정한다. 14명부터는 운영진만 수정한다. */
+export const OPEN_EVENT_EDIT_LIMIT = 13;
+
+function isWritableMember(calendar: Calendar) {
+  return !calendar.isIcal && calendar.type !== "ICAL" && calendar.role !== "VIEWER";
+}
+
+export function canCreateCalendarEvents(calendar: Calendar) {
+  if (!isWritableMember(calendar)) return false;
+  if (calendar.type === "WORK") return true;
+  return calendar.canWrite;
+}
+
+export function canEditCalendarEvents(calendar: Calendar) {
+  if (!isWritableMember(calendar)) return false;
+  if (isOfficerRole(calendar.role) || calendar.type === "WORK") return true;
+  return calendar.memberIds.length <= OPEN_EVENT_EDIT_LIMIT;
+}
+
+export function canDeleteCalendarEvents(calendar: Calendar) {
+  return isWritableMember(calendar) && isOfficerRole(calendar.role);
+}
+
+export function eventEditDeniedMessage(calendar: Calendar | undefined) {
+  if (!calendar || calendar.isIcal || calendar.type === "ICAL" || calendar.role === "VIEWER") {
+    return "보기 권한과 구독 캘린더에서는 일정을 수정할 수 없습니다.";
+  }
+  if (calendar.type !== "WORK" && calendar.memberIds.length > OPEN_EVENT_EDIT_LIMIT) {
+    return "14명 이상 캘린더는 방장과 부관리자만 일정을 수정할 수 있습니다.";
+  }
+  return "이 캘린더에서는 일정을 수정할 수 없습니다.";
+}
+
 export const TYPE_LABEL: Record<CalendarType, string> = {
   KYE: "계모임",
   CLUB: "동호회",

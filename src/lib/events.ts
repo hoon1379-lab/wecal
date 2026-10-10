@@ -1,17 +1,18 @@
 import { addDays, eventDateKey, startOfWeek } from "./korean-calendar";
-import type {
-  AppState,
-  AttendanceStatus,
-  BulkCreateRequest,
-  BulkCreateResponse,
-  Calendar,
-  CalendarEvent,
-  CalendarType,
-  CommonPayload,
-  EventReminder,
-  PartialFailure,
-  PollResponse,
-  TypeOverride,
+import {
+  canCreateCalendarEvents,
+  type AppState,
+  type AttendanceStatus,
+  type BulkCreateRequest,
+  type BulkCreateResponse,
+  type Calendar,
+  type CalendarEvent,
+  type CalendarType,
+  type CommonPayload,
+  type EventReminder,
+  type PartialFailure,
+  type PollResponse,
+  type TypeOverride,
 } from "./types";
 
 export function nid(prefix: string) {
@@ -19,7 +20,7 @@ export function nid(prefix: string) {
 }
 
 export function writableCalendars(state: AppState) {
-  return state.calendars.filter((c) => c.canWrite && !c.isIcal && c.type !== "ICAL");
+  return state.calendars.filter((c) => canCreateCalendarEvents(c));
 }
 
 export function mergePayload(
@@ -113,7 +114,7 @@ export function bulkCreate(
       failures.push({ calendar_id: calendarId, reason: "iCal 구독은 등록 대상이 아닙니다" });
       continue;
     }
-    if (!calendar.canWrite) {
+    if (!canCreateCalendarEvents(calendar)) {
       failures.push({ calendar_id: calendarId, reason: "권한 없음" });
       continue;
     }
