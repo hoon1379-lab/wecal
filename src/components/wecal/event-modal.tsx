@@ -810,7 +810,7 @@ export function EventModal({
           <Button type="button" variant="outline" className="h-9 flex-1" onClick={() => onOpenChange(false)}>
             취소
           </Button>
-          <Button type="button" className="h-9 flex-1 bg-[#1677FF] text-white hover:bg-[#1677FF]/90" disabled={saving} onClick={submit}>
+          <Button type="button" className="h-9 min-w-0 flex-1 bg-[#1677FF] text-white hover:bg-[#1677FF]/90" disabled={saving} onClick={submit}>
             {ctaLabel(effectiveDates.length, selected.length)}
           </Button>
         </DialogFooter>

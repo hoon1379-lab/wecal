@@ -12,9 +12,9 @@ export function eventTimeLabel(event: CalendarEvent) {
 
 export function ctaLabel(dateCount: number, calendarCount: number) {
   if (calendarCount === 0 || dateCount === 0) return "등록하기";
-  if (dateCount === 1 && calendarCount === 1) return "일정 등록하기";
-  if (dateCount === 1) return `${calendarCount}개 캘린더에 등록하기`;
-  return `${calendarCount}개 캘린더 · ${dateCount}개 날짜 (총 ${calendarCount * dateCount}건) 등록하기`;
+  const total = calendarCount * dateCount;
+  if (total === 1) return "등록하기";
+  return `${total}건 등록`;
 }
 
 export function monthTitle(year: number, month: number) {

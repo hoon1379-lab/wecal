@@ -175,7 +175,7 @@ export function EventDetail({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
-          {event.hasPoll ? (
+          {event.hasPoll && !editing ? (
             <section className="rounded-lg bg-zinc-50 px-2.5 py-2.5">
               <p className="text-xs font-semibold">내 참석</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -607,7 +607,7 @@ function EventEditForm({
         <p className="text-xs text-muted-foreground">저장 중...</p>
       ) : null}
       {scopeAsk ? (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2">
+        <div className="sticky bottom-0 z-10 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 shadow-sm">
           {series.length > 1 ? (
             <>
               <p className="text-xs font-semibold text-blue-950">
