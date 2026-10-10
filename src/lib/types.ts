@@ -261,7 +261,9 @@ function isWritableMember(calendar: Calendar) {
 
 export function canCreateCalendarEvents(calendar: Calendar) {
   if (!isWritableMember(calendar)) return false;
-  if (calendar.type === "WORK" || calendar.type === "PERSONAL") return true;
+  if (isOfficerRole(calendar.role) || calendar.type === "WORK" || calendar.type === "PERSONAL") {
+    return true;
+  }
   return calendar.canWrite;
 }
 

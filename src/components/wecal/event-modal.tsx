@@ -55,7 +55,7 @@ export function EventModal({
   onCreated: (state: AppState, result: BulkCreateResponse) => void;
 }) {
   const writable = writableCalendars(state);
-  const disabledCals = state.calendars.filter((c) => !canCreateCalendarEvents(c));
+  const ownedCalendars = state.calendars;
 
   const defaultChecked = () =>
     activeCalendarId === ALL_ID
@@ -284,22 +284,44 @@ export function EventModal({
           </p>
         </div>
 
-        <div className="shrink-0 space-y-1.5 border-b bg-blue-50/70 px-3 py-2.5">
+        <div className="shrink-0 border-b bg-blue-50/70 px-3 py-2">
           <div className="flex items-center justify-between gap-2">
             <Label className="text-sm font-semibold">등록할 캘린더</Label>
             <span className="text-xs font-semibold text-[#1677FF]">
+              보유 {ownedCalendars.length}개 ·{" "}
               {selectedCals.length ? `${selectedCals.length}개 선택` : "1개 이상 선택"}
             </span>
           </div>
-          <div className="max-h-36 space-y-1 overflow-y-auto">
-            {writable.map((cal) => (
-              <CalendarCheck
-                key={cal.id}
-                calendar={cal}
-                checked={selected.includes(cal.id)}
-                onChange={() => toggleCal(cal.id)}
-              />
-            ))}
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
+          <div className="space-y-1">
+            <p className="text-[11px] text-muted-foreground">
+              내가 들어 있는 캘린더를 모두 보여 줍니다. 체크한 곳에 같이 등록됩니다.
+            </p>
+            {ownedCalendars.map((cal) => {
+              const enabled = canCreateCalendarEvents(cal);
+              return (
+                <CalendarCheck
+                  key={cal.id}
+                  calendar={cal}
+                  checked={enabled && selected.includes(cal.id)}
+                  disabled={!enabled}
+                  reason={
+                    cal.isIcal || cal.type === "ICAL"
+                      ? "구독"
+                      : cal.role === "VIEWER"
+                        ? "보기 전용"
+                        : enabled
+                          ? undefined
+                          : "등록 권한 없음"
+                  }
+                  onChange={() => {
+                    if (enabled) toggleCal(cal.id);
+                  }}
+                />
+              );
+            })}
             <button
               type="button"
               disabled
@@ -308,23 +330,8 @@ export function EventModal({
               <input type="checkbox" disabled className="size-4" />
               ⭐ 전체 요약 (조회 전용)
             </button>
-            {disabledCals
-              .filter((c) => c.isIcal)
-              .map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  disabled
-                  className="flex h-9 w-full items-center gap-2 rounded-lg border px-2.5 text-left text-xs text-muted-foreground"
-                >
-                  <input type="checkbox" disabled className="size-4" />
-                  {c.name} · 구독
-                </button>
-              ))}
           </div>
-        </div>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
           {mixed ? (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
               투표·정원은 동호회/소모임에만, 업무 태그는 업무 캘린더에만 적용됩니다. 개인 캘린더에는 투표를 넣지 않습니다.
@@ -819,31 +826,39 @@ function CalendarCheck({
   calendar,
   checked,
   onChange,
+  disabled,
+  reason,
 }: {
   calendar: Calendar;
   checked: boolean;
   onChange: () => void;
+  disabled?: boolean;
+  reason?: string;
 }) {
   return (
     <button
       type="button"
       aria-pressed={checked}
+      disabled={disabled}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        onChange();
+        if (!disabled) onChange();
       }}
       className={cn(
-        "flex h-9 w-full cursor-pointer touch-manipulation items-center gap-2 rounded-lg border px-2.5 text-left text-sm font-semibold",
-        checked
-          ? "border-blue-500 bg-blue-50 text-blue-900"
-          : "border-zinc-200 bg-white text-foreground hover:border-blue-300",
+        "flex h-9 w-full touch-manipulation items-center gap-2 rounded-lg border px-2.5 text-left text-sm font-semibold",
+        disabled
+          ? "cursor-not-allowed border-zinc-200 bg-zinc-50 text-muted-foreground"
+          : checked
+            ? "cursor-pointer border-blue-500 bg-blue-50 text-blue-900"
+            : "cursor-pointer border-zinc-200 bg-white text-foreground hover:border-blue-300",
       )}
     >
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         readOnly
         tabIndex={-1}
         className="pointer-events-none size-4 shrink-0 accent-[#1677FF]"
@@ -855,7 +870,7 @@ function CalendarCheck({
       />
       <span className="min-w-0 flex-1 truncate">{calendar.name}</span>
       <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
-        {TYPE_LABEL[calendar.type]}
+        {reason ?? TYPE_LABEL[calendar.type]}
       </span>
     </button>
   );
