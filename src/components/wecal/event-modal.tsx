@@ -134,8 +134,10 @@ export function EventModal({
     setError(null);
   }
 
-  function toggleCal(id: string, on: boolean) {
-    setSelected((prev) => (on ? [...prev, id] : prev.filter((x) => x !== id)));
+  function toggleCal(id: string) {
+    setSelected((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
   }
 
   function toggleDate(key: string) {
@@ -284,13 +286,16 @@ export function EventModal({
         <div className="space-y-4">
           <div>
             <Label className="mb-2 block">등록할 캘린더 (여러 개 가능)</Label>
+            <p className="mb-2 text-xs text-muted-foreground">
+              칩을 눌러 여러 캘린더를 같이 고를 수 있습니다. 다시 누르면 빠집니다.
+            </p>
             <div className="flex flex-wrap gap-2">
               {writable.map((cal) => (
                 <CalendarCheck
                   key={cal.id}
                   calendar={cal}
                   checked={selected.includes(cal.id)}
-                  onChange={(on) => toggleCal(cal.id, on)}
+                  onChange={() => toggleCal(cal.id)}
                 />
               ))}
               <button
@@ -698,26 +703,35 @@ function CalendarCheck({
 }: {
   calendar: Calendar;
   checked: boolean;
-  onChange: (on: boolean) => void;
+  onChange: () => void;
 }) {
   return (
-    <label
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={onChange}
       className={cn(
-        "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs font-bold ring-2 ring-offset-1 transition",
-        checked ? "ring-[#1677FF]" : "opacity-70 ring-transparent",
+        "inline-flex h-8 touch-manipulation items-center gap-1.5 rounded-md px-2.5 text-xs font-bold ring-2 ring-offset-1 transition",
+        checked ? "ring-[#1677FF] ring-offset-2" : "opacity-70 ring-transparent",
       )}
       style={{
         background: calendar.color,
         color: contrastText(calendar.color),
       }}
     >
-      <Checkbox
-        checked={checked}
-        onCheckedChange={(v) => onChange(Boolean(v))}
-        className="border-white/70 data-checked:bg-white data-checked:text-black"
-      />
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-3.5 items-center justify-center rounded-[3px] border text-[10px] leading-none",
+          checked
+            ? "border-white bg-white text-black"
+            : "border-white/80 bg-transparent",
+        )}
+      >
+        {checked ? "✓" : ""}
+      </span>
       {calendar.name}
-    </label>
+    </button>
   );
 }
 
