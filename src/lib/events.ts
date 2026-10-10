@@ -146,6 +146,7 @@ export function bulkCreate(
         crossPostGroupId,
         createdBy: actorId,
         recurrenceNote: req.common_payload.recurrence_note,
+        updatedAt: new Date().toISOString(),
       });
       for (const offsetMinutes of req.common_payload.reminder_offsets ?? []) {
         createdReminders.push({

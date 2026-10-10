@@ -28,6 +28,7 @@ import { CreateCalendarDialog } from "./create-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
+import { useSharedCalendar } from "./use-shared-calendar";
 import { WeCalMark } from "./wecal-mark";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
 import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
@@ -51,7 +52,7 @@ export function WecalApp({
   initialCalendarId?: string;
 }) {
   const router = useRouter();
-  const [state, setState] = useState(initial);
+  const [state, setState] = useSharedCalendar(initial);
   const [active, setActive] = useState(() =>
     initial.calendars.some((calendar) => calendar.id === initialCalendarId)
       ? (initialCalendarId as string)

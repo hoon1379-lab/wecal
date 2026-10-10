@@ -52,6 +52,7 @@ export interface UpdateEventInput {
   allowGuest?: boolean;
   workType?: WorkType | null;
   visibility?: Visibility;
+  updatedAt?: string;
 }
 
 export interface CreateCalendarInput {
@@ -80,6 +81,7 @@ export interface CalendarEvent {
   crossPostGroupId?: string;
   createdBy: string;
   recurrenceNote?: string;
+  updatedAt?: string;
 }
 
 export interface PollResponse {

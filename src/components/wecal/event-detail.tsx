@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -435,6 +435,34 @@ function EventEditForm({
   const [waitlist, setWaitlist] = useState(Boolean(event.allowWaitlist));
   const [guest, setGuest] = useState(Boolean(event.allowGuest));
   const [saving, setSaving] = useState(false);
+  const appliedKey = useRef("");
+
+  function applyEvent(next: CalendarEvent) {
+    setTitle(next.title);
+    setLocation(next.location ?? "");
+    setDate(eventDateKey(next.startTime));
+    setStart(next.startTime.slice(11, 16));
+    setEnd(next.endTime.slice(11, 16));
+    setIsAllDay(next.isAllDay);
+    setHasPoll(next.hasPoll);
+    setCapacity(next.capacityLimit ?? 8);
+    setWaitlist(Boolean(next.allowWaitlist));
+    setGuest(Boolean(next.allowGuest));
+  }
+
+  const remoteKey =
+    event.updatedAt ?? `${event.title}|${event.startTime}|${event.location ?? ""}`;
+
+  useEffect(() => {
+    if (saving) return;
+    if (appliedKey.current === remoteKey) return;
+    const first = appliedKey.current === "";
+    appliedKey.current = remoteKey;
+    applyEvent(event);
+    if (!first) {
+      toast.message("다른 멤버가 이 일정을 수정했습니다. 입력칸을 최신으로 맞췄습니다.");
+    }
+  }, [event, remoteKey, saving]);
 
   async function save() {
     if (!title.trim()) {
@@ -455,19 +483,34 @@ function EventEditForm({
       allowGuest: showPoll && hasPoll && guest,
       workType: event.workType ?? null,
       visibility: event.visibility,
+      updatedAt: event.updatedAt,
     };
     const res = await fetch(`/api/v1/events/${event.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const json = (await res.json()) as { error?: string; state?: AppState };
+    const json = (await res.json()) as {
+      error?: string;
+      state?: AppState;
+      conflict?: boolean;
+    };
     setSaving(false);
+    if (json.state) onSaved(json.state);
+    if (res.status === 409) {
+      const fresh = json.state?.events.find((item) => item.id === event.id);
+      if (fresh) {
+        appliedKey.current =
+          fresh.updatedAt ?? `${fresh.title}|${fresh.startTime}|${fresh.location ?? ""}`;
+        applyEvent(fresh);
+      }
+      toast.error("다른 멤버가 먼저 저장했습니다. 최신 내용으로 바꿨습니다.");
+      return;
+    }
     if (!res.ok || !json.state) {
       toast.error(json.error ?? "일정을 수정하지 못했습니다.");
       return;
     }
-    onSaved(json.state);
     toast.success("일정을 수정했습니다.");
   }
 

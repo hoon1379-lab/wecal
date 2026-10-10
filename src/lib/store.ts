@@ -424,6 +424,7 @@ export function updateEvent(
     endTime,
     hasPoll,
     pollId: hasPoll ? (patch.pollId ?? event.pollId ?? nid("poll")) : undefined,
+    updatedAt: patch.updatedAt ?? new Date().toISOString(),
   };
   state = {
     ...state,

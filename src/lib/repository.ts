@@ -188,6 +188,7 @@ export async function getAppState(): Promise<AppState> {
     crossPostGroupId: row.cross_post_group_id ?? undefined,
     createdBy: row.created_by,
     recurrenceNote: row.recurrence_note ?? undefined,
+    updatedAt: row.updated_at ?? row.created_at ?? undefined,
   }));
   const responses: PollResponse[] = (responsesResult.data ?? []).map((row) => ({
     pollId: row.poll_id,
@@ -378,6 +379,21 @@ export async function updateEventApp(eventId: string, input: UpdateEventInput) {
   const endTime = isoOnDate(input.date, endClock.hour, endClock.minute);
   if (endTime <= startTime) return { error: "끝나는 시각이 시작보다 뒤여야 합니다." };
 
+  const current = isSupabaseConfigured() ? await getAppState() : memory.getState();
+  const event = current.events.find((item) => item.id === eventId);
+  if (!event) return { error: "일정을 찾을 수 없습니다." };
+  const calendar = current.calendars.find((item) => item.id === event.calendarId);
+  if (!calendar || !canEditCalendarEvents(calendar)) {
+    return { error: eventEditDeniedMessage(calendar) };
+  }
+  if (input.updatedAt && event.updatedAt && input.updatedAt !== event.updatedAt) {
+    return {
+      error: "다른 멤버가 먼저 수정했습니다.",
+      conflict: true as const,
+      state: current,
+    };
+  }
+
   if (!isSupabaseConfigured()) {
     return memory.updateEvent(eventId, {
       title,
@@ -391,20 +407,13 @@ export async function updateEventApp(eventId: string, input: UpdateEventInput) {
       allowGuest: Boolean(input.hasPoll && input.allowGuest),
       workType: input.workType,
       visibility: input.visibility,
+      updatedAt: new Date().toISOString(),
     });
-  }
-
-  const state = await getAppState();
-  const event = state.events.find((item) => item.id === eventId);
-  if (!event) return { error: "일정을 찾을 수 없습니다." };
-  const calendar = state.calendars.find((item) => item.id === event.calendarId);
-  if (!calendar || !canEditCalendarEvents(calendar)) {
-    return { error: eventEditDeniedMessage(calendar) };
   }
 
   const hasPoll = calendar.type === "WORK" ? false : Boolean(input.hasPoll);
   const pollId = hasPoll ? event.pollId ?? nid("poll") : null;
-  const { error } = await getSupabase()
+  let query = getSupabase()
     .from("events")
     .update({
       title,
@@ -421,7 +430,16 @@ export async function updateEventApp(eventId: string, input: UpdateEventInput) {
       visibility: input.visibility ?? event.visibility,
     })
     .eq("id", eventId);
+  if (input.updatedAt) query = query.eq("updated_at", input.updatedAt);
+  const { data, error } = await query.select("id");
   assertNoError(error, "일정 수정 실패");
+  if (input.updatedAt && (!data || data.length === 0)) {
+    return {
+      error: "다른 멤버가 먼저 수정했습니다.",
+      conflict: true as const,
+      state: await getAppState(),
+    };
+  }
   return { ok: true as const, state: await getAppState() };
 }
 
