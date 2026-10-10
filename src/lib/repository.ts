@@ -951,7 +951,7 @@ export async function acceptInviteApp(token: string) {
   const gate = billingGate(calendar);
   if (gate) {
     return {
-      error: "이 캘린더 인원에 맞는 이용권이 필요합니다. 방장·부관리자에게 VIP 또는 VVIP를 요청해 주세요.",
+      error: "이 캘린더 인원에 맞는 이용권이 필요합니다. 방장·부방장 또는 회장·부회장에게 이용권을 요청해 주세요.",
     };
   }
   const { error } = await getSupabase().from("calendar_members").insert({

@@ -184,15 +184,15 @@ function PickStep({
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">캘린더별 이용권</h1>
       <p className="mt-3 max-w-xl text-base text-[#5f6368]">
         이용권은 워크스페이스 전체가 아니라 캘린더마다 따로 발생합니다. 동호회마다 활동이
-        다를 수 있고, 어떤 캘린더에서는 일반 멤버일 수 있으니 방장·부관리자만 그 캘린더의
-        VIP 또는 VVIP를 켭니다.
+        다를 수 있고, 어떤 캘린더에서는 일반 멤버일 수 있으니 방장·부방장 또는 회장·부회장만
+        그 캘린더 이용권을 켭니다.
       </p>
 
       <div className="mt-8 grid gap-4 md:grid-cols-2">
         {BILLING_PLANS.map((plan) => (
           <article key={plan.id} className="rounded-3xl border border-[#dadce0] bg-white p-6">
             <p className="text-sm text-[#5f6368]">{plan.audience}</p>
-            <h2 className="mt-1 text-2xl font-medium tracking-tight">{plan.name}</h2>
+            <h2 className="mt-1 text-[22px] leading-snug font-medium tracking-tight">{plan.name}</h2>
             <p className="mt-2 text-sm text-[#3c4043]">{plan.tagline}</p>
             <p className="mt-5 flex items-end gap-1">
               <span className="text-[40px] leading-none tracking-tight">{formatWon(plan.price)}</span>
@@ -210,8 +210,8 @@ function PickStep({
 
       <h2 className="mt-12 text-xl font-medium">내 캘린더</h2>
       <p className="mt-2 text-sm text-[#5f6368]">
-        13명 이하는 무료입니다. 14번째 초대부터는 그 캘린더에 VIP가, 100명부터는 VVIP가
-        필요합니다.
+        13명 이하는 무료입니다. 14번째 초대부터는 「내가 방장/부방장이다!」가, 100명부터는
+        「내가 회장 부회장이다!」가 필요합니다.
       </p>
       <div className="mt-5 space-y-3">
         {calendars.length === 0 ? (
@@ -273,7 +273,7 @@ function CalendarBillingCard({
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium",
+            "max-w-[11rem] shrink-0 rounded-full px-2.5 py-1 text-center text-xs leading-snug font-medium",
             current
               ? "bg-[#e8f0fe] text-[#1967d2]"
               : status.need
@@ -292,13 +292,14 @@ function CalendarBillingCard({
               type="button"
               onClick={() => onChoose(calendar, plan.id)}
               className={cn(
-                "h-10 rounded-full border text-sm font-medium",
+                "flex min-h-12 flex-col items-center justify-center rounded-2xl border px-2 py-1.5 text-xs leading-snug font-medium",
                 calendar.billingPlan === plan.id
                   ? "border-[#1a73e8] bg-[#e8f0fe] text-[#1967d2]"
                   : "border-[#dadce0] bg-white text-[#202124]",
               )}
             >
-              {plan.name} {formatWon(plan.price)}
+              {plan.name}
+              <span className="mt-0.5 block font-normal">{formatWon(plan.price)}</span>
             </button>
           ))}
         </div>
