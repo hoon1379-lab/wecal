@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
@@ -25,6 +24,7 @@ import { EventDetail } from "./event-detail";
 import { WidgetGallery } from "./widgets";
 import { InsightsMenu } from "./insights-menu";
 import { CreateCalendarDialog } from "./create-calendar-dialog";
+import { CalendarLayerList } from "./calendar-layer-list";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
@@ -40,8 +40,10 @@ import {
   todayKey,
   weekdayIndex,
 } from "@/lib/korean-calendar";
-import type { AppState, Calendar, CalendarEvent, CalendarType } from "@/lib/types";
-import { canInviteToCalendar, TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
+import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
+import { moveCalendarId, normalizeCalendarPrefs, sortByCalendarOrder } from "@/lib/calendar-prefs";
+import { canInviteToCalendar, WORK_TYPE_LABEL } from "@/lib/types";
+import type { CalendarPrefs } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function WecalApp({
@@ -64,18 +66,13 @@ export function WecalApp({
   const [modal, setModal] = useState(false);
   const [modalDate, setModalDate] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [layers, setLayers] = useState<Record<Exclude<CalendarType, "ICAL">, boolean>>({
-    PERSONAL: true,
-    KYE: true,
-    CLUB: true,
-    SMALL: true,
-    WORK: true,
-  });
-  const [hideIcal, setHideIcal] = useState(false);
-  const [selectedCalendarIds, setSelectedCalendarIds] = useState(
-    () => new Set(initial.calendars.map((calendar) => calendar.id)),
-  );
   const knownCalendarIds = useRef(new Set(initial.calendars.map((calendar) => calendar.id)));
+  const calendarPrefs = normalizeCalendarPrefs(
+    state.calendars.map((calendar) => calendar.id),
+    state.calendarPrefs,
+  );
+  const selectedCalendarIds = new Set(calendarPrefs.visibleIds);
+  const orderedCalendars = sortByCalendarOrder(state.calendars, calendarPrefs.order);
   const [mobileTab, setMobileTab] = useState<"cal" | "vote" | "dues" | "group">("cal");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState("박민수");
@@ -94,9 +91,7 @@ export function WecalApp({
 
   const visibleCalendars = state.calendars.filter((c) => {
     if (active !== ALL_ID) return c.id === active;
-    if (!selectedCalendarIds.has(c.id)) return false;
-    if (c.type === "ICAL") return !hideIcal;
-    return layers[c.type];
+    return selectedCalendarIds.has(c.id);
   });
   const visibleIds = new Set(visibleCalendars.map((c) => c.id));
   const visibleEvents = state.events.filter((e) => visibleIds.has(e.calendarId));
@@ -124,11 +119,7 @@ export function WecalApp({
     setMonth(d.getUTCMonth() + 1);
   }
 
-  const inviteTargets = [...state.calendars].sort((a, b) => {
-    if (a.id === active) return -1;
-    if (b.id === active) return 1;
-    return a.name.localeCompare(b.name, "ko");
-  });
+  const inviteTargets = orderedCalendars;
 
   function openInvite(calendarId?: string) {
     const preferred =
@@ -205,8 +196,41 @@ export function WecalApp({
   }
 
   function updateCalendarSelection(ids: Set<string>) {
-    setSelectedCalendarIds(ids);
+    void saveCalendarPrefs({
+      ...calendarPrefs,
+      visibleIds: [...ids],
+    });
     setActive(ALL_ID);
+  }
+
+  async function saveCalendarPrefs(next: CalendarPrefs) {
+    const normalized = normalizeCalendarPrefs(
+      state.calendars.map((calendar) => calendar.id),
+      next,
+    );
+    setState({ ...state, calendarPrefs: normalized });
+    await fetch("/api/v1/calendar-prefs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(normalized),
+    });
+  }
+
+  function toggleCalendarVisible(id: string, visible: boolean) {
+    const current = new Set(calendarPrefs.visibleIds);
+    if (visible) current.add(id);
+    else current.delete(id);
+    void saveCalendarPrefs({
+      ...calendarPrefs,
+      visibleIds: [...current],
+    });
+  }
+
+  function reorderCalendars(fromId: string, toId: string) {
+    void saveCalendarPrefs({
+      ...calendarPrefs,
+      order: moveCalendarId(calendarPrefs.order, fromId, toId),
+    });
   }
 
   async function logout() {
@@ -217,7 +241,18 @@ export function WecalApp({
   function handleCalendarCreated(nextState: AppState, calendarId: string) {
     setState(nextState);
     knownCalendarIds.current.add(calendarId);
-    setSelectedCalendarIds((current) => new Set(current).add(calendarId));
+    const prefs = normalizeCalendarPrefs(
+      nextState.calendars.map((calendar) => calendar.id),
+      nextState.calendarPrefs,
+    );
+    if (!prefs.visibleIds.includes(calendarId)) prefs.visibleIds.push(calendarId);
+    if (!prefs.order.includes(calendarId)) prefs.order.push(calendarId);
+    setState({ ...nextState, calendarPrefs: prefs });
+    void fetch("/api/v1/calendar-prefs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(prefs),
+    });
     setActive(calendarId);
   }
 
@@ -231,12 +266,11 @@ export function WecalApp({
     if (newcomers.length === 0 && gone.length === 0) return;
     newcomers.forEach((calendar) => knownCalendarIds.current.add(calendar.id));
     gone.forEach((id) => knownCalendarIds.current.delete(id));
-    setSelectedCalendarIds((current) => {
-      const next = new Set(current);
-      newcomers.forEach((calendar) => next.add(calendar.id));
-      gone.forEach((id) => next.delete(id));
-      return next;
-    });
+    const next = normalizeCalendarPrefs(
+      state.calendars.map((calendar) => calendar.id),
+      state.calendarPrefs,
+    );
+    setState({ ...state, calendarPrefs: next });
   }, [state.calendars]);
 
   useEffect(() => {
@@ -358,7 +392,7 @@ export function WecalApp({
                 setMobileTab("cal");
               }}
             />
-            {state.calendars
+            {orderedCalendars
               .filter((c) => !c.isIcal)
               .map((c) => (
                 <SheetBadge
@@ -389,6 +423,22 @@ export function WecalApp({
               onOpen={(event) => setSelectedEventId(event.id)}
             />
             <p className="text-[11px] text-muted-foreground">{briefing}</p>
+            {active === ALL_ID ? (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold">전체 요약에 겹쳐 볼 캘린더 · 끌어다 순서 변경</p>
+                <CalendarLayerList
+                  variant="chips"
+                  calendars={orderedCalendars}
+                  visibleIds={selectedCalendarIds}
+                  onOpen={(id) => {
+                    setActive(id);
+                    setMobileTab("cal");
+                  }}
+                  onToggle={toggleCalendarVisible}
+                  onReorder={reorderCalendars}
+                />
+              </div>
+            ) : null}
             {view === "month" ? (
               <MonthView
                 year={year}
@@ -489,41 +539,20 @@ export function WecalApp({
               active={active === ALL_ID}
               onClick={() => setActive(ALL_ID)}
               label="⭐ 전체 요약 / All"
-              hint="조회 전용"
+              hint={`${selectedCalendarIds.size}개 표시`}
             />
-            {(["PERSONAL", "CLUB", "KYE", "SMALL", "WORK"] as CalendarType[]).map((type) => (
-              <div key={type} className="pt-3">
-                <p className="px-2 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  {TYPE_LABEL[type]}
-                </p>
-                {state.calendars
-                  .filter((c) => c.type === type)
-                  .map((c) => (
-                    <SideItem
-                      key={c.id}
-                      active={active === c.id}
-                      onClick={() => setActive(c.id)}
-                      label={c.name}
-                      color={c.color}
-                      hint={c.canWrite ? undefined : "읽기 전용"}
-                    />
-                  ))}
-              </div>
-            ))}
-            <div className="pt-3">
-              <p className="px-2 text-[10px] font-semibold text-muted-foreground">iCal 구독</p>
-              {state.calendars
-                .filter((c) => c.isIcal)
-                .map((c) => (
-                  <SideItem
-                    key={c.id}
-                    active={active === c.id}
-                    onClick={() => setActive(c.id)}
-                    label={c.name}
-                    color={c.color}
-                    hint="등록 불가"
-                  />
-                ))}
+            <p className="px-2 pt-3 text-[10px] font-semibold text-muted-foreground">
+              체크한 캘린더만 전체 요약에 겹칩니다. 줄을 끌어 순서를 바꿉니다.
+            </p>
+            <div className="pt-1">
+              <CalendarLayerList
+                calendars={orderedCalendars}
+                visibleIds={selectedCalendarIds}
+                activeId={active}
+                onOpen={setActive}
+                onToggle={toggleCalendarVisible}
+                onReorder={reorderCalendars}
+              />
             </div>
             <CreateCalendarDialog onCreated={handleCalendarCreated} />
             <div className="pt-3">
@@ -614,23 +643,23 @@ export function WecalApp({
           </div>
 
           {active === ALL_ID ? (
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-              {(Object.keys(layers) as Array<keyof typeof layers>).map((k) => (
-                <label key={k} className="flex items-center gap-1">
-                  <Checkbox
-                    checked={layers[k]}
-                    onCheckedChange={(v) => setLayers({ ...layers, [k]: Boolean(v) })}
-                  />
-                  <span className="size-2 rounded-full" style={{ background: TYPE_DOT[k] }} />
-                  {TYPE_LABEL[k]}만 {layers[k] ? "보기" : "숨김"}
-                </label>
-              ))}
-              <label className="flex items-center gap-1">
-                <Checkbox checked={!hideIcal} onCheckedChange={(v) => setHideIcal(!v)} />
-                iCal 오버레이
-              </label>
+            <div className="mt-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold">전체 요약에 겹쳐 볼 캘린더</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {selectedCalendarIds.size}개 표시 · 끌어다 순서 변경
+                </p>
+              </div>
+              <CalendarLayerList
+                variant="chips"
+                calendars={orderedCalendars}
+                visibleIds={selectedCalendarIds}
+                onOpen={setActive}
+                onToggle={toggleCalendarVisible}
+                onReorder={reorderCalendars}
+              />
               {conflicts.size > 0 ? (
-                <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-900">
+                <span className="inline-flex rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
                   ⚠️ 일정 겹침 {conflicts.size}건 (크로스포스트 복제는 제외)
                 </span>
               ) : null}

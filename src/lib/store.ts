@@ -407,6 +407,10 @@ function seed(): AppState {
       restConfigured: false,
       authenticated: false,
     },
+    calendarPrefs: {
+      order: calendars.map((calendar) => calendar.id),
+      visibleIds: calendars.map((calendar) => calendar.id),
+    },
   };
 }
 
@@ -423,6 +427,10 @@ export function resetState() {
 
 export function setState(next: AppState) {
   state = next;
+}
+
+export function setCalendarPrefs(prefs: AppState["calendarPrefs"]) {
+  state = { ...state, calendarPrefs: prefs };
 }
 
 export function bulkCreateFromRequest(req: BulkCreateRequest) {

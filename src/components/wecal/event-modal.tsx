@@ -24,6 +24,7 @@ import {
   type SolarFrequency,
 } from "@/lib/korean-calendar";
 import { CalendarChipList } from "@/components/wecal/calendar-chips";
+import { sortByCalendarOrder } from "@/lib/calendar-prefs";
 import {
   canCreateCalendarEvents,
   REMINDER_OPTIONS,
@@ -54,14 +55,16 @@ export function EventModal({
   onCreated: (state: AppState, result: BulkCreateResponse) => void;
 }) {
   const writable = writableCalendars(state);
-  const listedCalendars = [...state.calendars].sort((a, b) => {
-    if (a.id === activeCalendarId) return -1;
-    if (b.id === activeCalendarId) return 1;
-    const aWrite = canCreateCalendarEvents(a) ? 0 : 1;
-    const bWrite = canCreateCalendarEvents(b) ? 0 : 1;
-    if (aWrite !== bWrite) return aWrite - bWrite;
-    return a.name.localeCompare(b.name, "ko");
-  });
+  const listedCalendars = sortByCalendarOrder(
+    state.calendars,
+    state.calendarPrefs?.order ?? [],
+  ).sort(
+    (a, b) => {
+      if (a.id === activeCalendarId) return -1;
+      if (b.id === activeCalendarId) return 1;
+      return 0;
+    },
+  );
 
   const defaultChecked = () => {
     if (activeCalendarId === ALL_ID) return [];

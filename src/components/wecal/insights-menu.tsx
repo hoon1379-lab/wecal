@@ -32,6 +32,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ImprovePanel } from "@/components/wecal/improve-panel";
+import { sortByCalendarOrder } from "@/lib/calendar-prefs";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import {
   attendanceRanking,
@@ -205,7 +206,7 @@ function CalendarSelector({
         </label>
       </div>
       <div className="mt-4 space-y-2">
-        {state.calendars.map((calendar) => (
+        {sortByCalendarOrder(state.calendars, state.calendarPrefs?.order ?? []).map((calendar) => (
           <label
             key={calendar.id}
             className="flex cursor-pointer items-center gap-3 rounded-lg border bg-white p-3"

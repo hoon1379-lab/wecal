@@ -144,6 +144,11 @@ export interface AppSettings {
   billingPlan: BillingPlanId | null;
 }
 
+export interface CalendarPrefs {
+  order: string[];
+  visibleIds: string[];
+}
+
 export interface Improvement {
   id: string;
   title: string;
@@ -165,6 +170,7 @@ export interface AppState {
   reminders: EventReminder[];
   improvements: Improvement[];
   settings: AppSettings;
+  calendarPrefs: CalendarPrefs;
 }
 
 export interface OccurrenceInput {

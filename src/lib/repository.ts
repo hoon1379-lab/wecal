@@ -1,4 +1,5 @@
 import { billingGate } from "./billing-plans";
+import { normalizeCalendarPrefs, parseCalendarPrefs } from "./calendar-prefs";
 import { isKakaoJsConfigured, isKakaoRestConfigured } from "./kakao-oauth";
 import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
@@ -12,6 +13,7 @@ import {
   type AppState,
   type AttendanceStatus,
   type AuthProvider,
+  type CalendarPrefs,
   type BulkCreateRequest,
   type BulkCreateResponse,
   type Calendar,
@@ -109,7 +111,9 @@ export async function getAppState(): Promise<AppState> {
       .select("show_lunar,billing_plan")
       .eq("workspace_id", workspaceId)
       .single(),
-    supabase.from("accounts").select("member_id,provider,session_token,kakao_id"),
+    supabase
+      .from("accounts")
+      .select("member_id,provider,session_token,kakao_id,calendar_prefs"),
     supabase.from("dues_expenses").select("*").order("spent_on", { ascending: false }),
     supabase
       .from("improvements")
@@ -283,6 +287,10 @@ export async function getAppState(): Promise<AppState> {
           ? settingsResult.data.billing_plan
           : null,
     },
+    calendarPrefs: normalizeCalendarPrefs(
+      calendars.map((calendar) => calendar.id),
+      parseCalendarPrefs(sessionAccount?.calendar_prefs),
+    ),
   };
 }
 
@@ -782,6 +790,26 @@ export async function convertToClubApp(calendarId: string) {
     .eq("id", calendarId);
   assertNoError(error, "동호회 전환 저장 실패");
   return { ok: true, state: await getAppState() };
+}
+
+export async function setCalendarPrefsApp(prefs: CalendarPrefs) {
+  const state = await getAppState();
+  const next = normalizeCalendarPrefs(
+    state.calendars.map((calendar) => calendar.id),
+    prefs,
+  );
+  if (!isSupabaseConfigured()) {
+    memory.setCalendarPrefs(next);
+    return { prefs: next, state: memory.getState() };
+  }
+  const token = await readSessionToken();
+  if (!token) return { error: "로그인이 필요합니다.", state };
+  const { error } = await getSupabase()
+    .from("accounts")
+    .update({ calendar_prefs: next })
+    .eq("session_token", token);
+  assertNoError(error, "캘린더 순서 저장 실패");
+  return { prefs: next, state: await getAppState() };
 }
 
 export async function setShowLunarApp(showLunar: boolean) {
