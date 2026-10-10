@@ -26,6 +26,7 @@ import {
 import {
   canCreateCalendarEvents,
   REMINDER_OPTIONS,
+  ROLE_LABEL,
   TYPE_LABEL,
   WORK_TYPE_LABEL,
   type AppState,
@@ -55,14 +56,23 @@ export function EventModal({
   onCreated: (state: AppState, result: BulkCreateResponse) => void;
 }) {
   const writable = writableCalendars(state);
-  const ownedCalendars = state.calendars;
+  const ownedCalendars = [...state.calendars]
+    .filter((calendar) => calendar.memberIds.includes(state.currentUserId))
+    .sort((a, b) => {
+      if (a.id === activeCalendarId) return -1;
+      if (b.id === activeCalendarId) return 1;
+      const aWrite = canCreateCalendarEvents(a) ? 0 : 1;
+      const bWrite = canCreateCalendarEvents(b) ? 0 : 1;
+      if (aWrite !== bWrite) return aWrite - bWrite;
+      return a.name.localeCompare(b.name, "ko");
+    });
 
-  const defaultChecked = () =>
-    activeCalendarId === ALL_ID
-      ? []
-      : writable.some((c) => c.id === activeCalendarId)
-        ? [activeCalendarId]
-        : [];
+  const defaultChecked = () => {
+    if (activeCalendarId === ALL_ID) return [];
+    const current = ownedCalendars.find((calendar) => calendar.id === activeCalendarId);
+    if (current && canCreateCalendarEvents(current)) return [current.id];
+    return [];
+  };
 
   const [selected, setSelected] = useState<string[]>(defaultChecked);
   const [title, setTitle] = useState("");
@@ -297,7 +307,8 @@ export function EventModal({
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
           <div className="space-y-1">
             <p className="text-[11px] text-muted-foreground">
-              내가 들어 있는 캘린더를 모두 보여 줍니다. 체크한 곳에 같이 등록됩니다.
+              내가 멤버인 캘린더만 보여 줍니다. 방장·부방장이 아니어도 13명 이하 모임과
+              업무·개인 캘린더에는 등록할 수 있습니다.
             </p>
             {ownedCalendars.map((cal) => {
               const enabled = canCreateCalendarEvents(cal);
@@ -313,8 +324,8 @@ export function EventModal({
                       : cal.role === "VIEWER"
                         ? "보기 전용"
                         : enabled
-                          ? undefined
-                          : "등록 권한 없음"
+                          ? `${TYPE_LABEL[cal.type]} · ${ROLE_LABEL[cal.role]}`
+                          : "14명 이상 · 운영진만"
                   }
                   onChange={() => {
                     if (enabled) toggleCal(cal.id);
