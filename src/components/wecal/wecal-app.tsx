@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -75,6 +75,7 @@ export function WecalApp({
   const [selectedCalendarIds, setSelectedCalendarIds] = useState(
     () => new Set(initial.calendars.map((calendar) => calendar.id)),
   );
+  const knownCalendarIds = useRef(new Set(initial.calendars.map((calendar) => calendar.id)));
   const [mobileTab, setMobileTab] = useState<"cal" | "vote" | "dues" | "group">("cal");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState("박민수");
@@ -203,9 +204,28 @@ export function WecalApp({
 
   function handleCalendarCreated(nextState: AppState, calendarId: string) {
     setState(nextState);
+    knownCalendarIds.current.add(calendarId);
     setSelectedCalendarIds((current) => new Set(current).add(calendarId));
     setActive(calendarId);
   }
+
+  useEffect(() => {
+    const newcomers = state.calendars.filter(
+      (calendar) => !knownCalendarIds.current.has(calendar.id),
+    );
+    const gone = [...knownCalendarIds.current].filter(
+      (id) => !state.calendars.some((calendar) => calendar.id === id),
+    );
+    if (newcomers.length === 0 && gone.length === 0) return;
+    newcomers.forEach((calendar) => knownCalendarIds.current.add(calendar.id));
+    gone.forEach((id) => knownCalendarIds.current.delete(id));
+    setSelectedCalendarIds((current) => {
+      const next = new Set(current);
+      newcomers.forEach((calendar) => next.add(calendar.id));
+      gone.forEach((id) => next.delete(id));
+      return next;
+    });
+  }, [state.calendars]);
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
