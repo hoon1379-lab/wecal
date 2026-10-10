@@ -81,6 +81,7 @@ export function WecalApp({
   const [inviteName, setInviteName] = useState("박민수");
   const [inviteCalendarId, setInviteCalendarId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [insightsOpen, setInsightsOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertId, setConvertId] = useState<string | null>(null);
   const today = todayKey();
@@ -236,6 +237,15 @@ export function WecalApp({
         onOpenChange={setSettingsOpen}
         onInvite={() => openInvite(activeCal?.id)}
       />
+      <InsightsMenu
+        state={state}
+        onState={setState}
+        selectedCalendarIds={selectedCalendarIds}
+        onCalendarSelectionChange={updateCalendarSelection}
+        open={insightsOpen}
+        onOpenChange={setInsightsOpen}
+        hideTrigger
+      />
       <EventModal
         key={`${modal ? "open" : "closed"}-${modalDate ?? "default"}`}
         open={modal}
@@ -302,18 +312,16 @@ export function WecalApp({
                   설정
                 </Button>
               ) : null}
-              <Button size="sm" variant="outline" onClick={() => openInvite()}>
+              <Button
+                size="sm"
+                className="bg-[#1677FF] text-white hover:bg-[#1677FF]/90"
+                onClick={() => openInvite()}
+              >
                 초대
               </Button>
               <Button size="sm" variant="outline" render={<Link href="/billing" />}>
                 이용권
               </Button>
-              <InsightsMenu
-                state={state}
-                onState={setState}
-                selectedCalendarIds={selectedCalendarIds}
-                onCalendarSelectionChange={updateCalendarSelection}
-              />
             </div>
           </div>
           <div className="flex gap-1 overflow-x-auto pb-1">
@@ -413,19 +421,30 @@ export function WecalApp({
             onInvite={() => openInvite(activeCal?.id)}
           />
         ) : null}
-        <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-4 border-t bg-white text-xs">
+        <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] text-xs">
           {(
             [
               ["cal", "달력"],
               ["vote", "투표"],
               ["dues", "회비"],
               ["group", "모임"],
+              ["status", "현황"],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
-              className={cn("py-3", mobileTab === id && "font-bold text-[#1677FF]")}
-              onClick={() => setMobileTab(id)}
+              className={cn(
+                "py-3",
+                (id === "status" ? insightsOpen : mobileTab === id) &&
+                  "font-bold text-[#1677FF]",
+              )}
+              onClick={() => {
+                if (id === "status") {
+                  setInsightsOpen(true);
+                  return;
+                }
+                setMobileTab(id as typeof mobileTab);
+              }}
             >
               {label}
             </button>
@@ -552,12 +571,9 @@ export function WecalApp({
               <Button variant="outline" render={<Link href="/billing" />}>
                 이용권
               </Button>
-              <InsightsMenu
-                state={state}
-                onState={setState}
-                selectedCalendarIds={selectedCalendarIds}
-                onCalendarSelectionChange={updateCalendarSelection}
-              />
+              <Button variant="outline" onClick={() => setInsightsOpen(true)}>
+                현황 메뉴
+              </Button>
             </div>
           </div>
 
@@ -835,10 +851,16 @@ function GroupPanel({
             <li key={id}>{state.members.find((m) => m.id === id)?.name}</li>
           ))}
         </ul>
+        <Button
+          className="mt-3 h-11 w-full bg-[#1677FF] text-white hover:bg-[#1677FF]/90"
+          onClick={onInvite}
+        >
+          멤버 초대 · 링크 복사 / 바로 공유
+        </Button>
         {activeCal?.type === "SMALL" ? (
-          <Button className="mt-3 w-full" size="sm" onClick={onInvite}>
-            5번째 멤버 초대 시도
-          </Button>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            5번째 멤버는 동호회 전환 안내가 뜹니다.
+          </p>
         ) : null}
       </div>
       {freeSlots.length ? (

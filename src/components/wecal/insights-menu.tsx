@@ -72,13 +72,21 @@ export function InsightsMenu({
   onState,
   selectedCalendarIds,
   onCalendarSelectionChange,
+  open: openProp,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   state: AppState;
   onState: (state: AppState) => void;
   selectedCalendarIds: Set<string>;
   onCalendarSelectionChange: (ids: Set<string>) => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = openProp ?? uncontrolledOpen;
+  const setOpen = onOpenChange ?? setUncontrolledOpen;
   const [section, setSection] = useState<MenuSection>("calendars");
 
   function toggleCalendar(id: string, checked: boolean) {
@@ -90,17 +98,19 @@ export function InsightsMenu({
 
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => setOpen(true)}
-        aria-label="현황 및 캘린더 메뉴 열기"
-        className="gap-1.5 bg-white"
-      >
-        <Menu className="size-4" />
-        <span className="hidden sm:inline">현황 메뉴</span>
-      </Button>
+      {hideTrigger ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setOpen(true)}
+          aria-label="현황 및 캘린더 메뉴 열기"
+          className="gap-1.5 bg-white"
+        >
+          <Menu className="size-4" />
+          <span className="hidden sm:inline">현황 메뉴</span>
+        </Button>
+      )}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent className="w-[92vw] gap-0 sm:max-w-xl">
           <SheetHeader className="border-b">

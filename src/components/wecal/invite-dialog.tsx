@@ -5,7 +5,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AppPopup, AppPopupFooter } from "@/components/wecal/app-popup";
 import type { Calendar } from "@/lib/types";
+
+export { InviteLinkBox };
 
 export function InviteDialog({
   open,
@@ -26,60 +29,70 @@ export function InviteDialog({
   onClose: () => void;
   onInviteByName: () => void;
 }) {
-  const calendar = calendars.find((item) => item.id === calendarId);
-
-  if (!open) return null;
+  const resolvedId = calendarId || calendars[0]?.id || "";
+  const calendar = calendars.find((item) => item.id === resolvedId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="invite-title"
-        className="w-full max-w-md rounded-xl bg-white p-4"
-      >
-        <p id="invite-title" className="font-semibold">멤버 초대</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          링크를 받은 사람은 가입한 뒤 이 캘린더 멤버로 들어옵니다.
+    <AppPopup open={open} labelledBy="invite-title" onClose={onClose}>
+      <div className="shrink-0 border-b px-3 py-2.5">
+        <h2 id="invite-title" className="font-semibold">
+          멤버 초대
+        </h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          링크를 복사하거나 바로 공유하면 받은 사람이 이 캘린더에 들어옵니다.
         </p>
-        <Label className="mt-3 block">캘린더</Label>
-        <select
-          className="mt-1 h-9 w-full rounded-md border bg-white px-2 text-sm"
-          value={calendarId}
-          onChange={(event) => onCalendarId(event.target.value)}
-        >
-          {calendars.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        {calendar ? <InviteLinkBox key={calendar.id} calendar={calendar} /> : null}
-        <div className="mt-4 border-t pt-3">
+      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
+        <div>
+          <Label>캘린더</Label>
+          <select
+            className="mt-1 h-9 w-full rounded-md border bg-white px-2 text-sm"
+            value={resolvedId}
+            onChange={(event) => onCalendarId(event.target.value)}
+          >
+            {calendars.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {calendar ? (
+          <InviteLinkBox key={calendar.id} calendar={calendar} />
+        ) : (
+          <p className="text-xs text-red-600">초대할 캘린더를 먼저 선택해 주세요.</p>
+        )}
+        <div className="border-t pt-3">
           <Label>이름으로 바로 추가</Label>
           <Input
             className="mt-1"
             value={inviteName}
             onChange={(event) => onInviteName(event.target.value)}
           />
-          <div className="mt-3 flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
-              닫기
-            </Button>
-            <Button variant="outline" disabled={!inviteName.trim()} onClick={onInviteByName}>
-              이름으로 초대
-            </Button>
-          </div>
         </div>
       </div>
-    </div>
+      <AppPopupFooter>
+        <div className="flex gap-1.5">
+          <Button variant="outline" className="h-10 flex-1" onClick={onClose}>
+            닫기
+          </Button>
+          <Button
+            variant="outline"
+            className="h-10 flex-1"
+            disabled={!inviteName.trim()}
+            onClick={onInviteByName}
+          >
+            이름으로 초대
+          </Button>
+        </div>
+      </AppPopupFooter>
+    </AppPopup>
   );
 }
 
 function InviteLinkBox({ calendar }: { calendar: Calendar }) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
-  const [shareOpen, setShareOpen] = useState(false);
   const message = `WeCal에서 「${calendar.name}」 캘린더에 초대합니다.\n${url}`;
 
   useEffect(() => {
@@ -162,34 +175,48 @@ function InviteLinkBox({ calendar }: { calendar: Calendar }) {
   }
 
   return (
-    <div>
-      <Label className="mt-3 block">초대 링크</Label>
-      <Input className="mt-1" readOnly value={url || (error ? "" : "링크를 만드는 중...")} aria-label="초대 링크" />
+    <div className="rounded-xl border border-[#1677FF]/30 bg-blue-50/50 p-2.5">
+      <Label className="block text-sm font-semibold">초대 링크</Label>
+      <Input
+        className="mt-1 bg-white"
+        readOnly
+        value={url || (error ? "" : "링크를 만드는 중...")}
+        aria-label="초대 링크"
+      />
       {error ? <p className="mt-2 text-xs text-[#FF4D4F]">{error}</p> : null}
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button variant="outline" disabled={!url} onClick={copyLink}>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 bg-white text-sm font-semibold"
+          disabled={!url}
+          onClick={() => void copyLink()}
+        >
           링크 복사하기
         </Button>
-        <Button className="bg-[#1677FF]" disabled={!url} onClick={() => setShareOpen((current) => !current)}>
+        <Button
+          type="button"
+          className="h-11 bg-[#1677FF] text-sm font-semibold text-white hover:bg-[#1677FF]/90"
+          disabled={!url}
+          onClick={() => void shareChannel("other")}
+        >
           바로 공유하기
         </Button>
       </div>
-      {shareOpen && url ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button variant="outline" onClick={() => shareChannel("sms")}>
-            문자
-          </Button>
-          <Button variant="outline" onClick={() => shareChannel("kakao")}>
-            카카오톡
-          </Button>
-          <Button variant="outline" onClick={() => shareChannel("mail")}>
-            이메일
-          </Button>
-          <Button variant="outline" onClick={() => shareChannel("other")}>
-            다른 앱
-          </Button>
-        </div>
-      ) : null}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("sms")}>
+          문자
+        </Button>
+        <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("kakao")}>
+          카카오톡
+        </Button>
+        <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("mail")}>
+          이메일
+        </Button>
+        <Button type="button" variant="outline" className="bg-white" disabled={!url} onClick={() => void shareChannel("other")}>
+          다른 앱
+        </Button>
+      </div>
     </div>
   );
 }

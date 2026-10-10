@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { InviteLinkBox } from "@/components/wecal/invite-dialog";
 import {
   Sheet,
   SheetContent,
@@ -94,7 +95,8 @@ export function CalendarSettings({
                 })
               )}
             </div>
-            <div className="p-4">
+            <div className="space-y-3 p-4">
+              <InviteLinkBox calendar={calendar} />
               <Button
                 className="w-full"
                 variant="outline"
@@ -103,7 +105,7 @@ export function CalendarSettings({
                   onInvite();
                 }}
               >
-                멤버 초대
+                초대 창 더 열기
               </Button>
             </div>
           </>
