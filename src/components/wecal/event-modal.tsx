@@ -34,11 +34,10 @@ import {
   type AppState,
   type BulkCreateResponse,
   type Calendar,
-  type CalendarType,
   type ReminderOffset,
   type WorkType,
 } from "@/lib/types";
-import { MEETING_TYPES, POLL_TYPES, writableCalendars } from "@/lib/events";
+import { MEETING_TYPES, writableCalendars } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
 const ALL_ID = "__all__";
@@ -79,7 +78,7 @@ export function EventModal({
   const [dateTimes, setDateTimes] = useState<Record<string, { start: string; end: string }>>({});
   const [miniYear] = useState(Number(initialDate.slice(0, 4)));
   const [miniMonth, setMiniMonth] = useState(Number(initialDate.slice(5, 7)));
-  const [hasPoll, setHasPoll] = useState(false);
+  const [hasPoll, setHasPoll] = useState(true);
   const [capacity, setCapacity] = useState(8);
   const [waitlist, setWaitlist] = useState(true);
   const [guest, setGuest] = useState(true);
@@ -102,9 +101,6 @@ export function EventModal({
 
   const selectedCals = writable.filter((c) => selected.includes(c.id));
   const selectedTypes = new Set(selectedCals.map((c) => c.type));
-  const showPoll = [...selectedTypes].some((t) => POLL_TYPES.includes(t as CalendarType));
-  const showWork = selectedTypes.has("WORK");
-  const showKye = selectedTypes.has("KYE") && selectedTypes.size === 1;
   const mixed =
     [...selectedTypes].some((t) => MEETING_TYPES.includes(t)) && selectedTypes.has("WORK");
 
@@ -120,7 +116,7 @@ export function EventModal({
     setEndH("21:00");
     setAllDay(false);
     setDateTimes({});
-    setHasPoll(false);
+    setHasPoll(true);
     setCapacity(8);
     setWaitlist(true);
     setGuest(true);
@@ -356,6 +352,82 @@ export function EventModal({
                 선택한 모든 날짜와 캘린더 일정에 같은 장소가 저장됩니다.
               </p>
             </div>
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-[#1677FF]/30 bg-blue-50/40 p-3">
+            <NativeToggle
+              checked={hasPoll}
+              onChange={setHasPoll}
+              label="참석 여부 투표 받기"
+            />
+            <p className="text-xs text-muted-foreground">
+              동호회·소모임·계모임에 저장됩니다. 업무 캘린더에는 넣지 않습니다.
+            </p>
+            {hasPoll ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <Label>정원 N</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      className="mt-1"
+                      value={capacity}
+                      onChange={(e) => setCapacity(Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="flex flex-col justify-end gap-2">
+                    <NativeToggle
+                      checked={waitlist}
+                      onChange={setWaitlist}
+                      label="초과는 대기"
+                    />
+                    <NativeToggle
+                      checked={guest}
+                      onChange={setGuest}
+                      label="+1명 동반"
+                    />
+                  </div>
+                </div>
+                {effectiveDates.length > 1 ? (
+                  <p className="text-xs text-blue-700">
+                    반복 일정 {effectiveDates.length}건마다 독립된 참석 투표를 생성합니다.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-2 rounded-lg border p-3">
+            <p className="text-sm font-medium">업무 태그</p>
+            <p className="text-xs text-muted-foreground">업무 캘린더에만 저장됩니다.</p>
+            <div className="flex flex-wrap gap-1">
+              {(Object.keys(WORK_TYPE_LABEL) as WorkType[]).map((w) => (
+                <Button
+                  key={w}
+                  type="button"
+                  size="xs"
+                  variant={workType === w ? "default" : "outline"}
+                  onClick={() => setWorkType(workType === w ? "" : w)}
+                >
+                  {WORK_TYPE_LABEL[w]}
+                </Button>
+              ))}
+            </div>
+            <NativeToggle
+              checked={busy}
+              onChange={setBusy}
+              label="비공개 처리 — 팀원에게는 ‘바쁨’만"
+            />
+          </div>
+
+          <div className="space-y-1 rounded-lg border p-3">
+            <NativeToggle
+              checked={kyeDay}
+              onChange={setKyeDay}
+              label="곗날 하이라이트"
+            />
+            <p className="text-xs text-muted-foreground">계모임만 단독 선택했을 때 적용됩니다.</p>
           </div>
 
           <div className="flex items-center justify-between gap-3">
@@ -610,76 +682,6 @@ export function EventModal({
             )}
           </div>
 
-          {showPoll ? (
-            <div className="space-y-2 rounded-lg border p-3">
-              <div className="flex items-center gap-2">
-                <Switch checked={hasPoll} onCheckedChange={(v) => setHasPoll(Boolean(v))} id="poll" />
-                <Label htmlFor="poll">참석 투표 · 정원 · 대기자</Label>
-              </div>
-              {hasPoll ? (
-                <div className="space-y-2">
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <Label>정원 N</Label>
-                      <Input
-                        type="number"
-                        min={1}
-                        className="mt-1"
-                        value={capacity}
-                        onChange={(e) => setCapacity(Number(e.target.value))}
-                      />
-                    </div>
-                    <div className="flex flex-col justify-end gap-2">
-                      <label className="flex items-center gap-2 text-xs">
-                        <Checkbox checked={waitlist} onCheckedChange={(v) => setWaitlist(Boolean(v))} />
-                        초과는 대기
-                      </label>
-                      <label className="flex items-center gap-2 text-xs">
-                        <Checkbox checked={guest} onCheckedChange={(v) => setGuest(Boolean(v))} />
-                        +1명 동반
-                      </label>
-                    </div>
-                  </div>
-                  {effectiveDates.length > 1 ? (
-                    <p className="text-xs text-blue-700">
-                      반복 일정 {effectiveDates.length}건마다 독립된 참석 투표를 생성합니다.
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {showWork ? (
-            <div className="space-y-2 rounded-lg border p-3">
-              <p className="text-sm font-medium">업무 태그</p>
-              <div className="flex flex-wrap gap-1">
-                {(Object.keys(WORK_TYPE_LABEL) as WorkType[]).map((w) => (
-                  <Button
-                    key={w}
-                    type="button"
-                    size="xs"
-                    variant={workType === w ? "default" : "outline"}
-                    onClick={() => setWorkType(workType === w ? "" : w)}
-                  >
-                    {WORK_TYPE_LABEL[w]}
-                  </Button>
-                ))}
-              </div>
-              <label className="flex items-center gap-2 text-sm">
-                <Switch checked={busy} onCheckedChange={(v) => setBusy(Boolean(v))} />
-                비공개 처리 — 팀원에게는 ‘바쁨’만
-              </label>
-            </div>
-          ) : null}
-
-          {showKye ? (
-            <label className="flex items-center gap-2 rounded-lg border p-3 text-sm">
-              <Checkbox checked={kyeDay} onCheckedChange={(v) => setKyeDay(Boolean(v))} />
-              곗날 하이라이트
-            </label>
-          ) : null}
-
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
         </div>
 
@@ -731,6 +733,32 @@ function CalendarCheck({
         {checked ? "✓" : ""}
       </span>
       {calendar.name}
+    </button>
+  );
+}
+
+function NativeToggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "flex h-9 w-full touch-manipulation items-center justify-between rounded-lg border px-2.5 text-left text-sm font-semibold",
+        checked
+          ? "border-blue-400 bg-blue-50 text-blue-800"
+          : "border-input bg-white text-muted-foreground",
+      )}
+    >
+      <span>{label}</span>
+      <span>{checked ? "켜짐" : "꺼짐"}</span>
     </button>
   );
 }
