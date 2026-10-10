@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -319,9 +319,12 @@ export function WecalApp({
               >
                 초대
               </Button>
-              <Button size="sm" variant="outline" render={<Link href="/billing" />}>
+              <Link
+                href="/billing"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
                 이용권
-              </Button>
+              </Link>
             </div>
           </div>
           <div className="flex gap-1 overflow-x-auto pb-1">
@@ -568,9 +571,12 @@ export function WecalApp({
               <Button variant="outline" onClick={() => openInvite()}>
                 멤버 초대
               </Button>
-              <Button variant="outline" render={<Link href="/billing" />}>
+              <Link
+                href="/billing"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
                 이용권
-              </Button>
+              </Link>
               <Button variant="outline" onClick={() => setInsightsOpen(true)}>
                 현황 메뉴
               </Button>

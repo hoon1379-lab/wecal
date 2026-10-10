@@ -1,6 +1,5 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -8,6 +7,7 @@ import {
   remoteEventChanges,
   stateFingerprint,
 } from "@/lib/shared-state";
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { AppState } from "@/lib/types";
 
 const CHANNEL = "wecal-shared";
@@ -93,12 +93,8 @@ export function useSharedCalendar(initial: AppState) {
   }, [apply]);
 
   useEffect(() => {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) return;
-    const client = createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    if (!isSupabaseConfigured()) return;
+    const client = getSupabase();
     const live = client
       .channel("wecal-live-events")
       .on("postgres_changes", { event: "*", schema: "public", table: "events" }, () => {
