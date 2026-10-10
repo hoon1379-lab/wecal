@@ -233,6 +233,22 @@ export function WecalApp({
     });
   }
 
+  function showAllCalendars() {
+    void saveCalendarPrefs({
+      ...calendarPrefs,
+      visibleIds: orderedCalendars.map((calendar) => calendar.id),
+    });
+    setActive(ALL_ID);
+  }
+
+  function hideAllCalendars() {
+    void saveCalendarPrefs({
+      ...calendarPrefs,
+      visibleIds: [],
+    });
+    setActive(ALL_ID);
+  }
+
   async function logout() {
     await fetch("/api/v1/auth/logout", { method: "POST" });
     router.refresh();
@@ -425,7 +441,17 @@ export function WecalApp({
             <p className="text-[11px] text-muted-foreground">{briefing}</p>
             {active === ALL_ID ? (
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold">전체 요약에 겹쳐 볼 캘린더 · 끌어다 순서 변경</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold">전체 요약에 겹쳐 볼 캘린더 · :: 를 끌어 순서 변경</p>
+                  <div className="flex gap-2 text-[11px]">
+                    <button type="button" className="text-[#1677FF]" onClick={showAllCalendars}>
+                      모두
+                    </button>
+                    <button type="button" className="text-muted-foreground" onClick={hideAllCalendars}>
+                      끄기
+                    </button>
+                  </div>
+                </div>
                 <CalendarLayerList
                   variant="chips"
                   calendars={orderedCalendars}
@@ -437,6 +463,11 @@ export function WecalApp({
                   onToggle={toggleCalendarVisible}
                   onReorder={reorderCalendars}
                 />
+                {selectedCalendarIds.size === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    겹쳐 볼 캘린더를 체크하면 일정이 다시 나타납니다.
+                  </p>
+                ) : null}
               </div>
             ) : null}
             {view === "month" ? (
@@ -646,9 +677,17 @@ export function WecalApp({
             <div className="mt-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold">전체 요약에 겹쳐 볼 캘린더</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {selectedCalendarIds.size}개 표시 · 끌어다 순서 변경
-                </p>
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button type="button" className="text-[#1677FF]" onClick={showAllCalendars}>
+                    모두 보기
+                  </button>
+                  <button type="button" className="text-muted-foreground" onClick={hideAllCalendars}>
+                    모두 끄기
+                  </button>
+                  <span className="text-muted-foreground">
+                    {selectedCalendarIds.size}개 표시 · :: 를 끌어 순서 변경
+                  </span>
+                </div>
               </div>
               <CalendarLayerList
                 variant="chips"
@@ -658,6 +697,11 @@ export function WecalApp({
                 onToggle={toggleCalendarVisible}
                 onReorder={reorderCalendars}
               />
+              {selectedCalendarIds.size === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  겹쳐 볼 캘린더를 체크하면 일정이 다시 나타납니다.
+                </p>
+              ) : null}
               {conflicts.size > 0 ? (
                 <span className="inline-flex rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
                   ⚠️ 일정 겹침 {conflicts.size}건 (크로스포스트 복제는 제외)

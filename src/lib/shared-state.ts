@@ -14,6 +14,11 @@ export function eventSignature(event: CalendarEvent) {
   ].join("|");
 }
 
+export function prefsFingerprint(state: AppState) {
+  const prefs = state.calendarPrefs;
+  return `${(prefs?.order ?? []).join(",")}|${(prefs?.visibleIds ?? []).join(",")}`;
+}
+
 export function stateFingerprint(state: AppState) {
   const events = state.events.map(eventSignature).sort().join("\n");
   const responses = state.responses
@@ -24,7 +29,7 @@ export function stateFingerprint(state: AppState) {
     .map((calendar) => `${calendar.id}:${calendar.name}:${calendar.memberIds.length}:${calendar.role}`)
     .sort()
     .join("\n");
-  return `${events}\n--\n${responses}\n--\n${calendars}\n--\n${state.events.length}`;
+  return `${events}\n--\n${responses}\n--\n${calendars}\n--\n${state.events.length}\n--\n${prefsFingerprint(state)}`;
 }
 
 export function remoteEventChanges(prev: AppState, next: AppState) {

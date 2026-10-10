@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   fetchSharedState,
+  prefsFingerprint,
   remoteEventChanges,
   stateFingerprint,
 } from "@/lib/shared-state";
@@ -28,29 +29,41 @@ function describeRemoteChange(prev: AppState, next: AppState) {
 export function useSharedCalendar(initial: AppState) {
   const [state, setState] = useState(initial);
   const busyUntil = useRef(0);
+  const prefsHoldUntil = useRef(0);
   const lastFingerprint = useRef(stateFingerprint(initial));
+  const lastPrefsPrint = useRef(prefsFingerprint(initial));
 
   const apply = useCallback((next: AppState, source: "local" | "remote") => {
-    const nextPrint = stateFingerprint(next);
-    if (nextPrint === lastFingerprint.current) return;
-    if (source === "remote" && Date.now() < busyUntil.current) return;
+    let applied: AppState | null = null;
     setState((prev) => {
-      if (stateFingerprint(next) === stateFingerprint(prev)) return prev;
+      const incoming =
+        source === "remote" && Date.now() < prefsHoldUntil.current
+          ? { ...next, calendarPrefs: prev.calendarPrefs }
+          : next;
+      if (stateFingerprint(incoming) === stateFingerprint(prev)) return prev;
+      if (source === "remote" && Date.now() < busyUntil.current) return prev;
       if (source === "remote") {
-        const message = describeRemoteChange(prev, next);
+        const message = describeRemoteChange(prev, incoming);
         if (message) toast.message(message);
       }
-      return next;
+      applied = incoming;
+      return incoming;
     });
-    lastFingerprint.current = nextPrint;
+    if (!applied) return;
+    lastFingerprint.current = stateFingerprint(applied);
+    const prefsPrint = prefsFingerprint(applied);
     if (source === "local") {
       busyUntil.current = Date.now() + 900;
+      if (prefsPrint !== lastPrefsPrint.current) {
+        prefsHoldUntil.current = Date.now() + 2800;
+      }
       try {
-        new BroadcastChannel(CHANNEL).postMessage(next);
+        new BroadcastChannel(CHANNEL).postMessage(applied);
       } catch {
         /* ignore */
       }
     }
+    lastPrefsPrint.current = prefsPrint;
   }, []);
 
   const setLocalState = useCallback(
