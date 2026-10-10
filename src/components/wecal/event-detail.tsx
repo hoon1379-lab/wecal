@@ -50,6 +50,10 @@ export function EventDetail({
   const canVote = event.hasPoll && calendar.role !== "VIEWER" && !calendar.isIcal;
   const [editing, setEditing] = useState(false);
   const [revoting, setRevoting] = useState(false);
+  const [deleteAsk, setDeleteAsk] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const series = seriesEvents(state, event);
+  const futureCount = scopedSeriesEvents(state, event, "future").length;
   const [optimisticVote, setOptimisticVote] = useState<{
     status: AttendanceStatus;
     guestCount: number;
@@ -149,6 +153,38 @@ export function EventDetail({
       toast.error("참석 여부를 바꾸지 못했습니다.");
     } finally {
       if (gen === voteGen.current) setVoteBusy(false);
+      window.setTimeout(() => {
+        keepOpen.current = false;
+      }, 400);
+    }
+  }
+
+  async function remove(scope: SeriesScope = "this") {
+    setDeleting(true);
+    keepOpen.current = true;
+    try {
+      const res = await fetch(`/api/v1/events/${event.id}?scope=${scope}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as { error?: string; state?: AppState };
+      if (!res.ok || !json.state) {
+        toast.error(json.error ?? "일정을 삭제하지 못했습니다.");
+        return;
+      }
+      onState(json.state);
+      toast.success(
+        scope === "all"
+          ? "전체 반복 일정을 삭제했습니다."
+          : scope === "future"
+            ? "이 일정부터 이후를 삭제했습니다."
+            : "일정을 삭제했습니다.",
+      );
+      onClose();
+    } catch {
+      toast.error("일정을 삭제하지 못했습니다.");
+    } finally {
+      setDeleting(false);
+      setDeleteAsk(false);
       window.setTimeout(() => {
         keepOpen.current = false;
       }, 400);
@@ -296,37 +332,106 @@ export function EventDetail({
               event={event}
               calendar={calendar}
               state={state}
-              canDelete={canDelete}
               onSaved={(next) => {
                 onState(next);
                 setEditing(false);
-              }}
-              onDeleted={(next) => {
-                onState(next);
-                onClose();
               }}
             />
           ) : null}
         </div>
 
-        <DialogFooter className="mx-0 mb-0 mt-auto flex-row justify-stretch bg-white p-2.5">
-          <button
-            type="button"
-            className="h-9 flex-1 rounded-lg border border-input bg-white text-sm font-semibold"
-            onClick={() => {
-              if (editing) setEditing(false);
-              else onClose();
-            }}
-          >
-            {editing ? "수정 닫기" : "닫기"}
-          </button>
-          {canEdit && editing ? (
+        {canDelete && deleteAsk ? (
+          <div className="border-t bg-blue-50 px-3 py-2.5">
+            {series.length > 1 ? (
+              <>
+                <p className="text-xs font-semibold text-blue-950">어느 일정까지 삭제할까요?</p>
+                <p className="mt-0.5 text-[11px] text-blue-800">
+                  클릭한 {formatKoreanDate(eventDateKey(event.startTime))} 일정을 기준으로 고릅니다.
+                  {event.recurrenceNote ? ` · ${event.recurrenceNote}` : ""}
+                </p>
+                <div className="mt-2 space-y-1.5">
+                  <ScopeChoice
+                    label="이 일정만"
+                    hint="다른 반복은 그대로 둡니다"
+                    onClick={() => void remove("this")}
+                  />
+                  <ScopeChoice
+                    label="이 일정부터 이후"
+                    hint={`${futureCount}건`}
+                    onClick={() => void remove("future")}
+                  />
+                  <ScopeChoice
+                    label="전체 반복 일정"
+                    hint={`${series.length}건`}
+                    onClick={() => void remove("all")}
+                  />
+                  <button
+                    type="button"
+                    className="h-8 w-full rounded-lg border border-input bg-white text-xs font-semibold"
+                    onClick={() => setDeleteAsk(false)}
+                  >
+                    취소
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-xs font-semibold text-blue-950">이 캘린더의 일정을 삭제할까요?</p>
+                <p className="mt-0.5 text-[11px] text-blue-800">
+                  다른 캘린더에 같이 올린 일정은 그대로 둡니다.
+                </p>
+                <div className="mt-2 flex gap-1.5">
+                  <button
+                    type="button"
+                    className="h-8 flex-1 rounded-lg border border-input bg-white text-xs font-semibold"
+                    onClick={() => setDeleteAsk(false)}
+                  >
+                    아니요
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    className="h-8 flex-1 rounded-lg bg-red-600 text-xs font-semibold text-white disabled:opacity-70"
+                    onClick={() => void remove("this")}
+                  >
+                    {deleting ? "삭제 중..." : "삭제하기"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
+
+        <DialogFooter className="mx-0 mb-0 mt-auto flex-col gap-1.5 bg-white p-2.5 sm:flex-col">
+          <div className="flex w-full gap-1.5">
             <button
-              type="submit"
-              form="event-edit-form"
-              className="h-9 flex-1 rounded-lg bg-[#1677FF] text-sm font-semibold text-white"
+              type="button"
+              className="h-9 flex-1 rounded-lg border border-input bg-white text-sm font-semibold"
+              onClick={() => {
+                if (editing) setEditing(false);
+                else onClose();
+              }}
             >
-              저장하기
+              {editing ? "수정 닫기" : "닫기"}
+            </button>
+            {canEdit && editing ? (
+              <button
+                type="submit"
+                form="event-edit-form"
+                className="h-9 flex-1 rounded-lg bg-[#1677FF] text-sm font-semibold text-white"
+              >
+                저장하기
+              </button>
+            ) : null}
+          </div>
+          {canDelete && !deleteAsk ? (
+            <button
+              type="button"
+              disabled={deleting}
+              className="h-9 w-full rounded-lg border border-red-300 bg-red-50 text-sm font-semibold text-red-700 disabled:opacity-70"
+              onClick={() => setDeleteAsk(true)}
+            >
+              {deleting ? "삭제 중..." : "일정 삭제하기"}
             </button>
           ) : null}
         </DialogFooter>
@@ -366,16 +471,12 @@ function EventEditForm({
   event,
   calendar,
   state,
-  canDelete,
   onSaved,
-  onDeleted,
 }: {
   event: CalendarEvent;
   calendar: Calendar;
   state: AppState;
-  canDelete: boolean;
   onSaved: (state: AppState) => void;
-  onDeleted: (state: AppState) => void;
 }) {
   const showPoll = POLL_TYPES.includes(calendar.type);
   const series = seriesEvents(state, event);
@@ -391,8 +492,7 @@ function EventEditForm({
   const [waitlist, setWaitlist] = useState(Boolean(event.allowWaitlist));
   const [guest, setGuest] = useState(Boolean(event.allowGuest));
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [scopeAsk, setScopeAsk] = useState<"save" | "delete" | null>(null);
+  const [scopeAsk, setScopeAsk] = useState(false);
   const appliedKey = useRef("");
 
   function applyEvent(next: CalendarEvent) {
@@ -455,7 +555,7 @@ function EventEditForm({
       conflict?: boolean;
     };
     setSaving(false);
-    setScopeAsk(null);
+    setScopeAsk(false);
     if (json.state) onSaved(json.state);
     if (res.status === 409) {
       const fresh = json.state?.events.find((item) => item.id === event.id);
@@ -480,43 +580,12 @@ function EventEditForm({
     );
   }
 
-  async function remove(scope: SeriesScope = "this") {
-    setDeleting(true);
-    try {
-      const res = await fetch(`/api/v1/events/${event.id}?scope=${scope}`, {
-        method: "DELETE",
-      });
-      const json = (await res.json()) as { error?: string; state?: AppState };
-      if (!res.ok || !json.state) {
-        toast.error(json.error ?? "일정을 삭제하지 못했습니다.");
-        return;
-      }
-      toast.success(
-        scope === "all"
-          ? "전체 반복 일정을 삭제했습니다."
-          : scope === "future"
-            ? "이 일정부터 이후를 삭제했습니다."
-            : "일정을 삭제했습니다.",
-      );
-      onDeleted(json.state);
-    } catch {
-      toast.error("일정을 삭제하지 못했습니다.");
-    } finally {
-      setDeleting(false);
-      setScopeAsk(null);
-    }
-  }
-
   function requestSave() {
     if (series.length > 1) {
-      setScopeAsk("save");
+      setScopeAsk(true);
       return;
     }
     void save("this");
-  }
-
-  function requestDelete() {
-    setScopeAsk("delete");
   }
 
   return (
@@ -608,81 +677,36 @@ function EventEditForm({
       ) : null}
       {scopeAsk ? (
         <div className="sticky bottom-0 z-10 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 shadow-sm">
-          {series.length > 1 ? (
-            <>
-              <p className="text-xs font-semibold text-blue-950">
-                {scopeAsk === "save" ? "어느 일정까지 수정할까요?" : "어느 일정까지 삭제할까요?"}
-              </p>
-              <p className="mt-0.5 text-[11px] text-blue-800">
-                클릭한 {formatKoreanDate(eventDateKey(event.startTime))} 일정을 기준으로 고릅니다.
-                {event.recurrenceNote ? ` · ${event.recurrenceNote}` : ""}
-              </p>
-              <div className="mt-2 space-y-1.5">
-                <ScopeChoice
-                  label="이 일정만"
-                  hint="다른 반복은 그대로 둡니다"
-                  onClick={() =>
-                    void (scopeAsk === "save" ? save("this") : remove("this"))
-                  }
-                />
-                <ScopeChoice
-                  label="이 일정부터 이후"
-                  hint={`${futureCount}건`}
-                  onClick={() =>
-                    void (scopeAsk === "save" ? save("future") : remove("future"))
-                  }
-                />
-                <ScopeChoice
-                  label="전체 반복 일정"
-                  hint={`${series.length}건`}
-                  onClick={() =>
-                    void (scopeAsk === "save" ? save("all") : remove("all"))
-                  }
-                />
-                <button
-                  type="button"
-                  className="h-8 w-full rounded-lg border border-input bg-white text-xs font-semibold"
-                  onClick={() => setScopeAsk(null)}
-                >
-                  취소
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-xs font-semibold text-blue-950">이 캘린더의 일정을 삭제할까요?</p>
-              <p className="mt-0.5 text-[11px] text-blue-800">
-                다른 캘린더에 같이 올린 일정은 그대로 둡니다.
-              </p>
-              <div className="mt-2 flex gap-1.5">
-                <button
-                  type="button"
-                  className="h-8 flex-1 rounded-lg border border-input bg-white text-xs font-semibold"
-                  onClick={() => setScopeAsk(null)}
-                >
-                  아니요
-                </button>
-                <button
-                  type="button"
-                  className="h-8 flex-1 rounded-lg bg-red-600 text-xs font-semibold text-white"
-                  onClick={() => void remove("this")}
-                >
-                  삭제하기
-                </button>
-              </div>
-            </>
-          )}
+          <p className="text-xs font-semibold text-blue-950">어느 일정까지 수정할까요?</p>
+          <p className="mt-0.5 text-[11px] text-blue-800">
+            클릭한 {formatKoreanDate(eventDateKey(event.startTime))} 일정을 기준으로 고릅니다.
+            {event.recurrenceNote ? ` · ${event.recurrenceNote}` : ""}
+          </p>
+          <div className="mt-2 space-y-1.5">
+            <ScopeChoice
+              label="이 일정만"
+              hint="다른 반복은 그대로 둡니다"
+              onClick={() => void save("this")}
+            />
+            <ScopeChoice
+              label="이 일정부터 이후"
+              hint={`${futureCount}건`}
+              onClick={() => void save("future")}
+            />
+            <ScopeChoice
+              label="전체 반복 일정"
+              hint={`${series.length}건`}
+              onClick={() => void save("all")}
+            />
+            <button
+              type="button"
+              className="h-8 w-full rounded-lg border border-input bg-white text-xs font-semibold"
+              onClick={() => setScopeAsk(false)}
+            >
+              취소
+            </button>
+          </div>
         </div>
-      ) : null}
-      {canDelete ? (
-        <button
-          type="button"
-          disabled={deleting || saving}
-          className="h-9 w-full touch-manipulation rounded-lg border border-red-200 bg-white text-sm font-semibold text-red-700 disabled:opacity-70"
-          onClick={requestDelete}
-        >
-          {deleting ? "삭제 중..." : "일정 삭제하기"}
-        </button>
       ) : null}
     </form>
   );

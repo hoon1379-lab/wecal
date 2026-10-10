@@ -4,6 +4,7 @@ import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
 import {
+  canDeleteCalendarEvents,
   canEditCalendarEvents,
   eventEditDeniedMessage,
   type AppState,
@@ -473,8 +474,8 @@ export async function deleteEventApp(eventId: string, scope: SeriesScope = "this
   const event = state.events.find((item) => item.id === eventId);
   if (!event) return { error: "일정을 찾을 수 없습니다." };
   const calendar = state.calendars.find((item) => item.id === event.calendarId);
-  if (!calendar || calendar.isIcal || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
-    return { error: "방장과 부관리자만 일정을 삭제할 수 있습니다." };
+  if (!calendar || !canDeleteCalendarEvents(calendar)) {
+    return { error: "이 캘린더에서는 일정을 삭제할 수 없습니다." };
   }
   const ids = scopedSeriesEvents(state, event, scope).map((item) => item.id);
 

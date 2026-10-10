@@ -274,7 +274,7 @@ export function canEditCalendarEvents(calendar: Calendar) {
 }
 
 export function canDeleteCalendarEvents(calendar: Calendar) {
-  return isWritableMember(calendar) && isOfficerRole(calendar.role);
+  return canEditCalendarEvents(calendar);
 }
 
 export function eventEditDeniedMessage(calendar: Calendar | undefined) {

@@ -298,7 +298,10 @@ export function EventModal({
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
           <div>
             <Label className="mb-1.5 block text-sm">등록할 캘린더</Label>
-            <div className="pointer-events-auto flex flex-wrap gap-1.5">
+            <p className="mb-1.5 text-[11px] text-muted-foreground">
+              체크박스로 여러 캘린더를 같이 고를 수 있습니다.
+            </p>
+            <div className="pointer-events-auto space-y-1">
               {writable.map((cal) => (
                 <CalendarCheck
                   key={cal.id}
@@ -310,8 +313,9 @@ export function EventModal({
               <button
                 type="button"
                 disabled
-                className="rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground"
+                className="flex h-9 w-full items-center gap-2 rounded-lg border border-dashed px-2.5 text-left text-xs text-muted-foreground"
               >
+                <input type="checkbox" disabled className="size-4" />
                 ⭐ 전체 요약 (조회 전용)
               </button>
               {disabledCals
@@ -321,8 +325,9 @@ export function EventModal({
                     key={c.id}
                     type="button"
                     disabled
-                    className="rounded-md border px-2 py-1 text-xs opacity-70"
+                    className="flex h-9 w-full items-center gap-2 rounded-lg border px-2.5 text-left text-xs text-muted-foreground"
                   >
+                    <input type="checkbox" disabled className="size-4" />
                     {c.name} · 구독
                   </button>
                 ))}
@@ -832,7 +837,6 @@ function CalendarCheck({
     <button
       type="button"
       aria-pressed={checked}
-      disabled={false}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.preventDefault();
@@ -840,28 +844,28 @@ function CalendarCheck({
         onChange();
       }}
       className={cn(
-        "inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-md px-2.5 text-xs font-bold ring-2 ring-offset-1 transition",
+        "flex h-9 w-full cursor-pointer touch-manipulation items-center gap-2 rounded-lg border px-2.5 text-left text-sm font-semibold",
         checked
-          ? "ring-[#1677FF] ring-offset-2"
-          : "ring-zinc-300 hover:ring-[#1677FF]",
+          ? "border-blue-500 bg-blue-50 text-blue-900"
+          : "border-zinc-200 bg-white text-foreground hover:border-blue-300",
       )}
-      style={{
-        background: calendar.color,
-        color: contrastText(calendar.color),
-      }}
     >
+      <input
+        type="checkbox"
+        checked={checked}
+        readOnly
+        tabIndex={-1}
+        className="pointer-events-none size-4 shrink-0 accent-[#1677FF]"
+      />
       <span
         aria-hidden
-        className={cn(
-          "flex size-3.5 items-center justify-center rounded-[3px] border text-[10px] leading-none",
-          checked
-            ? "border-white bg-white text-black"
-            : "border-white/80 bg-transparent",
-        )}
-      >
-        {checked ? "✓" : ""}
+        className="size-2.5 shrink-0 rounded-full"
+        style={{ background: calendar.color }}
+      />
+      <span className="min-w-0 flex-1 truncate">{calendar.name}</span>
+      <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+        {TYPE_LABEL[calendar.type]}
       </span>
-      {calendar.name}
     </button>
   );
 }
@@ -890,16 +894,6 @@ function NativeToggle({
       <span>{checked ? "켜짐" : "꺼짐"}</span>
     </button>
   );
-}
-
-function contrastText(hex: string) {
-  const normalized = hex.replace("#", "");
-  const r = Number.parseInt(normalized.slice(0, 2), 16);
-  const g = Number.parseInt(normalized.slice(2, 4), 16);
-  const b = Number.parseInt(normalized.slice(4, 6), 16);
-  return (r * 299 + g * 587 + b * 114) / 1000 > 155
-    ? "#111111"
-    : "#ffffff";
 }
 
 export { ALL_ID };
