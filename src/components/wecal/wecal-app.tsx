@@ -41,7 +41,7 @@ import {
   weekdayIndex,
 } from "@/lib/korean-calendar";
 import type { AppState, Calendar, CalendarEvent, CalendarType } from "@/lib/types";
-import { TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
+import { canInviteToCalendar, TYPE_DOT, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function WecalApp({
@@ -132,8 +132,11 @@ export function WecalApp({
 
   function openInvite(calendarId?: string) {
     const preferred =
-      calendarId ??
-      (activeCal && !activeCal.isIcal ? activeCal.id : inviteTargets[0]?.id);
+      (calendarId && inviteTargets.some((item) => item.id === calendarId && canInviteToCalendar(item))
+        ? calendarId
+        : undefined) ??
+      (activeCal && canInviteToCalendar(activeCal) ? activeCal.id : undefined) ??
+      inviteTargets.find((item) => canInviteToCalendar(item))?.id;
     if (!preferred) {
       toast.error("초대할 캘린더를 먼저 만들어 주세요.");
       return;
