@@ -1,12 +1,15 @@
 import { findAccountByToken } from "@/lib/accounts";
 import { selectCalendarBillingPlan } from "@/lib/billing";
 import { readSessionToken } from "@/lib/session";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
 export async function POST(request: Request) {
-  const token = await readSessionToken();
-  const account = token ? await findAccountByToken(token) : null;
-  if (!account) {
-    return Response.json({ error: "가입한 뒤 이용권을 고를 수 있습니다." }, { status: 401 });
+  if (isSupabaseConfigured()) {
+    const token = await readSessionToken();
+    const account = token ? await findAccountByToken(token) : null;
+    if (!account) {
+      return Response.json({ error: "가입한 뒤 이용권을 고를 수 있습니다." }, { status: 401 });
+    }
   }
   const body = (await request.json()) as { plan?: string; calendarId?: string };
   if (!body.calendarId) {
