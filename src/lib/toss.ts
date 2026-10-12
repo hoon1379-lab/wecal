@@ -16,6 +16,26 @@ export function isTossConfigured() {
   return Boolean(tossClientKey() && tossSecretKey());
 }
 
+export function publicAppOrigin(request: Request, bodyOrigin?: string) {
+  const allowed = (value: string) => {
+    try {
+      const parsed = new URL(value);
+      if (!["http:", "https:"].includes(parsed.protocol)) return "";
+      if (!parsed.hostname || parsed.hostname === "0.0.0.0") return "";
+      return parsed.origin;
+    } catch {
+      return "";
+    }
+  };
+  const fromBody = bodyOrigin ? allowed(bodyOrigin) : "";
+  if (fromBody) return fromBody;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "";
+  const proto = request.headers.get("x-forwarded-proto") ?? "http";
+  const fromHost = host ? allowed(`${proto}://${host}`) : "";
+  if (fromHost) return fromHost;
+  return "http://127.0.0.1:43123";
+}
+
 function authHeader() {
   return `Basic ${Buffer.from(`${tossSecretKey()}:`).toString("base64")}`;
 }

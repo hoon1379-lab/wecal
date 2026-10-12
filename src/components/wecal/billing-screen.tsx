@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Check, Minus, Sparkles, Ban, Lock } from "lucide-react";
 import {
   BILLING_PLANS,
@@ -97,8 +98,10 @@ export function BillingScreen({
       failUrl?: string;
     };
     if (!response.ok) {
+      const message = json.error ?? "결제를 시작하지 못했습니다.";
       setSaving(false);
-      setError(json.error ?? "결제를 시작하지 못했습니다.");
+      setError(message);
+      toast.error(message);
       return;
     }
     if (json.state) setCalendars(json.state.calendars);
@@ -108,24 +111,7 @@ export function BillingScreen({
       router.refresh();
       return;
     }
-    try {
-      const { loadTossPayments } = await import("@tosspayments/tosspayments-sdk");
-      const tossPayments = await loadTossPayments(json.clientKey ?? "");
-      const payment = tossPayments.payment({ customerKey: json.customerKey ?? "" });
-      await payment.requestBillingAuth({
-        method: "CARD",
-        successUrl: json.successUrl ?? `${window.location.origin}/billing/toss/success`,
-        failUrl: json.failUrl ?? `${window.location.origin}/billing/toss/fail`,
-        customerName: json.customerName ?? "WeCal",
-        windowTarget: "self",
-      });
-    } catch (thrown) {
-      const message = thrown instanceof Error ? thrown.message : "";
-      if (/cancel|취소/i.test(message)) setError("카드 등록을 취소했습니다.");
-      else setError(message || "토스페이먼츠 카드 등록창을 열지 못했습니다.");
-    } finally {
-      setSaving(false);
-    }
+    window.location.assign("/billing/toss/start");
   }
 
   return (
@@ -175,6 +161,7 @@ export function BillingScreen({
                 {target?.name} · {selected.name}
               </p>
               <p className="text-lg">{formatWon(selected.price)} / 월</p>
+              {error ? <p className="mt-1 text-sm text-[#d93025]">{error}</p> : null}
             </div>
             <div className="flex shrink-0 gap-2">
               <button

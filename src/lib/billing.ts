@@ -293,6 +293,33 @@ export async function startBillingCheckout(input: {
   };
 }
 
+export async function getPendingBillingCheckout(input: {
+  customerKey: string;
+  origin: string;
+}) {
+  if (!isTossConfigured()) {
+    return { error: "토스페이먼츠 키가 없습니다." };
+  }
+  const checkout = await loadCheckout(input.customerKey);
+  if (!checkout || checkout.completedAt) {
+    return { error: "결제 준비를 찾지 못했습니다. 이용권 화면에서 다시 결제해 주세요." };
+  }
+  const state = await getAppState();
+  const me =
+    state.members.find((member) => member.id === checkout.memberId) ??
+    state.members.find((member) => member.id === state.currentUserId);
+  return {
+    mode: "card" as const,
+    clientKey: tossClientKey(),
+    customerKey: checkout.customerKey,
+    customerName: me?.name ?? "WeCal",
+    successUrl: `${input.origin}/billing/toss/success`,
+    failUrl: `${input.origin}/billing/toss/fail`,
+    calendarId: checkout.calendarId,
+    plan: checkout.plan,
+  };
+}
+
 export async function confirmBillingAuth(input: { authKey: string; customerKey: string }) {
   if (!isTossConfigured()) {
     return { error: "토스페이먼츠 키가 없습니다." };
