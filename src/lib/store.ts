@@ -1,4 +1,4 @@
-import { billingGate } from "./billing-plans";
+import { billingGate, paidFeatureDenied } from "./billing-plans";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import {
@@ -525,6 +525,8 @@ export function poke(calendarId: string, userId: string) {
   if (cal.role !== "OWNER" && cal.role !== "ADMIN") {
     return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다" };
   }
+  const denied = paidFeatureDenied(cal);
+  if (denied) return { error: denied };
   const msg = `💌 회비 미납 콕콕. 총무님이 입금을 기다리고 있어요! [원클릭 송금하기] (${member.name})`;
   state = {
     ...state,
@@ -550,6 +552,8 @@ export function pokePoll(eventId: string) {
     (item) => item.id === event.calendarId,
   );
   if (!calendar) return { error: "캘린더를 찾을 수 없습니다" };
+  const denied = paidFeatureDenied(calendar);
+  if (denied) return { error: denied };
   const responded = new Set(
     state.responses
       .filter((response) => response.eventId === eventId)
@@ -580,6 +584,44 @@ export function pokePoll(eventId: string) {
       (id) => state.members.find((member) => member.id === id)?.name ?? id,
     ),
   };
+}
+
+export function pokeUnpaid(calendarId: string) {
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
+    return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다" };
+  }
+  const denied = paidFeatureDenied(calendar);
+  if (denied) return { error: denied };
+  const unpaid = state.dues.filter(
+    (record) =>
+      record.calendarId === calendarId &&
+      record.month === "2026-10" &&
+      !record.paid &&
+      !record.userId.startsWith("hidden:"),
+  );
+  if (unpaid.length === 0) {
+    return { pokedCount: 0, names: [] as string[] };
+  }
+  const createdAt = new Date().toISOString();
+  const names = unpaid.map(
+    (record) => state.members.find((member) => member.id === record.userId)?.name ?? record.userId,
+  );
+  state = {
+    ...state,
+    notifications: [
+      ...unpaid.map((record, index) => ({
+        id: nid("ntf"),
+        channel: "KAKAO" as const,
+        calendarId,
+        createdAt,
+        title: "회비 미납 콕콕",
+        message: `💌 회비 미납 콕콕. ${names[index]}님, 이번 달 회비 입금을 기다리고 있어요. [원클릭 송금하기]`,
+      })),
+      ...state.notifications,
+    ],
+  };
+  return { pokedCount: unpaid.length, names };
 }
 
 export function markPaid(calendarId: string, userId: string, source: string) {

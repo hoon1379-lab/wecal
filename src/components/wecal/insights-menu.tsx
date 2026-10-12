@@ -31,9 +31,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ImprovePanel } from "@/components/wecal/improve-panel";
+import { PaidGate } from "@/components/wecal/paid-gate";
 import { ALL_ID } from "@/components/wecal/event-modal";
 import { sortByCalendarOrder } from "@/lib/calendar-prefs";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
+import { hasPaidBenefits, isBillableCalendar } from "@/lib/billing-plans";
 import {
   attendanceRanking,
   calendarRates,
@@ -315,6 +317,7 @@ function PollOverview({
                       미투표자 {nonResponders.length}명 ·{" "}
                       {nonResponders.join(", ")}
                     </p>
+                    {calendar && hasPaidBenefits(calendar) ? (
                     <Button
                       type="button"
                       size="sm"
@@ -356,6 +359,15 @@ function PollOverview({
                         ? "콕콕 알림 전송 완료"
                         : `미투표자 ${nonResponders.length}명 콕콕 찌르기`}
                     </Button>
+                    ) : (
+                      <div className="mt-2">
+                        <PaidGate
+                          compact
+                          calendarId={calendar?.id}
+                          title="미투표자 콕콕 찌르기는 이용권"
+                        />
+                      </div>
+                    )}
                   </>
                 ) : (
                   <p className="text-center text-xs font-medium text-emerald-700">
@@ -442,6 +454,7 @@ function DuesOverview({
                         .join(", ")}
                     </p>
                   )}
+                  {hasPaidBenefits(calendar) ? (
                   <Button
                     size="xs"
                     disabled={pokingId === calendar.id || unpaid.length === 0}
@@ -468,6 +481,9 @@ function DuesOverview({
                   >
                     미납자 콕콕 찌르기
                   </Button>
+                  ) : (
+                    <PaidGate compact calendarId={calendar.id} title="미납자 콕콕 찌르기는 이용권" />
+                  )}
                   <ExpenseHistory
                     state={state}
                     expenses={expenses}
@@ -507,6 +523,10 @@ export function AttendanceOverview({
   state: AppState;
   calendarId?: string;
 }) {
+  const focusCalendar = calendarId
+    ? state.calendars.find((item) => item.id === calendarId)
+    : undefined;
+  const paidDetail = !focusCalendar || hasPaidBenefits(focusCalendar);
   const scopedEvents = useMemo(
     () =>
       calendarId
@@ -550,7 +570,9 @@ export function AttendanceOverview({
           <h3 className="font-semibold">참석 현황</h3>
           <p className="text-xs text-muted-foreground">
             {calendarId
-              ? "이 캘린더의 참석율은 응답자만, 투표율은 초대 전원입니다."
+              ? paidDetail
+                ? "이 캘린더의 참석율은 응답자만, 투표율은 초대 전원입니다. 연간·분기와 투표왕·참석왕을 봅니다."
+                : "무료는 지금 참석·투표율을 봅니다. 연간 현황과 투표왕·참석왕은 이용권입니다."
               : "참석율과 투표율은 캘린더마다 다릅니다. 참석율은 응답자만, 투표율은 초대 전원입니다."}
           </p>
         </div>
@@ -567,6 +589,7 @@ export function AttendanceOverview({
         </select>
       </div>
 
+      {paidDetail ? (
       <div className="mt-3 grid grid-cols-5 gap-1 rounded-lg bg-zinc-100 p-1">
         {(
           [
@@ -592,6 +615,14 @@ export function AttendanceOverview({
           </button>
         ))}
       </div>
+      ) : (
+        <div className="mt-3">
+          <PaidGate
+            calendarId={calendarId}
+            title="연간·분기 현황과 투표왕·참석왕은 이용권"
+          />
+        </div>
+      )}
 
       <OverallRates
         title={`${periodLabel(selectedYear, period)} 총괄`}
@@ -603,7 +634,8 @@ export function AttendanceOverview({
           <div>
             <h4 className="text-sm font-semibold">{calendarId ? "이 캘린더 현황" : "캘린더별 현황"}</h4>
             <p className="text-[11px] text-muted-foreground">
-              초록은 참석율, 파랑은 투표율입니다. 왕 이름은 그 캘린더 기준입니다.
+              초록은 참석율, 파랑은 투표율입니다.
+              {paidDetail ? " 왕 이름은 그 캘린더 기준입니다." : " 왕 이름은 이용권에서 열립니다."}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 text-[10px] font-medium">
@@ -623,13 +655,20 @@ export function AttendanceOverview({
           </p>
         ) : (
           <div className="space-y-2">
-            {byCalendar.map((row) => (
-              <CalendarRateCard
-                key={row.calendarId}
-                row={row}
-                onOpenKing={(kind) => setRankOpen({ calendarId: row.calendarId, kind })}
-              />
-            ))}
+            {byCalendar.map((row) => {
+              const calendar = state.calendars.find((item) => item.id === row.calendarId);
+              const locked = Boolean(
+                calendar && isBillableCalendar(calendar) && !hasPaidBenefits(calendar),
+              );
+              return (
+                <CalendarRateCard
+                  key={row.calendarId}
+                  row={row}
+                  locked={locked}
+                  onOpenKing={(kind) => setRankOpen({ calendarId: row.calendarId, kind })}
+                />
+              );
+            })}
           </div>
         )}
       </section>
@@ -664,6 +703,7 @@ export function AttendanceOverview({
         <RateCopy stats={mine} />
       </article>
 
+      {paidDetail ? (
       <div className="mt-3 grid grid-cols-2 gap-2">
         {quarters.map(({ quarter, stats }) => (
           <button
@@ -687,6 +727,7 @@ export function AttendanceOverview({
           </button>
         ))}
       </div>
+      ) : null}
     </section>
   );
 }
@@ -798,9 +839,11 @@ function OverallRates({
 
 function CalendarRateCard({
   row,
+  locked,
   onOpenKing,
 }: {
   row: CalendarRates;
+  locked?: boolean;
   onOpenKing: (kind: KingKind) => void;
 }) {
   const { stats } = row;
@@ -836,11 +879,13 @@ function CalendarRateCard({
           <CalendarKingChip
             kind="vote"
             tally={row.voter}
+            locked={locked}
             onOpen={() => onOpenKing("vote")}
           />
           <CalendarKingChip
             kind="attend"
             tally={row.attendee}
+            locked={locked}
             onOpen={() => onOpenKing("attend")}
           />
         </div>
@@ -852,13 +897,27 @@ function CalendarRateCard({
 function CalendarKingChip({
   kind,
   tally,
+  locked,
   onOpen,
 }: {
   kind: KingKind;
   tally: MemberTally | null;
+  locked?: boolean;
   onOpen: () => void;
 }) {
   const vote = kind === "vote";
+  if (locked) {
+    return (
+      <div className="rounded-lg border border-dashed px-2 py-2 text-left">
+        <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+          {vote ? <Crown className="size-3" /> : <Trophy className="size-3" />}
+          {vote ? "투표왕" : "참석왕"}
+        </span>
+        <span className="mt-1 block text-sm font-medium text-muted-foreground">이용권에서 열림</span>
+        <span className="text-[10px] text-muted-foreground">방장이 이 캘린더 이용권을 켜면 순위가 보입니다.</span>
+      </div>
+    );
+  }
   return (
     <button
       type="button"

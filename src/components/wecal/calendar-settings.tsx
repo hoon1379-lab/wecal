@@ -19,9 +19,15 @@ import { ImprovePanel } from "@/components/wecal/improve-panel";
 import { AttendanceOverview } from "@/components/wecal/insights-menu";
 import { InviteLinkBox } from "@/components/wecal/invite-dialog";
 import { ALL_ID } from "@/components/wecal/event-modal";
+import { PaidGate } from "@/components/wecal/paid-gate";
 import { memberTallies } from "@/lib/attendance";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
-import { billingPlanById, calendarPlanStatus, isBillableCalendar } from "@/lib/billing-plans";
+import {
+  billingPlanById,
+  calendarPlanStatus,
+  hasPaidBenefits,
+  isBillableCalendar,
+} from "@/lib/billing-plans";
 import { confirmedSeats } from "@/lib/events";
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
 import {
@@ -223,6 +229,9 @@ function SingleCalendarSettings({
             이용권{" "}
             {billingPlanById(calendarPlanStatus(calendar).current)?.name ??
               (calendarPlanStatus(calendar).need ? "필요" : "무료")}
+            {hasPaidBenefits(calendar)
+              ? " · 콕콕·매칭·연간 현황 사용 중"
+              : " · 콕콕·매칭·연간 현황은 이용권"}
             {isOfficerRole(calendar.role) ? (
               <>
                 {" "}
@@ -372,38 +381,48 @@ function CalendarPolls({
               <DetailLine label="미응답" value={nonResponders.join(", ") || "없음"} />
             </dl>
             {nonResponders.length ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="mt-3 w-full border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
-                disabled={pokingEventId === event.id || pokedEvents.has(event.id)}
-                onClick={async () => {
-                  setPokingEventId(event.id);
-                  try {
-                    const response = await fetch(`/api/v1/events/${event.id}/poke`, {
-                      method: "POST",
-                    });
-                    const result = await response.json();
-                    if (!response.ok) {
-                      toast.error(result.error ?? "콕 찌르기에 실패했습니다.");
-                      return;
+              hasPaidBenefits(calendar) ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3 w-full border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
+                  disabled={pokingEventId === event.id || pokedEvents.has(event.id)}
+                  onClick={async () => {
+                    setPokingEventId(event.id);
+                    try {
+                      const response = await fetch(`/api/v1/events/${event.id}/poke`, {
+                        method: "POST",
+                      });
+                      const result = await response.json();
+                      if (!response.ok) {
+                        toast.error(result.error ?? "콕 찌르기에 실패했습니다.");
+                        return;
+                      }
+                      if (result.state) onState(result.state);
+                      setPokedEvents((current) => new Set(current).add(event.id));
+                      toast.success(`미투표자 ${result.pokedCount}명에게 콕콕 찔렀습니다.`);
+                    } catch {
+                      toast.error("네트워크 오류로 콕 찌르기에 실패했습니다.");
+                    } finally {
+                      setPokingEventId(null);
                     }
-                    if (result.state) onState(result.state);
-                    setPokedEvents((current) => new Set(current).add(event.id));
-                    toast.success(`미투표자 ${result.pokedCount}명에게 콕콕 찔렀습니다.`);
-                  } catch {
-                    toast.error("네트워크 오류로 콕 찌르기에 실패했습니다.");
-                  } finally {
-                    setPokingEventId(null);
-                  }
-                }}
-              >
-                <BellRing className="size-4" />
-                {pokedEvents.has(event.id)
-                  ? "콕콕 알림 전송 완료"
-                  : `미투표자 ${nonResponders.length}명 콕콕 찌르기`}
-              </Button>
+                  }}
+                >
+                  <BellRing className="size-4" />
+                  {pokedEvents.has(event.id)
+                    ? "콕콕 알림 전송 완료"
+                    : `미투표자 ${nonResponders.length}명 콕콕 찌르기`}
+                </Button>
+              ) : (
+                <div className="mt-3">
+                  <PaidGate
+                    compact
+                    calendarId={calendar.id}
+                    title="미투표자 콕콕 찌르기는 이용권"
+                  />
+                </div>
+              )
             ) : (
               <p className="mt-3 text-center text-xs font-medium text-emerald-700">
                 ✓ 전원 투표 완료

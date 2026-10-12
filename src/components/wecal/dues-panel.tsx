@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { hasPaidBenefits } from "@/lib/billing-plans";
+import { PaidGate } from "@/components/wecal/paid-gate";
 import type { AppState, Calendar } from "@/lib/types";
 
 const SAMPLE_CSV = `거래일시,구분,거래금액,거래 후 잔액,내용
@@ -38,6 +40,7 @@ export function DuesPanel({
   const [expenseDate, setExpenseDate] = useState("2026-10-09");
   const month = "2026-10";
   const officer = isOfficer(calendar);
+  const paidPlan = hasPaidBenefits(calendar);
   const rows = state.dues.filter((d) => d.calendarId === calendar.id && d.month === month);
   const paid = rows.filter((d) => d.paid);
   const unpaid = rows.filter((d) => !d.paid && !d.userId.startsWith("hidden:"));
@@ -95,6 +98,10 @@ export function DuesPanel({
       body: JSON.stringify({ calendarId: calendar.id, csv }),
     });
     const json = await res.json();
+    if (!res.ok) {
+      toast.error(json.error ?? "CSV 매칭에 실패했습니다.");
+      return;
+    }
     if (json.state) onState(json.state);
     toast.success(`CSV 매칭 완료: ${json.matched.join(", ") || "없음"}`);
   }
@@ -106,6 +113,10 @@ export function DuesPanel({
       body: JSON.stringify({ calendarId: calendar.id, text: sms }),
     });
     const json = await res.json();
+    if (!res.ok) {
+      toast.error(json.error ?? "입금 알림 파싱에 실패했습니다.");
+      return;
+    }
     if (json.state) onState(json.state);
     toast.success(`알림 파싱 완료: ${json.matched.join(", ") || "없음"}`);
   }
@@ -177,12 +188,7 @@ export function DuesPanel({
         </div>
         {officer ? (
           <div className="mt-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold">미납자 {unpaid.length}명</p>
-              <Button size="xs" disabled={poking || unpaid.length === 0} onClick={pokeAll}>
-                미납자 콕콕 찌르기
-              </Button>
-            </div>
+            <p className="text-xs font-semibold">미납자 {unpaid.length}명</p>
             <ul className="space-y-1 text-xs">
               {unpaid.length === 0 ? <li className="text-emerald-700">미납 없음</li> : null}
               {unpaid.map((d) => {
@@ -190,13 +196,22 @@ export function DuesPanel({
                 return (
                   <li key={d.userId} className="flex items-center justify-between gap-2">
                     <span>{m?.name}</span>
-                    <Button size="xs" variant="outline" onClick={() => poke(d.userId)}>
-                      콕콕
-                    </Button>
+                    {paidPlan ? (
+                      <Button size="xs" variant="outline" onClick={() => poke(d.userId)}>
+                        콕콕
+                      </Button>
+                    ) : null}
                   </li>
                 );
               })}
             </ul>
+            {paidPlan ? (
+              <Button size="xs" disabled={poking || unpaid.length === 0} onClick={pokeAll}>
+                미납자 콕콕 찌르기
+              </Button>
+            ) : (
+              <PaidGate compact calendarId={calendar.id} title="미납자 콕콕 찌르기는 이용권" />
+            )}
           </div>
         ) : (
           <p className="mt-3 text-xs">
@@ -299,17 +314,23 @@ export function DuesPanel({
       {officer && calendar.type === "KYE" ? (
         <div className="space-y-2 rounded-xl border bg-white p-4">
           <p className="text-sm font-semibold">통장 Fallback</p>
-          <p className="text-[11px] text-muted-foreground">
-            오픈뱅킹 전: SMS/푸시 붙여넣기 → CSV 매칭 → 송금 링크
-          </p>
-          <Textarea value={sms} onChange={(e) => setSms(e.target.value)} className="min-h-20 text-xs" />
-          <Button size="sm" variant="outline" className="w-full" onClick={parseSms}>
-            입금 알림 파싱
-          </Button>
-          <Textarea value={csv} onChange={(e) => setCsv(e.target.value)} className="min-h-24 text-xs" />
-          <Button size="sm" className="w-full" onClick={uploadCsv}>
-            카뱅/토스 CSV 매칭
-          </Button>
+          {paidPlan ? (
+            <>
+              <p className="text-[11px] text-muted-foreground">
+                오픈뱅킹 전: SMS/푸시 붙여넣기 → CSV 매칭 → 송금 링크
+              </p>
+              <Textarea value={sms} onChange={(e) => setSms(e.target.value)} className="min-h-20 text-xs" />
+              <Button size="sm" variant="outline" className="w-full" onClick={parseSms}>
+                입금 알림 파싱
+              </Button>
+              <Textarea value={csv} onChange={(e) => setCsv(e.target.value)} className="min-h-24 text-xs" />
+              <Button size="sm" className="w-full" onClick={uploadCsv}>
+                카뱅/토스 CSV 매칭
+              </Button>
+            </>
+          ) : (
+            <PaidGate calendarId={calendar.id} title="CSV·입금 알림 매칭은 이용권" />
+          )}
         </div>
       ) : null}
 

@@ -187,7 +187,8 @@ function PickStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">무료와 한눈에 비교</h1>
       <p className="mt-3 max-w-xl text-base text-[#5f6368]">
-        유료 장점은 인원을 늘리는 것입니다. 멤버는 내지 않고, 그 캘린더 방장만 켭니다.
+        유료는 인원만이 아니라 콕콕, 회비 매칭, 연간 현황이 열립니다. 멤버는 내지 않고, 그
+        캘린더 방장만 켭니다.
       </p>
 
       <div className="mt-8 grid gap-4 lg:grid-cols-3">
@@ -269,7 +270,7 @@ function PickStep({
 
       <h2 className="mt-12 text-xl font-medium">내 캘린더에 적용</h2>
       <p className="mt-2 text-sm text-[#5f6368]">
-        13명까지는 무료, 14명부터 방장 이용권, 100명부터 회장 이용권입니다.
+        13명까지는 일정·투표·회비가 무료입니다. 콕콕·매칭·연간 현황과 14명 이상은 이용권입니다.
       </p>
       <div className="mt-5 space-y-3">
         {calendars.length === 0 ? (
@@ -387,17 +388,18 @@ function ReviewStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name}은 「{calendar.name}」에만 적용됩니다. 무료(13명)에서 인원만 늘어납니다.
+        {plan.name}은 「{calendar.name}」에만 적용됩니다. 인원과 함께 콕콕·매칭·연간 현황이
+        열립니다.
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <div className="overflow-hidden rounded-2xl border border-[#dadce0]">
           <PlanArt id="free" />
-          <p className="px-3 py-2 text-sm">무료 · 13명까지 · 0원</p>
+          <p className="px-3 py-2 text-sm">무료 · 13명 · 일정·투표·회비</p>
         </div>
         <div className="overflow-hidden rounded-2xl border border-[#1a73e8] ring-1 ring-[#1a73e8]">
           <PlanArt id={plan.id} />
           <p className="px-3 py-2 text-sm">
-            {plan.name} · {plan.audience} · {formatWon(plan.price)}
+            {plan.name} · 콕콕·매칭·연간 현황 · {formatWon(plan.price)}
           </p>
         </div>
       </div>
@@ -454,7 +456,7 @@ function CompareTable() {
   return (
     <div className="mt-10 overflow-hidden rounded-3xl border border-[#dadce0]">
       <p className="bg-[#e6f4ea] px-4 py-3 text-sm font-semibold text-[#137333]">
-        장점 비교 · 무료에서 무엇이 늘어나는가
+        장점 비교 · 무료에 없는 유료 혜택
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[36rem] text-left text-sm">
@@ -470,14 +472,24 @@ function CompareTable() {
           </thead>
           <tbody>
             {PLAN_COMPARE_ROWS.map((row) => (
-              <tr key={row.label} className="border-b border-[#eee] last:border-0">
+              <tr
+                key={row.label}
+                className={cn(
+                  "border-b border-[#eee] last:border-0",
+                  row.paidPlus && "bg-[#f6faf7]",
+                )}
+              >
                 <th className="px-4 py-3 font-medium text-[#3c4043]">{row.label}</th>
                 {row.values.map((value, index) => (
                   <td key={`${row.label}-${index}`} className="px-4 py-3">
                     {value === true ? (
                       <Check className="size-4 text-[#137333]" aria-label="포함" />
                     ) : value === false ? (
-                      <Minus className="size-4 text-[#dadce0]" aria-label="없음" />
+                      row.paidPlus ? (
+                        <Minus className="size-4 text-[#c5221f]" aria-label="없음" />
+                      ) : (
+                        <Minus className="size-4 text-[#dadce0]" aria-label="없음" />
+                      )
                     ) : (
                       value
                     )}

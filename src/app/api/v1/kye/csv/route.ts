@@ -1,4 +1,4 @@
-import { getAppState, markPaidApp, matchNames } from "@/lib/repository";
+import { getAppState, markPaidApp, matchNames, requirePaidOfficerCalendar } from "@/lib/repository";
 
 function parseCsv(text: string) {
   const lines = text.trim().split(/\r?\n/);
@@ -15,6 +15,10 @@ function parseCsv(text: string) {
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { calendarId: string; csv: string };
+  const gate = await requirePaidOfficerCalendar(body.calendarId);
+  if ("error" in gate && gate.error) {
+    return Response.json(gate, { status: 400 });
+  }
   const rows = parseCsv(body.csv);
   const matched = await matchNames(rows.map((r) => r.name));
   for (const m of matched) {

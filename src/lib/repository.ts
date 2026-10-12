@@ -1,4 +1,4 @@
-import { billingGate } from "./billing-plans";
+import { billingGate, paidFeatureDenied } from "./billing-plans";
 import { normalizeCalendarPrefs, parseCalendarPrefs } from "./calendar-prefs";
 import { isKakaoJsConfigured, isKakaoRestConfigured } from "./kakao-oauth";
 import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
@@ -10,6 +10,7 @@ import {
   canDeleteCalendarEvents,
   canEditCalendarEvents,
   eventEditDeniedMessage,
+  isOfficerRole,
   type AppState,
   type AttendanceStatus,
   type AuthProvider,
@@ -585,6 +586,8 @@ export async function pokeApp(calendarId: string, userId: string) {
   if (calendar.role !== "OWNER" && calendar.role !== "ADMIN") {
     return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다", state };
   }
+  const denied = paidFeatureDenied(calendar);
+  if (denied) return { error: denied, state };
   const unpaid = state.dues.some(
     (record) =>
       record.calendarId === calendarId &&
@@ -623,6 +626,8 @@ export async function pokePollApp(eventId: string) {
     (item) => item.id === event.calendarId,
   );
   if (!calendar) return { error: "캘린더를 찾을 수 없습니다", state };
+  const denied = paidFeatureDenied(calendar);
+  if (denied) return { error: denied, state };
 
   const responded = new Set(
     state.responses
@@ -830,15 +835,30 @@ function duesOfficer(role: string | undefined) {
   return role === "OWNER" || role === "ADMIN";
 }
 
+export async function requirePaidOfficerCalendar(calendarId: string) {
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다", state };
+  if (!isOfficerRole(calendar.role)) {
+    return { error: "방장과 부관리자만 이 기능을 쓸 수 있습니다", state };
+  }
+  const denied = paidFeatureDenied(calendar);
+  if (denied) return { error: denied, state };
+  return { calendar, state };
+}
+
 export async function pokeUnpaidApp(calendarId: string) {
   if (!isSupabaseConfigured()) {
-    return { error: "회비 알림을 저장할 수 없습니다", state: memory.getState() };
+    const result = memory.pokeUnpaid(calendarId);
+    return { ...result, state: memory.getState() };
   }
   const state = await getAppState();
   const calendar = state.calendars.find((item) => item.id === calendarId);
   if (!calendar || !duesOfficer(calendar.role)) {
     return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다", state };
   }
+  const denied = paidFeatureDenied(calendar);
+  if (denied) return { error: denied, state };
   const unpaid = state.dues.filter(
     (record) =>
       record.calendarId === calendarId &&

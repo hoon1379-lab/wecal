@@ -1,7 +1,11 @@
-import { getAppState, markPaidApp, matchNames } from "@/lib/repository";
+import { getAppState, markPaidApp, matchNames, requirePaidOfficerCalendar } from "@/lib/repository";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as { calendarId: string; text: string };
+  const gate = await requirePaidOfficerCalendar(body.calendarId);
+  if ("error" in gate && gate.error) {
+    return Response.json(gate, { status: 400 });
+  }
   const matches = [
     ...body.text.matchAll(/([가-힣]{2,4})\s*님?\s*([\d,]+)원/g),
   ];
