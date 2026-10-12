@@ -13,6 +13,7 @@ import {
   calendarPlanStatus,
   canManageCalendarBilling,
   formatWon,
+  hasPaidBenefits,
   isBillableCalendar,
   type BillingPlan,
 } from "@/lib/billing-plans";
@@ -188,7 +189,8 @@ function PickStep({
     <section>
       <CompareTable />
       <p className="mt-2 text-sm text-[#5f6368]">
-        투표 콕콕과 회비 콕콕은 유료부터 씁니다. 멤버는 내지 않고, 그 캘린더 방장만 켭니다.
+        투표 콕콕과 회비 콕콕은 인원이 적어도 이용권을 켜면 열립니다. 멤버는 내지 않고, 그
+        캘린더 방장만 켭니다.
       </p>
 
       <div className="mt-5 grid gap-3 lg:grid-cols-3">
@@ -266,7 +268,8 @@ function PickStep({
 
       <h2 className="mt-7 text-lg font-medium">내 캘린더에 적용</h2>
       <p className="mt-1 text-sm text-[#5f6368]">
-        13명까지는 일정·투표·회비를 봅니다. 투표·회비 콕콕과 14명 이상은 이용권입니다.
+        13명까지는 일정·투표·회비를 봅니다. 인원이 적어도 방장 콕콕권을 켜면 투표·회비 콕콕이
+        열립니다. 14번째 초대부터는 이용권이 필요합니다.
       </p>
       <div className="mt-3 space-y-2.5">
         {calendars.length === 0 ? (
@@ -329,37 +332,50 @@ function CalendarBillingCard({
         <span
           className={cn(
             "max-w-[11rem] shrink-0 rounded-full px-2.5 py-1 text-center text-xs leading-snug font-medium",
-            current
+            hasPaidBenefits(calendar)
               ? "bg-[#e8f0fe] text-[#1967d2]"
               : status.need
                 ? "bg-[#fce8e6] text-[#c5221f]"
-                : "bg-[#e6f4ea] text-[#137333]",
+                : "bg-[#e8f0fe] text-[#1967d2]",
           )}
         >
-          {current ? `${current.name} 이용 중` : status.need ? `${need?.name} 필요` : "무료"}
+          {hasPaidBenefits(calendar)
+            ? `${current?.name} 이용 중`
+            : status.need
+              ? `${need?.name} 필요`
+              : "콕콕은 이용권"}
         </span>
       </div>
       {officer ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {BILLING_PLANS.map((plan) => (
-            <button
-              key={plan.id}
-              type="button"
-              onClick={() => onChoose(calendar, plan.id)}
-              className={cn(
-                "rounded-xl border px-3 py-2 text-left",
-                calendar.billingPlan === plan.id
-                  ? "border-[#1a73e8] ring-1 ring-[#1a73e8]"
-                  : "border-[#dadce0]",
-              )}
-            >
-              <span className="block text-xs leading-snug font-medium">
-                {plan.name}
-                <span className="mt-0.5 block font-normal text-[#5f6368]">{formatWon(plan.price)}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <>
+          {!hasPaidBenefits(calendar) && !status.need ? (
+            <p className="mt-2 text-xs text-[#5f6368]">
+              지금 {seats}명이어도 방장 콕콕권을 켜면 투표·회비 콕콕이 열립니다.
+            </p>
+          ) : null}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {BILLING_PLANS.map((plan) => (
+              <button
+                key={plan.id}
+                type="button"
+                onClick={() => onChoose(calendar, plan.id)}
+                className={cn(
+                  "rounded-xl border px-3 py-2 text-left",
+                  calendar.billingPlan === plan.id
+                    ? "border-[#1a73e8] ring-1 ring-[#1a73e8]"
+                    : "border-[#dadce0]",
+                )}
+              >
+                <span className="block text-xs leading-snug font-medium">
+                  {plan.name}
+                  <span className="mt-0.5 block font-normal text-[#5f6368]">
+                    {formatWon(plan.price)}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
       ) : (
         <p className="mt-3 text-sm text-[#5f6368]">
           이 캘린더에서는 {ROLE_LABEL[calendar.role]}입니다. 이용권은 방장·부관리자가 이
@@ -383,18 +399,18 @@ function ReviewStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name}은 「{calendar.name}」에만 적용됩니다. 투표 콕콕과 회비 콕콕이 이 캘린더에서
-        열립니다.
+        {plan.name}은 「{calendar.name}」에만 적용됩니다. 지금 인원이 13명보다 적어도 투표 콕콕과
+        회비 콕콕이 바로 열립니다.
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-[#dadce0] px-4 py-3">
           <p className="text-xs font-medium text-[#5f6368]">무료</p>
-          <p className="mt-1 text-sm">일정·투표·회비 보기 · 13명 · 0원</p>
+          <p className="mt-1 text-sm">일정·투표·회비 보기 · 13명 초대 · 콕콕 잠김</p>
         </div>
         <div className="rounded-2xl border border-[#1a73e8] px-4 py-3 ring-1 ring-[#1a73e8]">
           <p className="text-xs font-medium text-[#1967d2]">{plan.name}</p>
           <p className="mt-1 text-sm">
-            투표·회비 콕콕 · {plan.audience} · {formatWon(plan.price)}
+            투표·회비 콕콕 · 인원과 상관없이 오픈 · {formatWon(plan.price)}
           </p>
         </div>
       </div>
@@ -437,7 +453,8 @@ function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan })
         {calendar.name}에 {plan.name}을 적용했습니다
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        투표 콕콕과 회비 콕콕을 이 캘린더에서 쓸 수 있습니다. {formatWon(plan.price)} / 월
+        인원이 적어도 투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다.{" "}
+        {formatWon(plan.price)} / 월
       </p>
     </section>
   );

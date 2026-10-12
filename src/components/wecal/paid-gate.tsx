@@ -26,7 +26,7 @@ export function PaidGate({
         {title}
       </p>
       <p className={cn("mt-1 leading-5", compact ? "text-[11px]" : "text-xs")}>
-        무료는 일정·투표·회비를 봅니다. 이 운영 도구는 이용권을 켜면 열립니다.
+        인원이 적어도 이용권을 켜면 이 운영 도구가 열립니다. 무료는 일정·투표·회비만 봅니다.
       </p>
       <Link
         href={href}
