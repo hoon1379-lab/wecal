@@ -25,8 +25,8 @@ export default async function TossBillingFailPage({
           {message?.trim() || "토스페이먼츠 창에서 카드 등록이 취소되었거나 실패했습니다."}
         </p>
         <p className="mt-4 text-sm text-[#5f6368]">
-          테스트 결제는 본인인증 번호 <span className="font-medium text-[#202124]">000000</span>
-          입니다. 카드번호는 실제 카드의 앞 6자리만 맞으면 됩니다.
+          테스트 카드 등록은 카드번호·유효기간·주민등록번호 앞 7자리면 됩니다. 문자 본인인증 창은
+          안 뜨는 경우가 많고, 뜨면 인증번호는 000000입니다.
         </p>
         <Link
           href="/billing"
