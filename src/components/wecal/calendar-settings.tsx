@@ -230,8 +230,8 @@ function SingleCalendarSettings({
             {billingPlanById(calendarPlanStatus(calendar).current)?.name ??
               (calendarPlanStatus(calendar).need ? "필요" : "무료")}
             {hasPaidBenefits(calendar)
-              ? " · 콕콕·매칭·연간 현황 사용 중"
-              : " · 콕콕·매칭·연간 현황은 이용권"}
+              ? " · 투표·회비 콕콕 사용 중"
+              : " · 투표·회비 콕콕은 이용권"}
             {isOfficerRole(calendar.role) ? (
               <>
                 {" "}

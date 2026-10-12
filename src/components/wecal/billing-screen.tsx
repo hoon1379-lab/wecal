@@ -16,7 +16,6 @@ import {
   isBillableCalendar,
   type BillingPlan,
 } from "@/lib/billing-plans";
-import { PlanArt } from "@/components/wecal/billing-art";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import {
   ROLE_LABEL,
@@ -187,13 +186,11 @@ function PickStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">무료와 한눈에 비교</h1>
       <p className="mt-3 max-w-xl text-base text-[#5f6368]">
-        유료는 인원만이 아니라 콕콕, 회비 매칭, 연간 현황이 열립니다. 멤버는 내지 않고, 그
-        캘린더 방장만 켭니다.
+        투표 콕콕과 회비 콕콕은 유료부터 씁니다. 멤버는 내지 않고, 그 캘린더 방장만 켭니다.
       </p>
 
       <div className="mt-8 grid gap-4 lg:grid-cols-3">
-        <article className="overflow-hidden rounded-3xl border border-[#dadce0] bg-white">
-          <PlanArt id="free" />
+        <article className="rounded-3xl border border-[#dadce0] bg-white">
           <div className="p-5">
             <p className="text-xs font-medium text-[#137333]">기본</p>
             <h2 className="mt-1 text-xl font-medium">{FREE_PLAN.name}</h2>
@@ -232,11 +229,10 @@ function PickStep({
           <article
             key={plan.id}
             className={cn(
-              "overflow-hidden rounded-3xl border bg-white",
+              "rounded-3xl border bg-white",
               plan.id === "seat14" ? "border-[#1a73e8] ring-1 ring-[#1a73e8]" : "border-[#dadce0]",
             )}
           >
-            <PlanArt id={plan.id} />
             <div className="p-5">
               {plan.id === "seat14" ? (
                 <p className="text-xs font-semibold text-[#1967d2]">가장 많이 고르는 이용권</p>
@@ -270,7 +266,7 @@ function PickStep({
 
       <h2 className="mt-12 text-xl font-medium">내 캘린더에 적용</h2>
       <p className="mt-2 text-sm text-[#5f6368]">
-        13명까지는 일정·투표·회비가 무료입니다. 콕콕·매칭·연간 현황과 14명 이상은 이용권입니다.
+        13명까지는 일정·투표·회비를 봅니다. 투표·회비 콕콕과 14명 이상은 이용권입니다.
       </p>
       <div className="mt-5 space-y-3">
         {calendars.length === 0 ? (
@@ -351,14 +347,13 @@ function CalendarBillingCard({
               type="button"
               onClick={() => onChoose(calendar, plan.id)}
               className={cn(
-                "overflow-hidden rounded-2xl border text-left",
+                "rounded-2xl border px-3 py-2.5 text-left",
                 calendar.billingPlan === plan.id
                   ? "border-[#1a73e8] ring-1 ring-[#1a73e8]"
                   : "border-[#dadce0]",
               )}
             >
-              <PlanArt id={plan.id} className="h-16" />
-              <span className="block px-2 py-2 text-xs leading-snug font-medium">
+              <span className="block text-xs leading-snug font-medium">
                 {plan.name}
                 <span className="mt-0.5 block font-normal text-[#5f6368]">{formatWon(plan.price)}</span>
               </span>
@@ -388,18 +383,18 @@ function ReviewStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name}은 「{calendar.name}」에만 적용됩니다. 인원과 함께 콕콕·매칭·연간 현황이
+        {plan.name}은 「{calendar.name}」에만 적용됩니다. 투표 콕콕과 회비 콕콕이 이 캘린더에서
         열립니다.
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <div className="overflow-hidden rounded-2xl border border-[#dadce0]">
-          <PlanArt id="free" />
-          <p className="px-3 py-2 text-sm">무료 · 13명 · 일정·투표·회비</p>
+        <div className="rounded-2xl border border-[#dadce0] px-4 py-3">
+          <p className="text-xs font-medium text-[#5f6368]">무료</p>
+          <p className="mt-1 text-sm">일정·투표·회비 보기 · 13명 · 0원</p>
         </div>
-        <div className="overflow-hidden rounded-2xl border border-[#1a73e8] ring-1 ring-[#1a73e8]">
-          <PlanArt id={plan.id} />
-          <p className="px-3 py-2 text-sm">
-            {plan.name} · 콕콕·매칭·연간 현황 · {formatWon(plan.price)}
+        <div className="rounded-2xl border border-[#1a73e8] px-4 py-3 ring-1 ring-[#1a73e8]">
+          <p className="text-xs font-medium text-[#1967d2]">{plan.name}</p>
+          <p className="mt-1 text-sm">
+            투표·회비 콕콕 · {plan.audience} · {formatWon(plan.price)}
           </p>
         </div>
       </div>
@@ -438,14 +433,11 @@ function ReviewStep({
 function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan }) {
   return (
     <section className="pt-4">
-      <div className="overflow-hidden rounded-3xl border border-[#dadce0]">
-        <PlanArt id={plan.id} />
-      </div>
-      <h1 className="mt-6 text-[32px] leading-tight font-normal tracking-tight">
+      <h1 className="text-[32px] leading-tight font-normal tracking-tight">
         {calendar.name}에 {plan.name} 이용권을 적용했습니다
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name} · {formatWon(plan.price)} / 월 · 이 캘린더 전용
+        투표 콕콕과 회비 콕콕을 이 캘린더에서 쓸 수 있습니다. {formatWon(plan.price)} / 월
       </p>
     </section>
   );
