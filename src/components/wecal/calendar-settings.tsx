@@ -40,18 +40,14 @@ import {
 } from "@/lib/billing-plans";
 import { confirmedSeats } from "@/lib/events";
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
-import { DAY_SCHEME_LABEL, formatDaySchemeDays } from "@/lib/korean-calendar";
 import { memberRoleOn } from "@/lib/member-roles";
 import {
-  calendarSupportsDayScheme,
   canEditCalendarEvents,
   isOfficerRole,
-  parseDayScheme,
   ROLE_LABEL,
   TYPE_LABEL,
   type AppState,
   type Calendar,
-  type DayScheme,
   type Role,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -264,11 +260,6 @@ function SingleCalendarSettings({
           <p className="text-xs text-muted-foreground">개인·구독 캘린더는 이용권 대상이 아닙니다.</p>
         )}
       </div>
-      {calendarSupportsDayScheme(calendar) ? (
-        <div className="px-4">
-          <DaySchemeBox calendar={calendar} onState={onState} />
-        </div>
-      ) : null}
       <div className="grid grid-cols-4 gap-1 px-4">
         {TABS.map((item) => (
           <button
@@ -582,82 +573,6 @@ function CalendarMemberDetails({
           </div>
         );
       })}
-    </div>
-  );
-}
-
-function DaySchemeBox({
-  calendar,
-  onState,
-}: {
-  calendar: Calendar;
-  onState: (state: AppState) => void;
-}) {
-  const officer = isOfficerRole(calendar.role);
-  const current = parseDayScheme(calendar.dayScheme);
-  const [saving, setSaving] = useState<DayScheme | null>(null);
-
-  async function save(dayScheme: DayScheme) {
-    if (!officer || saving) return;
-    setSaving(dayScheme);
-    try {
-      const response = await fetch(`/api/v1/calendars/${calendar.id}/day-scheme`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dayScheme }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        toast.error(result.error ?? "5부제·10부제를 저장하지 못했습니다.");
-        return;
-      }
-      if (result.state) onState(result.state);
-      toast.success(
-        dayScheme === "NONE"
-          ? "정기 일자를 해제했습니다. 일정마다 날짜를 고릅니다."
-          : `${DAY_SCHEME_LABEL[dayScheme]}(${formatDaySchemeDays(dayScheme)})로 저장했습니다.`,
-      );
-    } catch {
-      toast.error("네트워크 오류로 5부제·10부제를 저장하지 못했습니다.");
-    } finally {
-      setSaving(null);
-    }
-  }
-
-  return (
-    <div className="rounded-lg border bg-zinc-50 p-3">
-      <p className="text-xs font-semibold">정기 일자 · 5부제 · 10부제</p>
-      <p className="mt-0.5 text-[11px] text-muted-foreground">
-        날짜를 하루하루 고르는 대신, 이 캘린더의 기본 일자를 둡니다. 일정 등록에서 이번 달 날짜를 한 번에 채웁니다.
-      </p>
-      <div className="mt-2 grid grid-cols-3 gap-1.5">
-        {(["NONE", "FIVE", "TEN"] as const).map((scheme) => {
-          const selected = current === scheme;
-          return (
-            <button
-              key={scheme}
-              type="button"
-              aria-pressed={selected}
-              disabled={!officer || saving !== null}
-              onClick={() => void save(scheme)}
-              className={cn(
-                "rounded-md border px-2 py-1.5 text-xs font-semibold",
-                selected
-                  ? "border-blue-500 bg-blue-50 text-blue-800"
-                  : "border-zinc-200 bg-white text-muted-foreground",
-                (!officer || saving !== null) && "opacity-70",
-              )}
-            >
-              {DAY_SCHEME_LABEL[scheme]}
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        5부제 {formatDaySchemeDays("FIVE")} · 10부제 {formatDaySchemeDays("TEN")}. 없는 날(2월 30일 등)은 그달 말일에
-        넣습니다.
-        {officer ? "" : " · 방장·부관리자만 바꿀 수 있습니다."}
-      </p>
     </div>
   );
 }

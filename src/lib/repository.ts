@@ -12,8 +12,6 @@ import {
   canEditCalendarEvents,
   eventEditDeniedMessage,
   isOfficerRole,
-  calendarSupportsDayScheme,
-  parseDayScheme,
   type AppState,
   type AttendanceStatus,
   type AuthProvider,
@@ -23,7 +21,6 @@ import {
   type Calendar,
   type CalendarEvent,
   type CreateCalendarInput,
-  type DayScheme,
   type DuesRecord,
   type Improvement,
   type Member,
@@ -188,7 +185,6 @@ export async function getAppState(): Promise<AppState> {
         row.billing_plan === "seat14" || row.billing_plan === "seat100"
           ? row.billing_plan
           : null,
-      dayScheme: parseDayScheme(row.day_scheme),
     };
   });
   const events: CalendarEvent[] = (eventsResult.data ?? []).map((row) => ({
@@ -869,30 +865,6 @@ export async function setMemberRoleApp(calendarId: string, memberId: string, rol
     .eq("calendar_id", calendarId)
     .eq("member_id", memberId);
   assertNoError(error, "멤버 권한 저장 실패");
-  return { ok: true as const, state: await getAppState() };
-}
-
-export async function setDaySchemeApp(calendarId: string, dayScheme: DayScheme) {
-  const state = await getAppState();
-  const calendar = state.calendars.find((item) => item.id === calendarId);
-  if (!calendar) return { error: "캘린더를 찾을 수 없습니다", state };
-  if (!calendarSupportsDayScheme(calendar)) {
-    return { error: "이 캘린더에는 5부제·10부제를 둘 수 없습니다", state };
-  }
-  if (!isOfficerRole(calendar.role)) {
-    return { error: "방장과 부관리자만 5부제·10부제를 바꿀 수 있습니다", state };
-  }
-  if (dayScheme !== "NONE" && dayScheme !== "FIVE" && dayScheme !== "TEN") {
-    return { error: "5부제 또는 10부제를 선택해 주세요", state };
-  }
-  if (!isSupabaseConfigured()) {
-    return memory.setDayScheme(calendarId, dayScheme);
-  }
-  const { error } = await getSupabase()
-    .from("calendars")
-    .update({ day_scheme: dayScheme })
-    .eq("id", calendarId);
-  assertNoError(error, "5부제·10부제 저장 실패");
   return { ok: true as const, state: await getAppState() };
 }
 

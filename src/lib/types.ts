@@ -14,7 +14,6 @@ export type ReminderOffset = 10080 | 2880 | 1440 | 720 | 240 | 120 | 60 | 30 | 1
 
 export type AuthProvider = "kakao" | "google" | "naver" | "apple";
 export type BillingPlanId = "seat14" | "seat100";
-export type DayScheme = "NONE" | "FIVE" | "TEN";
 
 export interface Member {
   id: string;
@@ -47,7 +46,6 @@ export interface Calendar {
   shareDuesHistory?: boolean;
   memberRoles?: Record<string, Role>;
   billingPlan?: BillingPlanId | null;
-  dayScheme?: DayScheme;
 }
 
 export type SeriesScope = "this" | "future" | "all";
@@ -266,16 +264,6 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export function isOfficerRole(role: Role) {
   return role === "OWNER" || role === "ADMIN";
-}
-
-export function parseDayScheme(value: unknown): DayScheme {
-  return value === "FIVE" || value === "TEN" ? value : "NONE";
-}
-
-/** 계·동호회·소모임·업무만 5부제·10부제를 둔다. 개인·구독은 일정마다 날짜를 고른다. */
-export function calendarSupportsDayScheme(calendar: Pick<Calendar, "type" | "isIcal">) {
-  if (calendar.isIcal || calendar.type === "ICAL" || calendar.type === "PERSONAL") return false;
-  return calendar.type === "KYE" || calendar.type === "CLUB" || calendar.type === "SMALL" || calendar.type === "WORK";
 }
 
 /** 13명 이하 일반 캘린더는 멤버도 일정을 수정한다. 14명부터는 운영진만 수정한다. */

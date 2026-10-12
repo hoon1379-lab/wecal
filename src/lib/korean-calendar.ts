@@ -1,5 +1,5 @@
 import KoreanLunarCalendar from "korean-lunar-calendar";
-import { COLOR_SATURDAY, COLOR_SUNDAY, COLOR_WEEKDAY, type DayScheme } from "./types";
+import { COLOR_SATURDAY, COLOR_SUNDAY, COLOR_WEEKDAY } from "./types";
 
 export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
@@ -233,34 +233,52 @@ export function addYears(dateKey: string, years: number) {
   return toDateKey(year + years, month, Math.min(day, lastDay));
 }
 
-export type SolarFrequency = "NONE" | "WEEKLY" | "MONTHLY" | "YEARLY";
-
-/** 5부제는 20일을 빼 5·10·15·25·30일. 10부제는 10·20·30일. */
-export const DAY_SCHEME_DAYS: Record<Exclude<DayScheme, "NONE">, readonly number[]> = {
-  FIVE: [5, 10, 15, 25, 30],
-  TEN: [10, 20, 30],
-};
+export type SolarFrequency = "NONE" | "WEEKLY" | "MONTHLY" | "YEARLY" | "FIVE" | "TEN";
+export type DayScheme = "FIVE" | "TEN";
 
 export const DAY_SCHEME_LABEL: Record<DayScheme, string> = {
-  NONE: "없음",
   FIVE: "5부제",
   TEN: "10부제",
 };
 
-export function formatDaySchemeDays(scheme: DayScheme) {
-  if (scheme === "NONE") return "";
-  return DAY_SCHEME_DAYS[scheme].map((day) => `${day}일`).join("·");
+export function daySchemeStep(scheme: DayScheme) {
+  return scheme === "FIVE" ? 5 : 10;
 }
 
-export function datesForDayScheme(year: number, month: number, scheme: DayScheme) {
-  if (scheme === "NONE") return [];
+export function daySchemeNumberMax(scheme: DayScheme) {
+  return scheme === "FIVE" ? 5 : 10;
+}
+
+export function clampDaySchemeNumber(scheme: DayScheme, value: number) {
+  const max = daySchemeNumberMax(scheme);
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(max, Math.max(1, Math.trunc(value)));
+}
+
+/** 5부제 1 → 1·6·11·16·21·26·31일, 10부제 1 → 1·11·21·31일. */
+export function daysForDaySchemeNumber(scheme: DayScheme, number: number) {
+  const start = clampDaySchemeNumber(scheme, number);
+  const step = daySchemeStep(scheme);
+  const days: number[] = [];
+  for (let day = start; day <= 31; day += step) days.push(day);
+  return days;
+}
+
+export function formatDaySchemeDays(scheme: DayScheme, number: number) {
+  return daysForDaySchemeNumber(scheme, number)
+    .map((day) => `${day}일`)
+    .join("·");
+}
+
+export function datesForDayScheme(year: number, month: number, scheme: DayScheme, number: number) {
   const from = toDateKey(year, month, 1);
-  return [...new Set(DAY_SCHEME_DAYS[scheme].map((day) => monthDateFromStart(from, day, 0)))].sort();
+  return [...new Set(daysForDaySchemeNumber(scheme, number).map((day) => monthDateFromStart(from, day, 0)))].sort();
 }
 
 export interface SolarRecurrenceOptions {
   weekdays?: number[];
   monthDays?: number[];
+  daySchemeNumber?: number;
 }
 
 function uniqueSorted(values: number[]) {
@@ -305,11 +323,13 @@ export function expandSolarRecurrence(
     return [...new Set(expanded)].sort();
   }
 
-  if (frequency === "MONTHLY") {
+  if (frequency === "MONTHLY" || frequency === "FIVE" || frequency === "TEN") {
     const monthDays = uniqueSorted(
-      (options.monthDays?.length
-        ? options.monthDays
-        : unique.map((key) => parseDateKey(key).day)
+      (frequency === "FIVE" || frequency === "TEN"
+        ? daysForDaySchemeNumber(frequency, options.daySchemeNumber ?? 1)
+        : options.monthDays?.length
+          ? options.monthDays
+          : unique.map((key) => parseDateKey(key).day)
       ).filter((day) => day >= 1 && day <= 31),
     );
     const expanded: string[] = [];
@@ -350,6 +370,10 @@ export function formatSolarRecurrenceNote(
       .map((day) => `${day}일`)
       .join("·");
     return days ? `매월 ${days} · ${count}회` : `매월 · ${count}회`;
+  }
+  if (frequency === "FIVE" || frequency === "TEN") {
+    const number = clampDaySchemeNumber(frequency, options.daySchemeNumber ?? 1);
+    return `${DAY_SCHEME_LABEL[frequency]} ${number} · ${formatDaySchemeDays(frequency, number)} · ${count}회`;
   }
   return `매년 · ${count}회`;
 }

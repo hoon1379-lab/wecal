@@ -11,9 +11,11 @@ import { AppPopup, AppPopupFooter } from "@/components/wecal/app-popup";
 import { ctaLabel } from "@/lib/format";
 import {
   chipDateLabel,
+  clampDaySchemeNumber,
   datesForDayScheme,
-  DAY_SCHEME_DAYS,
   DAY_SCHEME_LABEL,
+  daySchemeNumberMax,
+  daysForDaySchemeNumber,
   expandLunarRecurrence,
   expandSolarRecurrence,
   formatDaySchemeDays,
@@ -25,19 +27,17 @@ import {
   parseDateKey,
   WEEKDAYS,
   weekdayIndex,
+  type DayScheme,
   type SolarFrequency,
 } from "@/lib/korean-calendar";
 import { CalendarChipList } from "@/components/wecal/calendar-chips";
 import { sortByCalendarOrder } from "@/lib/calendar-prefs";
 import {
-  calendarSupportsDayScheme,
   canCreateCalendarEvents,
-  parseDayScheme,
   REMINDER_OPTIONS,
   WORK_TYPE_LABEL,
   type AppState,
   type BulkCreateResponse,
-  type DayScheme,
   type ReminderOffset,
   type WorkType,
 } from "@/lib/types";
@@ -105,7 +105,7 @@ export function EventModal({
   const [recurrenceCount, setRecurrenceCount] = useState(4);
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [monthDays, setMonthDays] = useState<number[]>([]);
-  const [appliedScheme, setAppliedScheme] = useState<DayScheme>("NONE");
+  const [schemeNumber, setSchemeNumber] = useState(1);
   const [reminderOffsets, setReminderOffsets] = useState<ReminderOffset[]>([
     1440,
     60,
@@ -143,7 +143,7 @@ export function EventModal({
     setRecurrenceCount(4);
     setWeekdays([]);
     setMonthDays([]);
-    setAppliedScheme("NONE");
+    setSchemeNumber(1);
     setReminderOffsets([1440, 60]);
     setError(null);
   }
@@ -155,7 +155,7 @@ export function EventModal({
   }
 
   function toggleDate(key: string) {
-    setAppliedScheme("NONE");
+    if (solarRecurrence === "FIVE" || solarRecurrence === "TEN") return;
     if (!multiDate) {
       setDates([key]);
       return;
@@ -165,26 +165,12 @@ export function EventModal({
     );
   }
 
-  function applyDayScheme(scheme: Exclude<DayScheme, "NONE">) {
-    const filled = datesForDayScheme(miniYear, miniMonth, scheme);
-    setMultiDate(true);
-    setDates(filled);
-    setMonthDays([...DAY_SCHEME_DAYS[scheme]]);
-    setAppliedScheme(scheme);
-    setLunarRecur(false);
-  }
-
   useEffect(() => {
-    if (appliedScheme === "NONE") return;
-    setDates(datesForDayScheme(miniYear, miniMonth, appliedScheme));
-  }, [appliedScheme, miniYear, miniMonth]);
-
-  const calendarSchemes = selectedCals
-    .filter(calendarSupportsDayScheme)
-    .map((calendar) => parseDayScheme(calendar.dayScheme))
-    .filter((scheme): scheme is Exclude<DayScheme, "NONE"> => scheme !== "NONE");
-  const defaultScheme: DayScheme = calendarSchemes.length ? calendarSchemes[0] : "NONE";
-  const mixedSchemes = new Set(calendarSchemes).size > 1;
+    if (solarRecurrence !== "FIVE" && solarRecurrence !== "TEN") return;
+    setMultiDate(true);
+    setDates(datesForDayScheme(miniYear, miniMonth, solarRecurrence, schemeNumber));
+    setMonthDays(daysForDaySchemeNumber(solarRecurrence, schemeNumber));
+  }, [solarRecurrence, schemeNumber, miniYear, miniMonth]);
 
   const lunarExpanded = useMemo(() => {
     if (!lunarRecur || dates.length === 0) return [] as string[];
@@ -204,8 +190,9 @@ export function EventModal({
       expandSolarRecurrence(dates, solarRecurrence, recurrenceCount, {
         weekdays,
         monthDays,
+        daySchemeNumber: schemeNumber,
       }),
-    [dates, solarRecurrence, recurrenceCount, weekdays, monthDays],
+    [dates, solarRecurrence, recurrenceCount, weekdays, monthDays, schemeNumber],
   );
   const effectiveDates =
     lunarRecur && lunarExpanded.length ? lunarExpanded : solarExpanded;
@@ -276,6 +263,7 @@ export function EventModal({
             : formatSolarRecurrenceNote(solarRecurrence, recurrenceCount, {
                 weekdays,
                 monthDays,
+                daySchemeNumber: schemeNumber,
               }),
         },
         type_overrides,
@@ -513,37 +501,6 @@ export function EventModal({
           ) : null}
 
           <div>
-            <div className="mb-2 rounded-lg border border-blue-200 bg-blue-50/50 p-2.5">
-              <p className="text-sm font-medium">5부제 · 10부제</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {mixedSchemes
-                  ? "선택한 캘린더의 부제가 다릅니다. 이번 일정에 쓸 일자를 고르세요."
-                  : defaultScheme !== "NONE"
-                    ? `이 캘린더는 ${DAY_SCHEME_LABEL[defaultScheme]}(${formatDaySchemeDays(defaultScheme)})입니다. 이번 달 날짜를 한 번에 채울 수 있습니다.`
-                    : "이번 달 5부제(5·10·15·25·30일) 또는 10부제(10·20·30일) 날짜를 채웁니다. 매월 반복은 아래에서 따로 켭니다."}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {(["FIVE", "TEN"] as const).map((scheme) => {
-                  const on = appliedScheme === scheme;
-                  const isDefault = defaultScheme === scheme;
-                  return (
-                    <Button
-                      key={scheme}
-                      type="button"
-                      size="xs"
-                      variant={on ? "default" : "outline"}
-                      className={cn(
-                        !on && isDefault && "border-blue-400 text-blue-800",
-                      )}
-                      onClick={() => applyDayScheme(scheme)}
-                    >
-                      {DAY_SCHEME_LABEL[scheme]}
-                      {isDefault ? " · 캘린더 기본" : ""}
-                    </Button>
-                  );
-                })}
-              </div>
-            </div>
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-medium">
                 {miniYear}년 {miniMonth}월
@@ -591,15 +548,11 @@ export function EventModal({
                   className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-800"
                 >
                   {chipDateLabel(d)}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAppliedScheme("NONE");
-                      setDates(dates.filter((x) => x !== d));
-                    }}
-                  >
-                    ✕
-                  </button>
+                  {solarRecurrence === "FIVE" || solarRecurrence === "TEN" ? null : (
+                    <button type="button" onClick={() => setDates(dates.filter((x) => x !== d))}>
+                      ✕
+                    </button>
+                  )}
                 </span>
               ))}
             </div>
@@ -684,6 +637,8 @@ export function EventModal({
                   ["WEEKLY", "매주"],
                   ["MONTHLY", "매월"],
                   ["YEARLY", "매년"],
+                  ["FIVE", "5부제"],
+                  ["TEN", "10부제"],
                 ] as const
               ).map(([value, label]) => (
                 <Button
@@ -707,6 +662,9 @@ export function EventModal({
                           (a, b) => a - b,
                         ),
                       );
+                    }
+                    if (value === "FIVE" || value === "TEN") {
+                      setSchemeNumber((current) => clampDaySchemeNumber(value, current));
                     }
                   }}
                 >
@@ -815,6 +773,13 @@ export function EventModal({
                 </p>
               </div>
             ) : null}
+            {solarRecurrence === "FIVE" || solarRecurrence === "TEN" ? (
+              <DaySchemeNumberPicker
+                scheme={solarRecurrence}
+                value={schemeNumber}
+                onChange={setSchemeNumber}
+              />
+            ) : null}
             {solarRecurrence === "YEARLY" ? (
               <p className="mt-3 text-xs text-muted-foreground">
                 선택한 날짜와 같은 월·일에 매년 반복합니다
@@ -898,6 +863,62 @@ export function EventModal({
           </div>
         </AppPopupFooter>
     </AppPopup>
+  );
+}
+
+function DaySchemeNumberPicker({
+  scheme,
+  value,
+  onChange,
+}: {
+  scheme: DayScheme;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const max = daySchemeNumberMax(scheme);
+  const days = formatDaySchemeDays(scheme, value);
+  return (
+    <div className="mt-3 space-y-2">
+      <label className="flex items-center gap-2 text-xs font-medium">
+        숫자
+        <Input
+          type="number"
+          min={1}
+          max={max}
+          autoFocus
+          className="h-8 w-16"
+          value={value}
+          onChange={(event) => onChange(clampDaySchemeNumber(scheme, Number(event.target.value)))}
+        />
+        <span className="font-normal text-muted-foreground">
+          {scheme === "FIVE" ? "1–5" : "1–10"}
+        </span>
+      </label>
+      <div className="flex flex-wrap gap-1">
+        {Array.from({ length: max }, (_, index) => index + 1).map((number) => (
+          <button
+            key={number}
+            type="button"
+            aria-pressed={value === number}
+            onClick={() => onChange(number)}
+            className={cn(
+              "h-8 min-w-8 rounded-md border px-2 text-xs font-semibold",
+              value === number
+                ? "border-blue-500 bg-blue-50 text-blue-800"
+                : "border-zinc-200 bg-white text-muted-foreground",
+            )}
+          >
+            {number}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {DAY_SCHEME_LABEL[scheme]} {value}번은 매월 {days}에 넣습니다. 없는 날은 그달 말일에 넣습니다.
+        {scheme === "FIVE"
+          ? " 예: 1 → 1·6일, 2 → 2·7일, 3 → 3·8일."
+          : " 예: 1 → 1·11·21일, 2 → 2·12·22일."}
+      </p>
+    </div>
   );
 }
 

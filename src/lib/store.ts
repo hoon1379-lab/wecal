@@ -3,18 +3,14 @@ import { applyCalendarRoleChange } from "./member-roles";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import {
-  calendarSupportsDayScheme,
   canDeleteCalendarEvents,
   canEditCalendarEvents,
   eventEditDeniedMessage,
-  isOfficerRole,
-  parseDayScheme,
   type AppState,
   type AttendanceStatus,
   type BulkCreateRequest,
   type Calendar,
   type CalendarEvent,
-  type DayScheme,
   type DuesRecord,
   type Role,
   type SeriesScope,
@@ -56,7 +52,6 @@ function seed(): AppState {
       kyeRecipientMonth: "2026-10",
       kyeRecipientId: "user_hong",
       kyeDay: 15,
-      dayScheme: "FIVE",
     },
     {
       id: "cal_club_01",
@@ -698,7 +693,6 @@ export function createCalendar(input: {
     isIcal: false,
     memberIds: [state.currentUserId],
     memberRoles: { [state.currentUserId]: "OWNER" as const },
-    dayScheme: "NONE" as const,
   };
   state = { ...state, calendars: [...state.calendars, calendar] };
   return { calendar, state: getState() };
@@ -828,28 +822,6 @@ export function setMemberRole(calendarId: string, memberId: string, role: Role) 
   state = {
     ...state,
     calendars: state.calendars.map((item) => (item.id === calendarId ? result.calendar : item)),
-  };
-  return { ok: true as const, state: getState() };
-}
-
-export function setDayScheme(calendarId: string, dayScheme: DayScheme) {
-  const calendar = state.calendars.find((item) => item.id === calendarId);
-  if (!calendar) return { error: "캘린더를 찾을 수 없습니다" };
-  if (!calendarSupportsDayScheme(calendar)) {
-    return { error: "이 캘린더에는 5부제·10부제를 둘 수 없습니다" };
-  }
-  if (!isOfficerRole(calendar.role)) {
-    return { error: "방장과 부관리자만 5부제·10부제를 바꿀 수 있습니다" };
-  }
-  const next = parseDayScheme(dayScheme);
-  if (dayScheme !== "NONE" && next === "NONE") {
-    return { error: "5부제 또는 10부제를 선택해 주세요" };
-  }
-  state = {
-    ...state,
-    calendars: state.calendars.map((item) =>
-      item.id === calendarId ? { ...item, dayScheme: next } : item,
-    ),
   };
   return { ok: true as const, state: getState() };
 }
