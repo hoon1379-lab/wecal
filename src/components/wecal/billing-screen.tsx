@@ -192,7 +192,7 @@ function PickStep({
         4~13명 소모임은 월 2,900원입니다. 멤버는 내지 않고, 그 캘린더 방장만 켭니다.
       </p>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <article className="rounded-2xl border border-[#dadce0] bg-white">
           <div className="p-3.5">
             <p className="text-[11px] font-medium text-[#137333]">기본</p>
