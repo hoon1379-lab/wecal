@@ -432,7 +432,7 @@ function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan })
   return (
     <section className="pt-4">
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">
-        {calendar.name}에 {plan.name} 이용권을 적용했습니다
+        {calendar.name}에 {plan.name}을 적용했습니다
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
         투표 콕콕과 회비 콕콕을 이 캘린더에서 쓸 수 있습니다. {formatWon(plan.price)} / 월

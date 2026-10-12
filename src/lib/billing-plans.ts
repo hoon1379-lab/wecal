@@ -13,10 +13,10 @@ export interface BillingPlan {
 export const BILLING_PLANS: readonly BillingPlan[] = [
   {
     id: "seat14",
-    name: "내가 방장 부방장이다!",
+    name: "방장 콕콕권",
     price: 4900,
     audience: "14~99명 모임",
-    tagline: "투표·회비 콕콕부터 열리는 방장 이용권",
+    tagline: "투표·회비 콕콕이 열리는 방장 이용권",
     highlights: [
       "미투표자에게 투표 콕콕 찌르기를 보냅니다",
       "미납자에게 회비 콕콕 찌르기를 보냅니다",
@@ -34,7 +34,7 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
   },
   {
     id: "seat100",
-    name: "내가 회장 부회장이다!",
+    name: "회장 콕콕권",
     price: 9900,
     audience: "100명 이상 대형 모임",
     tagline: "투표·회비 콕콕을 포함한 대형 모임 이용권",
@@ -46,9 +46,9 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
       "연간 현황과 투표왕·참석왕이 열립니다",
     ],
     pros: [
-      "「내가 방장 부방장이다!」의 투표 콕콕, 회비 콕콕, CSV 매칭을 모두 포함합니다.",
+      "「방장 콕콕권」의 투표 콕콕, 회비 콕콕, CSV 매칭을 모두 포함합니다.",
       "100명 이상도 이 캘린더 하나로 운영합니다.",
-      "인원이 많을수록 1인당 요금이 방장 부방장 이용권보다 낮아집니다.",
+      "인원이 많을수록 1인당 요금이 방장 콕콕권보다 낮아집니다.",
       "러닝 크루와 계모임처럼 활동이 다른 캘린더는 각자 따로 고를 수 있습니다.",
       "일반 멤버는 결제하지 않고, 그 캘린더 회장·부회장만 이 이용권을 켭니다.",
     ],
@@ -101,7 +101,7 @@ export function isBillableCalendar(calendar: Calendar) {
   return calendar.type !== "PERSONAL" && calendar.type !== "ICAL" && !calendar.isIcal;
 }
 
-/** 방장·회장 이용권을 켠 공유 캘린더만 콕콕·매칭·연간 왕 현황을 씁니다. */
+/** 방장 콕콕권·회장 콕콕권을 켠 공유 캘린더만 콕콕·매칭·연간 왕 현황을 씁니다. */
 export function hasPaidBenefits(calendar: Calendar | null | undefined) {
   if (!calendar || !isBillableCalendar(calendar)) return false;
   return calendar.billingPlan === "seat14" || calendar.billingPlan === "seat100";
