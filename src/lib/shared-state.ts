@@ -19,6 +19,16 @@ export function prefsFingerprint(state: AppState) {
   return `${(prefs?.order ?? []).join(",")}|${(prefs?.visibleIds ?? []).join(",")}`;
 }
 
+/** Keep locally created events that the next bootstrap snapshot has not listed yet. */
+export function mergeCalendarEvents(prev: CalendarEvent[], next: CalendarEvent[]) {
+  const map = new Map<string, CalendarEvent>();
+  for (const event of next) map.set(event.id, event);
+  for (const event of prev) {
+    if (!map.has(event.id)) map.set(event.id, event);
+  }
+  return [...map.values()];
+}
+
 export function stateFingerprint(state: AppState) {
   const events = state.events.map(eventSignature).sort().join("\n");
   const responses = state.responses

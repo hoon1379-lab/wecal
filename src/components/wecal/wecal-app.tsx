@@ -32,6 +32,7 @@ import { WeCalMark } from "./wecal-mark";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
 import { conflictGroups } from "@/lib/events";
 import { eventDateKey, monthTitle } from "@/lib/format";
+import { mergeCalendarEvents } from "@/lib/shared-state";
 import {
   addDays,
   getHoliday,
@@ -67,6 +68,9 @@ export function WecalApp({
   const [modalDate, setModalDate] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const knownCalendarIds = useRef(new Set(initial.calendars.map((calendar) => calendar.id)));
+  const prefsWrite = useRef(Promise.resolve());
+  const prefsSeq = useRef(0);
+  const latestPrefs = useRef<CalendarPrefs>(initial.calendarPrefs);
   const calendarPrefs = normalizeCalendarPrefs(
     state.calendars.map((calendar) => calendar.id),
     state.calendarPrefs,
@@ -209,49 +213,58 @@ export function WecalApp({
     setSettingsOpen(true);
   }
 
-  async function saveCalendarPrefs(next: CalendarPrefs) {
-    const normalized = normalizeCalendarPrefs(
-      state.calendars.map((calendar) => calendar.id),
-      next,
-    );
-    setState({ ...state, calendarPrefs: normalized });
-    await fetch("/api/v1/calendar-prefs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(normalized),
+  function saveCalendarPrefs(
+    mutator: (prefs: CalendarPrefs, calendarIds: string[]) => CalendarPrefs,
+  ) {
+    const seq = ++prefsSeq.current;
+    setState((prev) => {
+      const calendarIds = prev.calendars.map((calendar) => calendar.id);
+      const current = normalizeCalendarPrefs(calendarIds, prev.calendarPrefs);
+      const next = normalizeCalendarPrefs(calendarIds, mutator(current, calendarIds));
+      latestPrefs.current = next;
+      return { ...prev, calendarPrefs: next };
     });
+    prefsWrite.current = prefsWrite.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (seq !== prefsSeq.current) return;
+        await fetch("/api/v1/calendar-prefs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(latestPrefs.current),
+        });
+      });
   }
 
   function toggleCalendarVisible(id: string, visible: boolean) {
-    const current = new Set(calendarPrefs.visibleIds);
-    if (visible) current.add(id);
-    else current.delete(id);
-    void saveCalendarPrefs({
-      ...calendarPrefs,
-      visibleIds: [...current],
+    saveCalendarPrefs((prefs) => {
+      const current = new Set(prefs.visibleIds);
+      if (visible) current.add(id);
+      else current.delete(id);
+      return { ...prefs, visibleIds: [...current] };
     });
   }
 
   function reorderCalendars(fromId: string, toId: string) {
-    void saveCalendarPrefs({
-      ...calendarPrefs,
-      order: moveCalendarId(calendarPrefs.order, fromId, toId),
-    });
+    saveCalendarPrefs((prefs) => ({
+      ...prefs,
+      order: moveCalendarId(prefs.order, fromId, toId),
+    }));
   }
 
   function showAllCalendars() {
-    void saveCalendarPrefs({
-      ...calendarPrefs,
-      visibleIds: orderedCalendars.map((calendar) => calendar.id),
-    });
+    saveCalendarPrefs((prefs, calendarIds) => ({
+      ...prefs,
+      visibleIds: calendarIds,
+    }));
     setActive(ALL_ID);
   }
 
   function hideAllCalendars() {
-    void saveCalendarPrefs({
-      ...calendarPrefs,
+    saveCalendarPrefs((prefs) => ({
+      ...prefs,
       visibleIds: [],
-    });
+    }));
     setActive(ALL_ID);
   }
 
@@ -261,19 +274,25 @@ export function WecalApp({
   }
 
   function handleCalendarCreated(nextState: AppState, calendarId: string) {
-    setState(nextState);
     knownCalendarIds.current.add(calendarId);
-    const prefs = normalizeCalendarPrefs(
-      nextState.calendars.map((calendar) => calendar.id),
-      nextState.calendarPrefs,
-    );
-    if (!prefs.visibleIds.includes(calendarId)) prefs.visibleIds.push(calendarId);
-    if (!prefs.order.includes(calendarId)) prefs.order.push(calendarId);
-    setState({ ...nextState, calendarPrefs: prefs });
+    let prefsToSave: CalendarPrefs | null = null;
+    setState((prev) => {
+      const calendarIds = nextState.calendars.map((calendar) => calendar.id);
+      const prefs = normalizeCalendarPrefs(calendarIds, prev.calendarPrefs);
+      if (!prefs.visibleIds.includes(calendarId)) prefs.visibleIds.push(calendarId);
+      if (!prefs.order.includes(calendarId)) prefs.order.push(calendarId);
+      latestPrefs.current = prefs;
+      prefsToSave = prefs;
+      return {
+        ...nextState,
+        calendarPrefs: prefs,
+        events: mergeCalendarEvents(prev.events, nextState.events),
+      };
+    });
     void fetch("/api/v1/calendar-prefs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(prefs),
+      body: JSON.stringify(prefsToSave ?? latestPrefs.current),
     });
     setActive(calendarId);
   }
@@ -288,11 +307,14 @@ export function WecalApp({
     if (newcomers.length === 0 && gone.length === 0) return;
     newcomers.forEach((calendar) => knownCalendarIds.current.add(calendar.id));
     gone.forEach((id) => knownCalendarIds.current.delete(id));
-    const next = normalizeCalendarPrefs(
-      state.calendars.map((calendar) => calendar.id),
-      state.calendarPrefs,
-    );
-    setState({ ...state, calendarPrefs: next });
+    setState((prev) => {
+      const next = normalizeCalendarPrefs(
+        prev.calendars.map((calendar) => calendar.id),
+        prev.calendarPrefs,
+      );
+      latestPrefs.current = next;
+      return { ...prev, calendarPrefs: next };
+    });
   }, [state.calendars]);
 
   useEffect(() => {
@@ -337,7 +359,13 @@ export function WecalApp({
         state={state}
         activeCalendarId={active}
         initialDate={modalDate ?? "2026-10-16"}
-        onCreated={(s) => setState(s)}
+        onCreated={(next) => {
+          setState((prev) => ({
+            ...next,
+            calendarPrefs: prev.calendarPrefs,
+            events: mergeCalendarEvents(prev.events, next.events),
+          }));
+        }}
       />
       {selectedEvent && calendarsById.get(selectedEvent.calendarId) ? (
         <EventDetail
@@ -569,7 +597,10 @@ export function WecalApp({
               checked={state.settings.showLunar}
               onCheckedChange={async (v) => {
                 const showLunar = Boolean(v);
-                setState({ ...state, settings: { ...state.settings, showLunar } });
+                setState((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, showLunar },
+                }));
                 await fetch("/api/v1/settings", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },

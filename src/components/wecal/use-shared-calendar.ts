@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   fetchSharedState,
+  mergeCalendarEvents,
   prefsFingerprint,
   remoteEventChanges,
   stateFingerprint,
@@ -26,6 +27,8 @@ function describeRemoteChange(prev: AppState, next: AppState) {
   return null;
 }
 
+export type SetAppState = (next: AppState | ((prev: AppState) => AppState)) => void;
+
 export function useSharedCalendar(initial: AppState) {
   const [state, setState] = useState(initial);
   const busyUntil = useRef(0);
@@ -33,41 +36,47 @@ export function useSharedCalendar(initial: AppState) {
   const lastFingerprint = useRef(stateFingerprint(initial));
   const lastPrefsPrint = useRef(prefsFingerprint(initial));
 
-  const apply = useCallback((next: AppState, source: "local" | "remote") => {
-    let applied: AppState | null = null;
-    setState((prev) => {
-      const incoming =
-        source === "remote" && Date.now() < prefsHoldUntil.current
-          ? { ...next, calendarPrefs: prev.calendarPrefs }
-          : next;
-      if (stateFingerprint(incoming) === stateFingerprint(prev)) return prev;
-      if (source === "remote" && Date.now() < busyUntil.current) return prev;
-      if (source === "remote") {
-        const message = describeRemoteChange(prev, incoming);
-        if (message) toast.message(message);
-      }
-      applied = incoming;
-      return incoming;
-    });
-    if (!applied) return;
-    lastFingerprint.current = stateFingerprint(applied);
-    const prefsPrint = prefsFingerprint(applied);
-    if (source === "local") {
-      busyUntil.current = Date.now() + 900;
-      if (prefsPrint !== lastPrefsPrint.current) {
-        prefsHoldUntil.current = Date.now() + 2800;
-      }
-      try {
-        new BroadcastChannel(CHANNEL).postMessage(applied);
-      } catch {
-        /* ignore */
-      }
-    }
-    lastPrefsPrint.current = prefsPrint;
-  }, []);
+  const apply = useCallback(
+    (nextOrUpdater: AppState | ((prev: AppState) => AppState), source: "local" | "remote") => {
+      setState((prev) => {
+        const raw = typeof nextOrUpdater === "function" ? nextOrUpdater(prev) : nextOrUpdater;
+        const holdPrefs = source === "remote" && Date.now() < prefsHoldUntil.current;
+        const holdEvents =
+          source === "remote" && Date.now() < Math.max(busyUntil.current, prefsHoldUntil.current);
+        const incoming = {
+          ...raw,
+          calendarPrefs: holdPrefs ? prev.calendarPrefs : raw.calendarPrefs,
+          events: holdEvents ? mergeCalendarEvents(prev.events, raw.events) : raw.events,
+        };
+        if (stateFingerprint(incoming) === stateFingerprint(prev)) return prev;
+        if (source === "remote") {
+          const message = describeRemoteChange(prev, incoming);
+          if (message) toast.message(message);
+        }
+        lastFingerprint.current = stateFingerprint(incoming);
+        const prefsPrint = prefsFingerprint(incoming);
+        if (source === "local") {
+          busyUntil.current = Date.now() + 4000;
+          if (prefsPrint !== lastPrefsPrint.current) {
+            prefsHoldUntil.current = Date.now() + 5000;
+          }
+          queueMicrotask(() => {
+            try {
+              new BroadcastChannel(CHANNEL).postMessage(incoming);
+            } catch {
+              /* ignore */
+            }
+          });
+        }
+        lastPrefsPrint.current = prefsPrint;
+        return incoming;
+      });
+    },
+    [],
+  );
 
-  const setLocalState = useCallback(
-    (next: AppState) => {
+  const setLocalState = useCallback<SetAppState>(
+    (next) => {
       apply(next, "local");
     },
     [apply],
