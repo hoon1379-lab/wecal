@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Minus } from "lucide-react";
+import { Check, Minus, Sparkles, Ban } from "lucide-react";
 import {
   BILLING_PLANS,
   FREE_PLAN,
@@ -187,7 +187,7 @@ function PickStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">무료와 한눈에 비교</h1>
       <p className="mt-3 max-w-xl text-base text-[#5f6368]">
-        기능은 같습니다. 인원이 늘면 그 캘린더 방장만 이용권을 켭니다. 멤버는 내지 않습니다.
+        유료 장점은 인원을 늘리는 것입니다. 멤버는 내지 않고, 그 캘린더 방장만 켭니다.
       </p>
 
       <div className="mt-8 grid gap-4 lg:grid-cols-3">
@@ -201,32 +201,62 @@ function PickStep({
               <span className="text-[36px] leading-none tracking-tight">0원</span>
               <span className="mb-1 text-sm text-[#5f6368]">/ 월</span>
             </p>
-            <ul className="mt-4 space-y-1.5 text-sm">
+            <p className="mt-5 flex items-center gap-1 text-xs font-semibold text-[#137333]">
+              <Check className="size-3.5" />
+              포함
+            </p>
+            <ul className="mt-2 space-y-2 text-sm">
               {FREE_PLAN.highlights.map((item) => (
-                <li key={item} className="flex items-center gap-2">
-                  <Check className="size-4 text-[#137333]" />
-                  {item}
+                <li key={item} className="flex items-start gap-2">
+                  <Check className="mt-0.5 size-4 shrink-0 text-[#137333]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 flex items-center gap-1 text-xs font-semibold text-[#c5221f]">
+              <Ban className="size-3.5" />
+              제한
+            </p>
+            <ul className="mt-2 space-y-2 text-sm text-[#5f6368]">
+              {FREE_PLAN.limits.map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <Minus className="mt-0.5 size-4 shrink-0 text-[#c5221f]" />
+                  <span>{item}</span>
                 </li>
               ))}
             </ul>
           </div>
         </article>
         {BILLING_PLANS.map((plan) => (
-          <article key={plan.id} className="overflow-hidden rounded-3xl border border-[#dadce0] bg-white">
+          <article
+            key={plan.id}
+            className={cn(
+              "overflow-hidden rounded-3xl border bg-white",
+              plan.id === "seat14" ? "border-[#1a73e8] ring-1 ring-[#1a73e8]" : "border-[#dadce0]",
+            )}
+          >
             <PlanArt id={plan.id} />
             <div className="p-5">
-              <p className="text-xs font-medium text-[#1967d2]">{plan.audience}</p>
+              {plan.id === "seat14" ? (
+                <p className="text-xs font-semibold text-[#1967d2]">가장 많이 고르는 이용권</p>
+              ) : (
+                <p className="text-xs font-medium text-[#1967d2]">{plan.audience}</p>
+              )}
               <h2 className="mt-1 text-xl leading-snug font-medium">{plan.name}</h2>
               <p className="mt-1 text-sm text-[#5f6368]">{plan.tagline}</p>
               <p className="mt-4 flex items-end gap-1">
                 <span className="text-[36px] leading-none tracking-tight">{formatWon(plan.price)}</span>
                 <span className="mb-1 text-sm text-[#5f6368]">/ 월</span>
               </p>
-              <ul className="mt-4 space-y-1.5 text-sm">
+              <p className="mt-5 flex items-center gap-1 text-xs font-semibold text-[#188038]">
+                <Sparkles className="size-3.5" />
+                장점
+              </p>
+              <ul className="mt-2 space-y-2 rounded-2xl bg-[#e6f4ea] p-3 text-sm">
                 {plan.highlights.map((item) => (
-                  <li key={item} className="flex items-center gap-2">
-                    <Check className="size-4 text-[#1967d2]" />
-                    {item}
+                  <li key={item} className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-[#137333]" />
+                    <span>{item}</span>
                   </li>
                 ))}
               </ul>
@@ -328,7 +358,8 @@ function CalendarBillingCard({
             >
               <PlanArt id={plan.id} className="h-16" />
               <span className="block px-2 py-2 text-xs leading-snug font-medium">
-                {plan.id === "seat14" ? "방장 4,900원" : "회장 9,900원"}
+                {plan.name}
+                <span className="mt-0.5 block font-normal text-[#5f6368]">{formatWon(plan.price)}</span>
               </span>
             </button>
           ))}
@@ -379,11 +410,17 @@ function ReviewStep({
         <Row label="다음 결제일" value={nextChargeLabel()} />
         <Row label="금액" value={`${formatWon(plan.price)} / 월`} />
       </dl>
-      <div className="mt-8">
-        <p className="text-xs font-medium text-[#188038]">장점</p>
-        <ul className="mt-2 space-y-1.5 text-sm">
-          {plan.pros.map((item) => (
-            <li key={item}>{item}</li>
+      <div className="mt-8 rounded-2xl bg-[#e6f4ea] p-4">
+        <p className="flex items-center gap-1 text-sm font-semibold text-[#188038]">
+          <Sparkles className="size-4" />
+          이 이용권 장점
+        </p>
+        <ul className="mt-3 space-y-2 text-sm">
+          {plan.highlights.map((item) => (
+            <li key={item} className="flex items-start gap-2">
+              <Check className="mt-0.5 size-4 shrink-0 text-[#137333]" />
+              <span>{item}</span>
+            </li>
           ))}
         </ul>
       </div>
@@ -416,7 +453,9 @@ function CompareTable() {
   const headers = [FREE_PLAN.name, BILLING_PLANS[0].name, BILLING_PLANS[1].name];
   return (
     <div className="mt-10 overflow-hidden rounded-3xl border border-[#dadce0]">
-      <p className="bg-[#F4F6F8] px-4 py-3 text-sm font-medium">무료와 무엇이 다른가</p>
+      <p className="bg-[#e6f4ea] px-4 py-3 text-sm font-semibold text-[#137333]">
+        장점 비교 · 무료에서 무엇이 늘어나는가
+      </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[36rem] text-left text-sm">
           <thead>
