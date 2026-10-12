@@ -42,7 +42,7 @@ import {
 } from "@/lib/korean-calendar";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
 import { moveCalendarId, normalizeCalendarPrefs, sortByCalendarOrder } from "@/lib/calendar-prefs";
-import { canInviteToCalendar, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
+import { canCreateCalendarEvents, canInviteToCalendar, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
 import type { CalendarPrefs } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -358,6 +358,9 @@ export function WecalApp({
         onOpenChange={setModal}
         state={state}
         activeCalendarId={active}
+        overlayCalendarIds={orderedCalendars
+          .filter((calendar) => selectedCalendarIds.has(calendar.id) && canCreateCalendarEvents(calendar))
+          .map((calendar) => calendar.id)}
         initialDate={modalDate ?? "2026-10-16"}
         onCreated={(next) => {
           setState((prev) => ({

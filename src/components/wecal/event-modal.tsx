@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,6 +38,7 @@ import {
   WORK_TYPE_LABEL,
   type AppState,
   type BulkCreateResponse,
+  type Calendar,
   type ReminderOffset,
   type WorkType,
 } from "@/lib/types";
@@ -46,11 +47,29 @@ import { cn } from "@/lib/utils";
 
 const ALL_ID = "__all__";
 
+function defaultSelectedIds(
+  writable: Calendar[],
+  activeCalendarId: string,
+  overlayIds: string[],
+) {
+  const allowed = new Set(writable.map((calendar) => calendar.id));
+  if (activeCalendarId !== ALL_ID && allowed.has(activeCalendarId)) {
+    return [activeCalendarId];
+  }
+  const overlay = overlayIds.filter((id) => allowed.has(id));
+  if (overlay.length === 1) return overlay;
+  const personal = writable.find((calendar) => calendar.type === "PERSONAL");
+  if (personal) return [personal.id];
+  if (overlay.length > 0) return [overlay[0]];
+  return writable[0] ? [writable[0].id] : [];
+}
+
 export function EventModal({
   open,
   onOpenChange,
   state,
   activeCalendarId,
+  overlayCalendarIds = [],
   initialDate = "2026-10-16",
   onCreated,
 }: {
@@ -58,6 +77,7 @@ export function EventModal({
   onOpenChange: (open: boolean) => void;
   state: AppState;
   activeCalendarId: string;
+  overlayCalendarIds?: string[];
   initialDate?: string;
   onCreated: (state: AppState, result: BulkCreateResponse) => void;
 }) {
@@ -73,12 +93,8 @@ export function EventModal({
     },
   );
 
-  const defaultChecked = () => {
-    if (activeCalendarId === ALL_ID) return [];
-    const current = listedCalendars.find((calendar) => calendar.id === activeCalendarId);
-    if (current && canCreateCalendarEvents(current)) return [current.id];
-    return [];
-  };
+  const defaultChecked = () =>
+    defaultSelectedIds(writable, activeCalendarId, overlayCalendarIds);
 
   const [selected, setSelected] = useState<string[]>(defaultChecked);
   const [title, setTitle] = useState("");
@@ -112,6 +128,12 @@ export function EventModal({
   ]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const calendarBlockRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setSelected(defaultSelectedIds(writable, activeCalendarId, overlayCalendarIds));
+  }, [open]);
 
   const selectedCals = writable.filter((c) => selected.includes(c.id));
   const selectedTypes = new Set(selectedCals.map((c) => c.type));
@@ -199,8 +221,9 @@ export function EventModal({
 
   async function submit() {
     setError(null);
-    if (selected.length === 0) {
-      setError("캘린더를 1개 이상 선택해 주세요");
+    if (selectedCals.length === 0) {
+      setError("등록할 캘린더 칩을 눌러 주세요. 5부제 날짜만 고르면 어디에 넣을지 모릅니다.");
+      calendarBlockRef.current?.scrollIntoView({ block: "nearest" });
       return;
     }
     if (effectiveDates.length === 0) {
@@ -326,10 +349,16 @@ export function EventModal({
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
-          <div>
+          <div
+            ref={calendarBlockRef}
+            className={cn(
+              "rounded-lg p-0",
+              error?.includes("캘린더") && "rounded-lg ring-2 ring-red-400 ring-offset-2",
+            )}
+          >
             <Label className="mb-1.5 block text-sm">등록할 캘린더 (여러 개 가능)</Label>
             <p className="mb-2 text-xs text-muted-foreground">
-              칩을 눌러 여러 캘린더를 고르고, 다시 누르면 빠집니다.
+              파란 칩이 지금 넣을 캘린더입니다. 칩을 눌러 더하거나 빼세요. 미니 달력의 날짜와는 다릅니다.
             </p>
             <CalendarChipList
               calendars={listedCalendars.map((calendar) => ({
