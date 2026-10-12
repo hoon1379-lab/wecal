@@ -3,8 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Check, Minus } from "lucide-react";
 import {
   BILLING_PLANS,
+  FREE_PLAN,
+  PLAN_COMPARE_ROWS,
   billableMemberCount,
   billingPlanById,
   calendarPlanStatus,
@@ -13,6 +16,7 @@ import {
   isBillableCalendar,
   type BillingPlan,
 } from "@/lib/billing-plans";
+import { PlanArt } from "@/components/wecal/billing-art";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import {
   ROLE_LABEL,
@@ -100,14 +104,14 @@ export function BillingScreen({
 
   return (
     <main className="flex min-h-screen flex-col bg-white text-[#202124]">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-5 pt-6">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-6">
         <Link href="/" className="text-sm text-[#1a73e8]">
           캘린더로
         </Link>
         <WeCalMark className="text-sm font-medium" iconClassName="size-4" />
       </header>
 
-      <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-10 pb-28">
+      <div className="mx-auto w-full max-w-5xl flex-1 px-5 pt-10 pb-28">
         {step === "pick" ? (
           <PickStep
             calendars={billable.map(
@@ -126,7 +130,7 @@ export function BillingScreen({
 
       {step === "done" ? (
         <div className="border-t border-[#dadce0] px-5 py-4">
-          <div className="mx-auto flex max-w-3xl justify-end">
+          <div className="mx-auto flex max-w-5xl justify-end">
             <Link
               href="/"
               className="inline-flex h-12 items-center rounded-full bg-[#1a73e8] px-6 text-sm font-medium text-white"
@@ -137,7 +141,7 @@ export function BillingScreen({
         </div>
       ) : step === "review" ? (
         <div className="sticky bottom-0 border-t border-[#dadce0] bg-white px-5 py-4">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="truncate text-sm text-[#5f6368]">
                 {target?.name} · {selected.name}
@@ -181,37 +185,61 @@ function PickStep({
 }) {
   return (
     <section>
-      <h1 className="text-[32px] leading-tight font-normal tracking-tight">캘린더별 이용권</h1>
+      <h1 className="text-[32px] leading-tight font-normal tracking-tight">무료와 한눈에 비교</h1>
       <p className="mt-3 max-w-xl text-base text-[#5f6368]">
-        이용권은 워크스페이스 전체가 아니라 캘린더마다 따로 발생합니다. 동호회마다 활동이
-        다를 수 있고, 어떤 캘린더에서는 일반 멤버일 수 있으니 방장·부방장 또는 회장·부회장만
-        그 캘린더 이용권을 켭니다.
+        기능은 같습니다. 인원이 늘면 그 캘린더 방장만 이용권을 켭니다. 멤버는 내지 않습니다.
       </p>
 
-      <div className="mt-8 grid gap-4 md:grid-cols-2">
-        {BILLING_PLANS.map((plan) => (
-          <article key={plan.id} className="rounded-3xl border border-[#dadce0] bg-white p-6">
-            <p className="text-sm text-[#5f6368]">{plan.audience}</p>
-            <h2 className="mt-1 text-[22px] leading-snug font-medium tracking-tight">{plan.name}</h2>
-            <p className="mt-2 text-sm text-[#3c4043]">{plan.tagline}</p>
-            <p className="mt-5 flex items-end gap-1">
-              <span className="text-[40px] leading-none tracking-tight">{formatWon(plan.price)}</span>
+      <div className="mt-8 grid gap-4 lg:grid-cols-3">
+        <article className="overflow-hidden rounded-3xl border border-[#dadce0] bg-white">
+          <PlanArt id="free" />
+          <div className="p-5">
+            <p className="text-xs font-medium text-[#137333]">기본</p>
+            <h2 className="mt-1 text-xl font-medium">{FREE_PLAN.name}</h2>
+            <p className="mt-1 text-sm text-[#5f6368]">{FREE_PLAN.tagline}</p>
+            <p className="mt-4 flex items-end gap-1">
+              <span className="text-[36px] leading-none tracking-tight">0원</span>
               <span className="mb-1 text-sm text-[#5f6368]">/ 월</span>
             </p>
-            <p className="mt-6 text-xs font-medium text-[#188038]">장점</p>
-            <ul className="mt-2 space-y-1.5 text-sm">
-              {plan.pros.map((item) => (
-                <li key={item}>{item}</li>
+            <ul className="mt-4 space-y-1.5 text-sm">
+              {FREE_PLAN.highlights.map((item) => (
+                <li key={item} className="flex items-center gap-2">
+                  <Check className="size-4 text-[#137333]" />
+                  {item}
+                </li>
               ))}
             </ul>
+          </div>
+        </article>
+        {BILLING_PLANS.map((plan) => (
+          <article key={plan.id} className="overflow-hidden rounded-3xl border border-[#dadce0] bg-white">
+            <PlanArt id={plan.id} />
+            <div className="p-5">
+              <p className="text-xs font-medium text-[#1967d2]">{plan.audience}</p>
+              <h2 className="mt-1 text-xl leading-snug font-medium">{plan.name}</h2>
+              <p className="mt-1 text-sm text-[#5f6368]">{plan.tagline}</p>
+              <p className="mt-4 flex items-end gap-1">
+                <span className="text-[36px] leading-none tracking-tight">{formatWon(plan.price)}</span>
+                <span className="mb-1 text-sm text-[#5f6368]">/ 월</span>
+              </p>
+              <ul className="mt-4 space-y-1.5 text-sm">
+                {plan.highlights.map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <Check className="size-4 text-[#1967d2]" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </article>
         ))}
       </div>
 
-      <h2 className="mt-12 text-xl font-medium">내 캘린더</h2>
+      <CompareTable />
+
+      <h2 className="mt-12 text-xl font-medium">내 캘린더에 적용</h2>
       <p className="mt-2 text-sm text-[#5f6368]">
-        13명 이하는 무료입니다. 14번째 초대부터는 「내가 방장/부방장이다!」가, 100명부터는
-        「내가 회장 부회장이다!」가 필요합니다.
+        13명까지는 무료, 14명부터 방장 이용권, 100명부터 회장 이용권입니다.
       </p>
       <div className="mt-5 space-y-3">
         {calendars.length === 0 ? (
@@ -292,14 +320,16 @@ function CalendarBillingCard({
               type="button"
               onClick={() => onChoose(calendar, plan.id)}
               className={cn(
-                "flex min-h-12 flex-col items-center justify-center rounded-2xl border px-2 py-1.5 text-xs leading-snug font-medium",
+                "overflow-hidden rounded-2xl border text-left",
                 calendar.billingPlan === plan.id
-                  ? "border-[#1a73e8] bg-[#e8f0fe] text-[#1967d2]"
-                  : "border-[#dadce0] bg-white text-[#202124]",
+                  ? "border-[#1a73e8] ring-1 ring-[#1a73e8]"
+                  : "border-[#dadce0]",
               )}
             >
-              {plan.name}
-              <span className="mt-0.5 block font-normal">{formatWon(plan.price)}</span>
+              <PlanArt id={plan.id} className="h-16" />
+              <span className="block px-2 py-2 text-xs leading-snug font-medium">
+                {plan.id === "seat14" ? "방장 4,900원" : "회장 9,900원"}
+              </span>
             </button>
           ))}
         </div>
@@ -326,9 +356,20 @@ function ReviewStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name} 이용권은 「{calendar.name}」 캘린더에만 적용됩니다. 다른 모임 캘린더는
-        각자 따로 고릅니다.
+        {plan.name}은 「{calendar.name}」에만 적용됩니다. 무료(13명)에서 인원만 늘어납니다.
       </p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <div className="overflow-hidden rounded-2xl border border-[#dadce0]">
+          <PlanArt id="free" />
+          <p className="px-3 py-2 text-sm">무료 · 13명까지 · 0원</p>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-[#1a73e8] ring-1 ring-[#1a73e8]">
+          <PlanArt id={plan.id} />
+          <p className="px-3 py-2 text-sm">
+            {plan.name} · {plan.audience} · {formatWon(plan.price)}
+          </p>
+        </div>
+      </div>
       <dl className="mt-8 divide-y divide-[#dadce0] border-y border-[#dadce0] text-sm">
         <Row label="캘린더" value={calendar.name} />
         <Row label="내 권한" value={ROLE_LABEL[calendar.role]} />
@@ -357,10 +398,10 @@ function ReviewStep({
 
 function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan }) {
   return (
-    <section className="pt-8">
-      <span className="flex size-12 items-center justify-center rounded-full bg-[#e8f0fe] text-xl text-[#1a73e8]">
-        ✓
-      </span>
+    <section className="pt-4">
+      <div className="overflow-hidden rounded-3xl border border-[#dadce0]">
+        <PlanArt id={plan.id} />
+      </div>
       <h1 className="mt-6 text-[32px] leading-tight font-normal tracking-tight">
         {calendar.name}에 {plan.name} 이용권을 적용했습니다
       </h1>
@@ -368,6 +409,47 @@ function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan })
         {plan.name} · {formatWon(plan.price)} / 월 · 이 캘린더 전용
       </p>
     </section>
+  );
+}
+
+function CompareTable() {
+  const headers = [FREE_PLAN.name, BILLING_PLANS[0].name, BILLING_PLANS[1].name];
+  return (
+    <div className="mt-10 overflow-hidden rounded-3xl border border-[#dadce0]">
+      <p className="bg-[#F4F6F8] px-4 py-3 text-sm font-medium">무료와 무엇이 다른가</p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[36rem] text-left text-sm">
+          <thead>
+            <tr className="border-b border-[#dadce0] text-xs text-[#5f6368]">
+              <th className="px-4 py-3 font-medium">항목</th>
+              {headers.map((header) => (
+                <th key={header} className="px-4 py-3 font-medium">
+                  {header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {PLAN_COMPARE_ROWS.map((row) => (
+              <tr key={row.label} className="border-b border-[#eee] last:border-0">
+                <th className="px-4 py-3 font-medium text-[#3c4043]">{row.label}</th>
+                {row.values.map((value, index) => (
+                  <td key={`${row.label}-${index}`} className="px-4 py-3">
+                    {value === true ? (
+                      <Check className="size-4 text-[#137333]" aria-label="포함" />
+                    ) : value === false ? (
+                      <Minus className="size-4 text-[#dadce0]" aria-label="없음" />
+                    ) : (
+                      value
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
