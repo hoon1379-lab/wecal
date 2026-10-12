@@ -18,6 +18,7 @@ import {
   type BillingPlan,
 } from "@/lib/billing-plans";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
+import { formatKstLong } from "@/lib/format";
 import {
   ROLE_LABEL,
   TYPE_LABEL,
@@ -27,21 +28,21 @@ import {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function nextChargeLabel() {
+function nextChargeLabel(iso?: string) {
+  if (iso) return formatKstLong(iso);
   const next = new Date();
   next.setMonth(next.getMonth() + 1);
-  return new Intl.DateTimeFormat("ko-KR", {
-    dateStyle: "long",
-    timeZone: "Asia/Seoul",
-  }).format(next);
+  return formatKstLong(next.toISOString());
 }
 
 export function BillingScreen({
   state,
   focusCalendarId,
+  paid,
 }: {
   state: AppState;
   focusCalendarId?: string;
+  paid?: boolean;
 }) {
   const router = useRouter();
   const billable = useMemo(
@@ -55,7 +56,7 @@ export function BillingScreen({
   const [selectedId, setSelectedId] = useState<BillingPlanId>(
     focused?.billingPlan ?? "seat4",
   );
-  const [step, setStep] = useState<"pick" | "review" | "done">("pick");
+  const [step, setStep] = useState<"pick" | "review" | "done">(paid ? "done" : "pick");
   const [calendars, setCalendars] = useState(state.calendars);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -76,30 +77,51 @@ export function BillingScreen({
     }
     setSaving(true);
     setError("");
-    const response = await fetch("/api/v1/billing", {
+    const response = await fetch("/api/v1/billing/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ plan: selected.id, calendarId: target.id }),
     });
     const json = (await response.json()) as {
       error?: string;
+      mode?: "card" | "charged" | "already";
       state?: AppState;
+      clientKey?: string;
+      customerKey?: string;
+      customerName?: string;
+      successUrl?: string;
+      failUrl?: string;
     };
-    setSaving(false);
     if (!response.ok) {
-      setError(json.error ?? "이용권을 저장하지 못했습니다.");
+      setSaving(false);
+      setError(json.error ?? "결제를 시작하지 못했습니다.");
       return;
     }
     if (json.state) setCalendars(json.state.calendars);
-    else {
-      setCalendars((current) =>
-        current.map((calendar) =>
-          calendar.id === target.id ? { ...calendar, billingPlan: selected.id } : calendar,
-        ),
-      );
+    if (json.mode === "charged" || json.mode === "already") {
+      setSaving(false);
+      setStep("done");
+      router.refresh();
+      return;
     }
-    setStep("done");
-    router.refresh();
+    try {
+      const { loadTossPayments } = await import("@tosspayments/tosspayments-sdk");
+      const tossPayments = await loadTossPayments(json.clientKey ?? "");
+      const payment = tossPayments.payment({ customerKey: json.customerKey ?? "" });
+      await payment.requestBillingAuth({
+        method: "CARD",
+        successUrl: json.successUrl ?? `${window.location.origin}/billing/toss/success`,
+        failUrl: json.failUrl ?? `${window.location.origin}/billing/toss/fail`,
+        customerName: json.customerName ?? "WeCal",
+        windowTarget: "self",
+      });
+    } catch (thrown) {
+      const message = thrown instanceof Error ? thrown.message : "";
+      if (/cancel|취소/i.test(message)) setError("카드 등록을 취소했습니다.");
+      else setError(message || "토스페이먼츠 카드 등록창을 열지 못했습니다.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -164,7 +186,7 @@ export function BillingScreen({
                 disabled={saving || !target || !canManageCalendarBilling(target)}
                 onClick={() => void confirm()}
               >
-                {saving ? "처리 중..." : `${formatWon(selected.price)} 결제하기`}
+                {saving ? "카드 등록창 여는 중..." : `${formatWon(selected.price)} 결제하기`}
               </button>
             </div>
           </div>
@@ -408,7 +430,7 @@ function ReviewStep({
         <Row label="이용권" value={plan.name} />
         <Row label="대상" value={plan.audience} />
         <Row label="결제 주기" value="매월" />
-        <Row label="다음 결제일" value={nextChargeLabel()} />
+        <Row label="다음 결제일" value={nextChargeLabel(calendar.billingNextChargeAt)} />
         <Row label="금액" value={`${formatWon(plan.price)} / 월`} />
       </dl>
       <div className="mt-8 rounded-2xl bg-[#e6f4ea] p-4">
@@ -426,8 +448,9 @@ function ReviewStep({
         </ul>
       </div>
       <p className="mt-8 text-xs leading-5 text-[#5f6368]">
-        카드 청구는 결제 대행을 연결한 뒤 이 금액으로 시작됩니다. 그 전까지는 고른 이용권만
-        이 캘린더에 저장됩니다.
+        결제하기를 누르면 토스페이먼츠 카드 등록창이 열립니다. 카드를 한 번 등록하면 이번 달
+        이용권이 바로 청구되고, 다음 달부터는 같은 카드로 자동 청구됩니다. 테스트 키에서는 실제
+        돈이 빠지지 않으며, 본인인증 번호는 000000입니다. 카드번호는 앞 6자리만 맞으면 됩니다.
       </p>
       {error ? <p className="mt-3 text-sm text-[#d93025]">{error}</p> : null}
     </section>
@@ -444,6 +467,14 @@ function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan })
         투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다. {formatWon(plan.price)} / 월
         {plan.id === "seat4" ? " · 14명부터는 방장 콕콕권" : ""}
       </p>
+      {calendar.billingCardLabel ? (
+        <p className="mt-4 text-sm text-[#5f6368]">등록 카드 {calendar.billingCardLabel}</p>
+      ) : null}
+      {calendar.billingNextChargeAt ? (
+        <p className="mt-1 text-sm text-[#5f6368]">
+          다음 결제일 {formatKstLong(calendar.billingNextChargeAt)}
+        </p>
+      ) : null}
     </section>
   );
 }

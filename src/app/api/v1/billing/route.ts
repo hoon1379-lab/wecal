@@ -2,8 +2,15 @@ import { findAccountByToken } from "@/lib/accounts";
 import { selectCalendarBillingPlan } from "@/lib/billing";
 import { readSessionToken } from "@/lib/session";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { isTossConfigured } from "@/lib/toss";
 
 export async function POST(request: Request) {
+  if (isTossConfigured()) {
+    return Response.json(
+      { error: "이용권은 토스페이먼츠 카드 등록으로 결제합니다." },
+      { status: 400 },
+    );
+  }
   if (isSupabaseConfigured()) {
     const token = await readSessionToken();
     const account = token ? await findAccountByToken(token) : null;

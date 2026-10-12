@@ -23,4 +23,11 @@ export function monthTitle(year: number, month: number) {
   return `${year}년 ${month}월`;
 }
 
+export function formatKstLong(iso: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    dateStyle: "long",
+    timeZone: "Asia/Seoul",
+  }).format(new Date(iso));
+}
+
 export { eventDateKey };

@@ -12,6 +12,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@supabase/supabase-js": "^2.117.3",
+    "@tosspayments/tosspayments-sdk": "^2.9.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
     "korean-lunar-calendar": "^0.4.0",

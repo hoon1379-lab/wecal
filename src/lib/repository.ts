@@ -182,6 +182,9 @@ export async function getAppState(): Promise<AppState> {
       icalUrl: row.ical_url ?? undefined,
       shareDuesHistory: Boolean(row.share_dues_history),
       billingPlan: parseBillingPlan(row.billing_plan),
+      billingCardLabel: row.billing_card_label ?? undefined,
+      billingNextChargeAt: row.billing_next_charge_at ?? undefined,
+      billingLastChargedAt: row.billing_last_charged_at ?? undefined,
     };
   });
   const events: CalendarEvent[] = (eventsResult.data ?? []).map((row) => ({

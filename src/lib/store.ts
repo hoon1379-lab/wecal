@@ -1,4 +1,5 @@
 import { billingGate, paidFeatureDenied } from "./billing-plans";
+import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-records";
 import { applyCalendarRoleChange } from "./member-roles";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
@@ -8,6 +9,7 @@ import {
   eventEditDeniedMessage,
   type AppState,
   type AttendanceStatus,
+  type BillingPlanId,
   type BulkCreateRequest,
   type Calendar,
   type CalendarEvent,
@@ -424,11 +426,37 @@ function seed(): AppState {
 /** Next.js 라우트마다 store 모듈이 갈라져도 이용권·일정이 같은 메모리를 보게 합니다. */
 const globalForMemory = globalThis as typeof globalThis & {
   __wecalMemory?: { current: AppState };
+  __wecalBilling?: {
+    secrets: Record<string, CalendarBillingSecret>;
+    checkouts: Record<string, BillingCheckoutRecord>;
+    usedAuthKeys: Record<string, { calendarId: string; plan: BillingPlanId }>;
+  };
 };
 const box = (globalForMemory.__wecalMemory ??= { current: seed() });
+const billingBox = (globalForMemory.__wecalBilling ??= {
+  secrets: {},
+  checkouts: {},
+  usedAuthKeys: {},
+});
+
+function withPublicBilling(calendars: Calendar[]): Calendar[] {
+  return calendars.map((calendar) => {
+    const secret = billingBox.secrets[calendar.id];
+    if (!secret) return calendar;
+    return {
+      ...calendar,
+      billingPlan: secret.plan,
+      billingCardLabel: secret.cardLabel,
+      billingNextChargeAt: secret.nextChargeAt,
+      billingLastChargedAt: secret.lastChargedAt,
+    };
+  });
+}
 
 export function getState(): AppState {
-  return structuredClone(box.current);
+  const state = structuredClone(box.current);
+  state.calendars = withPublicBilling(state.calendars);
+  return state;
 }
 
 export function resetState() {
@@ -738,6 +766,66 @@ export function setCalendarBillingPlan(
     ),
   };
   return { ok: true as const, calendar: box.current.calendars.find((item) => item.id === calendarId) };
+}
+
+export function putBillingCheckout(record: BillingCheckoutRecord) {
+  billingBox.checkouts[record.customerKey] = record;
+}
+
+export function getBillingCheckout(customerKey: string) {
+  return billingBox.checkouts[customerKey] ?? null;
+}
+
+export function completeBillingCheckout(customerKey: string) {
+  const current = billingBox.checkouts[customerKey];
+  if (!current) return;
+  billingBox.checkouts[customerKey] = {
+    ...current,
+    completedAt: new Date().toISOString(),
+  };
+}
+
+export function getCalendarBillingSecret(calendarId: string) {
+  return billingBox.secrets[calendarId] ?? null;
+}
+
+export function findBillingSecretByCustomer(customerKey: string) {
+  return (
+    Object.values(billingBox.secrets).find((item) => item.customerKey === customerKey) ?? null
+  );
+}
+
+export function rememberAuthKey(
+  authKey: string,
+  value: { calendarId: string; plan: BillingPlanId },
+) {
+  billingBox.usedAuthKeys[authKey] = value;
+}
+
+export function peekAuthKey(authKey: string) {
+  return billingBox.usedAuthKeys[authKey] ?? null;
+}
+
+export function activateCalendarSubscription(secret: CalendarBillingSecret) {
+  billingBox.secrets[secret.calendarId] = secret;
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) =>
+      item.id === secret.calendarId
+        ? {
+            ...item,
+            billingPlan: secret.plan,
+            billingCardLabel: secret.cardLabel,
+            billingNextChargeAt: secret.nextChargeAt,
+            billingLastChargedAt: secret.lastChargedAt,
+          }
+        : item,
+    ),
+  };
+}
+
+export function listDueBillingSecrets(nowIso = new Date().toISOString()) {
+  return Object.values(billingBox.secrets).filter((item) => item.nextChargeAt <= nowIso);
 }
 
 const inviteTokens = new Map<string, string>();

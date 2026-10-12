@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/v1/billing/renew",
+      "schedule": "0 15 * * *"
+    }
+  ]
+}

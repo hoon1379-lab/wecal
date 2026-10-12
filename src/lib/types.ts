@@ -46,6 +46,9 @@ export interface Calendar {
   shareDuesHistory?: boolean;
   memberRoles?: Record<string, Role>;
   billingPlan?: BillingPlanId | null;
+  billingCardLabel?: string;
+  billingNextChargeAt?: string;
+  billingLastChargedAt?: string;
 }
 
 export type SeriesScope = "this" | "future" | "all";

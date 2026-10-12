@@ -10,16 +10,17 @@ export const dynamic = "force-dynamic";
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ calendar?: string }>;
+  searchParams: Promise<{ calendar?: string; paid?: string }>;
 }) {
-  const { calendar } = await searchParams;
+  const { calendar, paid } = await searchParams;
+  const paidOk = paid === "1";
   if (!isSupabaseConfigured()) {
     const state = await getAppState();
-    return <BillingScreen state={state} focusCalendarId={calendar} />;
+    return <BillingScreen state={state} focusCalendarId={calendar} paid={paidOk} />;
   }
   const token = await readSessionToken();
   const account = token ? await findAccountByToken(token) : null;
   if (!account) return <SignupScreen returnTo="/billing" />;
   const state = await getAppState();
-  return <BillingScreen state={state} focusCalendarId={calendar} />;
+  return <BillingScreen state={state} focusCalendarId={calendar} paid={paidOk} />;
 }
