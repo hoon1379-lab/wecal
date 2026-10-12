@@ -3,6 +3,7 @@ import { BillingScreen } from "@/components/wecal/billing-screen";
 import { findAccountByToken } from "@/lib/accounts";
 import { getAppState } from "@/lib/repository";
 import { readSessionToken } from "@/lib/session";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +12,14 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<{ calendar?: string }>;
 }) {
+  const { calendar } = await searchParams;
+  if (!isSupabaseConfigured()) {
+    const state = await getAppState();
+    return <BillingScreen state={state} focusCalendarId={calendar} />;
+  }
   const token = await readSessionToken();
   const account = token ? await findAccountByToken(token) : null;
   if (!account) return <SignupScreen returnTo="/billing" />;
-  const { calendar } = await searchParams;
   const state = await getAppState();
   return <BillingScreen state={state} focusCalendarId={calendar} />;
 }
