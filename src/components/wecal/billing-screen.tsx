@@ -80,7 +80,11 @@ export function BillingScreen({
     const response = await fetch("/api/v1/billing/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan: selected.id, calendarId: target.id }),
+      body: JSON.stringify({
+        plan: selected.id,
+        calendarId: target.id,
+        origin: window.location.origin,
+      }),
     });
     const json = (await response.json()) as {
       error?: string;
