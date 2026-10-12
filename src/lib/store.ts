@@ -421,28 +421,32 @@ function seed(): AppState {
   };
 }
 
-let state: AppState = seed();
+/** Next.js 라우트마다 store 모듈이 갈라져도 이용권·일정이 같은 메모리를 보게 합니다. */
+const globalForMemory = globalThis as typeof globalThis & {
+  __wecalMemory?: { current: AppState };
+};
+const box = (globalForMemory.__wecalMemory ??= { current: seed() });
 
 export function getState(): AppState {
-  return structuredClone(state);
+  return structuredClone(box.current);
 }
 
 export function resetState() {
-  state = seed();
+  box.current = seed();
   return getState();
 }
 
 export function setState(next: AppState) {
-  state = next;
+  box.current = next;
 }
 
 export function setCalendarPrefs(prefs: AppState["calendarPrefs"]) {
-  state = { ...state, calendarPrefs: prefs };
+  box.current = { ...box.current, calendarPrefs: prefs };
 }
 
 export function bulkCreateFromRequest(req: BulkCreateRequest) {
-  const result = bulkCreate(state, req, state.currentUserId);
-  if (result.response.created_count > 0) state = result.state;
+  const result = bulkCreate(box.current, req, box.current.currentUserId);
+  if (result.response.created_count > 0) box.current = result.state;
   return result;
 }
 
@@ -451,9 +455,9 @@ export function updateEvent(
   patch: Partial<CalendarEvent>,
   scope: SeriesScope = "this",
 ) {
-  const event = state.events.find((item) => item.id === eventId);
+  const event = box.current.events.find((item) => item.id === eventId);
   if (!event) return { error: "일정을 찾을 수 없습니다." };
-  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === event.calendarId);
   if (!calendar || !canEditCalendarEvents(calendar)) {
     return { error: eventEditDeniedMessage(calendar) };
   }
@@ -462,16 +466,16 @@ export function updateEvent(
   const startTime = patch.startTime ?? event.startTime;
   const endTime = patch.endTime ?? event.endTime;
   if (endTime <= startTime) return { error: "끝나는 시각이 시작보다 뒤여야 합니다." };
-  const targets = new Set(scopedSeriesEvents(state, event, scope).map((item) => item.id));
+  const targets = new Set(scopedSeriesEvents(box.current, event, scope).map((item) => item.id));
   const dayDelta = dateKeyDiffDays(eventDateKey(event.startTime), eventDateKey(startTime));
   const startClock = startTime.slice(11, 16);
   const endClock = endTime.slice(11, 16);
   const [sh, sm] = startClock.split(":").map(Number);
   const [eh, em] = endClock.split(":").map(Number);
   const now = patch.updatedAt ?? new Date().toISOString();
-  state = {
-    ...state,
-    events: state.events.map((item) => {
+  box.current = {
+    ...box.current,
+    events: box.current.events.map((item) => {
       if (!targets.has(item.id)) return item;
       const nextDate = addDays(eventDateKey(item.startTime), dayDelta);
       const nextStart = isoOnDate(nextDate, sh, sm);
@@ -497,37 +501,37 @@ export function updateEvent(
   };
   return {
     ok: true as const,
-    event: state.events.find((item) => item.id === eventId),
+    event: box.current.events.find((item) => item.id === eventId),
     state: getState(),
   };
 }
 
 export function deleteEvent(eventId: string, scope: SeriesScope = "this") {
-  const event = state.events.find((item) => item.id === eventId);
+  const event = box.current.events.find((item) => item.id === eventId);
   if (!event) return { error: "일정을 찾을 수 없습니다." };
-  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === event.calendarId);
   if (!calendar || !canDeleteCalendarEvents(calendar)) {
     return { error: "이 캘린더에서는 일정을 삭제할 수 없습니다." };
   }
-  const ids = new Set(scopedSeriesEvents(state, event, scope).map((item) => item.id));
-  state = {
-    ...state,
-    events: state.events.filter((item) => !ids.has(item.id)),
-    responses: state.responses.filter((item) => !ids.has(item.eventId)),
-    reminders: state.reminders.filter((item) => !ids.has(item.eventId)),
+  const ids = new Set(scopedSeriesEvents(box.current, event, scope).map((item) => item.id));
+  box.current = {
+    ...box.current,
+    events: box.current.events.filter((item) => !ids.has(item.id)),
+    responses: box.current.responses.filter((item) => !ids.has(item.eventId)),
+    reminders: box.current.reminders.filter((item) => !ids.has(item.eventId)),
   };
   return { ok: true as const, state: getState() };
 }
 
 export function rsvp(eventId: string, status: AttendanceStatus, guestCount = 0) {
-  const result = applyRsvp(state, eventId, state.currentUserId, status, guestCount);
-  if (!result.error) state = result.state;
+  const result = applyRsvp(box.current, eventId, box.current.currentUserId, status, guestCount);
+  if (!result.error) box.current = result.state;
   return result;
 }
 
 export function poke(calendarId: string, userId: string) {
-  const cal = state.calendars.find((c) => c.id === calendarId);
-  const member = state.members.find((m) => m.id === userId);
+  const cal = box.current.calendars.find((c) => c.id === calendarId);
+  const member = box.current.members.find((m) => m.id === userId);
   if (!cal || !member) return { error: "대상을 찾을 수 없습니다" };
   if (cal.role !== "OWNER" && cal.role !== "ADMIN") {
     return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다" };
@@ -535,8 +539,8 @@ export function poke(calendarId: string, userId: string) {
   const denied = paidFeatureDenied(cal);
   if (denied) return { error: denied };
   const msg = `💌 회비 미납 콕콕. 총무님이 입금을 기다리고 있어요! [원클릭 송금하기] (${member.name})`;
-  state = {
-    ...state,
+  box.current = {
+    ...box.current,
     notifications: [
       {
         id: nid("ntf"),
@@ -546,32 +550,32 @@ export function poke(calendarId: string, userId: string) {
         title: "콕 찌르기",
         message: msg,
       },
-      ...state.notifications,
+      ...box.current.notifications,
     ],
   };
   return { message: msg };
 }
 
 export function pokePoll(eventId: string) {
-  const event = state.events.find((item) => item.id === eventId);
+  const event = box.current.events.find((item) => item.id === eventId);
   if (!event?.hasPoll) return { error: "투표 일정을 찾을 수 없습니다" };
-  const calendar = state.calendars.find(
+  const calendar = box.current.calendars.find(
     (item) => item.id === event.calendarId,
   );
   if (!calendar) return { error: "캘린더를 찾을 수 없습니다" };
   const denied = paidFeatureDenied(calendar);
   if (denied) return { error: denied };
   const responded = new Set(
-    state.responses
+    box.current.responses
       .filter((response) => response.eventId === eventId)
       .map((response) => response.userId),
   );
   const recipients = calendar.memberIds.filter(
-    (memberId) => memberId !== state.currentUserId && !responded.has(memberId),
+    (memberId) => memberId !== box.current.currentUserId && !responded.has(memberId),
   );
   const createdAt = new Date().toISOString();
   const notifications = recipients.map((memberId) => {
-    const member = state.members.find((item) => item.id === memberId);
+    const member = box.current.members.find((item) => item.id === memberId);
     return {
       id: nid("ntf"),
       channel: "PUSH" as const,
@@ -581,26 +585,26 @@ export function pokePoll(eventId: string) {
       message: `⏰ [${event.title} 투표] ${member?.name ?? "멤버"}님, 아직 투표하지 않으셨어요. 참석 여부를 체크해 주세요!`,
     };
   });
-  state = {
-    ...state,
-    notifications: [...notifications, ...state.notifications],
+  box.current = {
+    ...box.current,
+    notifications: [...notifications, ...box.current.notifications],
   };
   return {
     pokedCount: recipients.length,
     names: recipients.map(
-      (id) => state.members.find((member) => member.id === id)?.name ?? id,
+      (id) => box.current.members.find((member) => member.id === id)?.name ?? id,
     ),
   };
 }
 
 export function pokeUnpaid(calendarId: string) {
-  const calendar = state.calendars.find((item) => item.id === calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
   if (!calendar || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
     return { error: "방장과 부관리자만 미납자에게 콕콕 찌르기를 보낼 수 있습니다" };
   }
   const denied = paidFeatureDenied(calendar);
   if (denied) return { error: denied };
-  const unpaid = state.dues.filter(
+  const unpaid = box.current.dues.filter(
     (record) =>
       record.calendarId === calendarId &&
       record.month === "2026-10" &&
@@ -612,10 +616,10 @@ export function pokeUnpaid(calendarId: string) {
   }
   const createdAt = new Date().toISOString();
   const names = unpaid.map(
-    (record) => state.members.find((member) => member.id === record.userId)?.name ?? record.userId,
+    (record) => box.current.members.find((member) => member.id === record.userId)?.name ?? record.userId,
   );
-  state = {
-    ...state,
+  box.current = {
+    ...box.current,
     notifications: [
       ...unpaid.map((record, index) => ({
         id: nid("ntf"),
@@ -625,7 +629,7 @@ export function pokeUnpaid(calendarId: string) {
         title: "회비 미납 콕콕",
         message: `💌 회비 미납 콕콕. ${names[index]}님, 이번 달 회비 입금을 기다리고 있어요. [원클릭 송금하기]`,
       })),
-      ...state.notifications,
+      ...box.current.notifications,
     ],
   };
   return { pokedCount: unpaid.length, names };
@@ -633,9 +637,9 @@ export function pokeUnpaid(calendarId: string) {
 
 export function markPaid(calendarId: string, userId: string, source: string) {
   const month = "2026-10";
-  state = {
-    ...state,
-    dues: state.dues.map((d) =>
+  box.current = {
+    ...box.current,
+    dues: box.current.dues.map((d) =>
       d.calendarId === calendarId && d.userId === userId && d.month === month
         ? { ...d, paid: true, matchedFrom: source }
         : d,
@@ -644,28 +648,28 @@ export function markPaid(calendarId: string, userId: string, source: string) {
 }
 
 export function matchNamesToMembers(names: string[]) {
-  return state.members.filter((m) =>
+  return box.current.members.filter((m) =>
     names.some((n) => m.name.replace(/\s/g, "").includes(n.replace(/\s/g, "")) || n.includes(m.name)),
   );
 }
 
 export function inviteMember(calendarId: string, name: string) {
-  const cal = state.calendars.find((c) => c.id === calendarId);
+  const cal = box.current.calendars.find((c) => c.id === calendarId);
   if (!cal) return { error: "캘린더 없음" as const };
   if (cal.type === "SMALL" && cal.memberIds.length >= 4) {
     return { needsConvert: true as const, calendarId };
   }
   const gate = billingGate(cal);
   if (gate) return gate;
-  let member = state.members.find((m) => m.name === name);
+  let member = box.current.members.find((m) => m.name === name);
   if (!member) {
     member = { id: nid("user"), name };
-    state = { ...state, members: [...state.members, member] };
+    box.current = { ...box.current, members: [...box.current.members, member] };
   }
   if (cal.memberIds.includes(member.id)) return { error: "이미 멤버입니다" as const };
-  state = {
-    ...state,
-    calendars: state.calendars.map((c) =>
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((c) =>
       c.id === calendarId
         ? {
             ...c,
@@ -691,55 +695,55 @@ export function createCalendar(input: {
     role: "OWNER" as const,
     canWrite: true,
     isIcal: false,
-    memberIds: [state.currentUserId],
-    memberRoles: { [state.currentUserId]: "OWNER" as const },
+    memberIds: [box.current.currentUserId],
+    memberRoles: { [box.current.currentUserId]: "OWNER" as const },
   };
-  state = { ...state, calendars: [...state.calendars, calendar] };
+  box.current = { ...box.current, calendars: [...box.current.calendars, calendar] };
   return { calendar, state: getState() };
 }
 
 export function convertToClub(calendarId: string) {
-  const cal = state.calendars.find((c) => c.id === calendarId);
+  const cal = box.current.calendars.find((c) => c.id === calendarId);
   if (!cal) return { error: "캘린더 없음" };
   if (cal.type !== "SMALL") return { error: "소모임만 전환할 수 있습니다" };
-  state = {
-    ...state,
-    calendars: state.calendars.map((c) =>
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((c) =>
       c.id === calendarId
         ? { ...c, type: "CLUB", name: c.name.replace("4인", "클럽"), color: "#ca8a04" }
         : c,
     ),
   };
-  return { ok: true, calendar: state.calendars.find((c) => c.id === calendarId) };
+  return { ok: true, calendar: box.current.calendars.find((c) => c.id === calendarId) };
 }
 
 export function setShowLunar(showLunar: boolean) {
-  state = { ...state, settings: { ...state.settings, showLunar } };
-  return state.settings;
+  box.current = { ...box.current, settings: { ...box.current.settings, showLunar } };
+  return box.current.settings;
 }
 
 export function setCalendarBillingPlan(
   calendarId: string,
   billingPlan: AppState["settings"]["billingPlan"],
 ) {
-  const calendar = state.calendars.find((item) => item.id === calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
   if (!calendar) return { error: "캘린더 없음" as const };
   if (calendar.role !== "OWNER" && calendar.role !== "ADMIN") {
     return { error: "이 캘린더의 방장과 부관리자만 이용권을 바꿀 수 있습니다." as const };
   }
-  state = {
-    ...state,
-    calendars: state.calendars.map((item) =>
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) =>
       item.id === calendarId ? { ...item, billingPlan } : item,
     ),
   };
-  return { ok: true as const, calendar: state.calendars.find((item) => item.id === calendarId) };
+  return { ok: true as const, calendar: box.current.calendars.find((item) => item.id === calendarId) };
 }
 
 const inviteTokens = new Map<string, string>();
 
 export function ensureInviteLink(calendarId: string, origin: string) {
-  const calendar = state.calendars.find((item) => item.id === calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
   if (!calendar || calendar.isIcal) return { error: "초대할 수 없는 캘린더입니다." };
   if (calendar.role === "VIEWER") {
     return { error: "이 캘린더의 멤버만 초대 링크를 만들 수 있습니다." };
@@ -754,9 +758,9 @@ export function ensureInviteLink(calendarId: string, origin: string) {
 
 export function acceptInvite(token: string) {
   const calendarId = inviteTokens.get(token);
-  const calendar = state.calendars.find((item) => item.id === calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
   if (!calendar) return { error: "초대 링크가 유효하지 않습니다." };
-  if (calendar.memberIds.includes(state.currentUserId)) {
+  if (calendar.memberIds.includes(box.current.currentUserId)) {
     return { ok: true as const, calendarId: calendar.id, already: true };
   }
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
@@ -770,14 +774,14 @@ export function acceptInvite(token: string) {
       error: "이 캘린더 인원에 맞는 이용권이 필요합니다. 방장·부방장 또는 회장·부회장에게 이용권을 요청해 주세요.",
     };
   }
-  state = {
-    ...state,
-    calendars: state.calendars.map((item) =>
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) =>
       item.id === calendar.id
         ? {
             ...item,
-            memberIds: [...item.memberIds, state.currentUserId],
-            memberRoles: { ...item.memberRoles, [state.currentUserId]: "MEMBER" as const },
+            memberIds: [...item.memberIds, box.current.currentUserId],
+            memberRoles: { ...item.memberRoles, [box.current.currentUserId]: "MEMBER" as const },
           }
         : item,
     ),
@@ -792,12 +796,12 @@ export function addDuesExpense(input: {
   spentOn: string;
   memo?: string;
 }) {
-  const calendar = state.calendars.find((item) => item.id === input.calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === input.calendarId);
   if (!calendar || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
     return { error: "방장과 부관리자만 사용 이력을 기록할 수 있습니다" };
   }
-  state = {
-    ...state,
+  box.current = {
+    ...box.current,
     expenses: [
       {
         id: nid("exp"),
@@ -806,34 +810,34 @@ export function addDuesExpense(input: {
         amount: input.amount,
         spentOn: input.spentOn,
         memo: input.memo,
-        createdBy: state.currentUserId,
+        createdBy: box.current.currentUserId,
       },
-      ...state.expenses,
+      ...box.current.expenses,
     ],
   };
   return { ok: true as const, state: getState() };
 }
 
 export function setMemberRole(calendarId: string, memberId: string, role: Role) {
-  const calendar = state.calendars.find((item) => item.id === calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
   if (!calendar) return { error: "캘린더를 찾을 수 없습니다" };
-  const result = applyCalendarRoleChange(calendar, state.currentUserId, memberId, role);
+  const result = applyCalendarRoleChange(calendar, box.current.currentUserId, memberId, role);
   if ("error" in result) return result;
-  state = {
-    ...state,
-    calendars: state.calendars.map((item) => (item.id === calendarId ? result.calendar : item)),
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) => (item.id === calendarId ? result.calendar : item)),
   };
   return { ok: true as const, state: getState() };
 }
 
 export function setShareDuesHistory(calendarId: string, share: boolean) {
-  const calendar = state.calendars.find((item) => item.id === calendarId);
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
   if (!calendar || (calendar.role !== "OWNER" && calendar.role !== "ADMIN")) {
     return { error: "방장과 부관리자만 공개 범위를 바꿀 수 있습니다" };
   }
-  state = {
-    ...state,
-    calendars: state.calendars.map((item) =>
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) =>
       item.id === calendarId ? { ...item, shareDuesHistory: share } : item,
     ),
   };
@@ -849,17 +853,17 @@ export function addImprovement(titleRaw: string, bodyRaw: string) {
   if (body.length < 1 || body.length > 1000) {
     return { error: "내용은 1자에서 1000자까지 입력해 주세요." };
   }
-  state = {
-    ...state,
+  box.current = {
+    ...box.current,
     improvements: [
       {
         id: nid("imp"),
         title,
         body,
-        createdBy: state.currentUserId,
+        createdBy: box.current.currentUserId,
         createdAt: new Date().toISOString(),
       },
-      ...state.improvements,
+      ...box.current.improvements,
     ],
   };
   return { ok: true as const, state: getState() };
