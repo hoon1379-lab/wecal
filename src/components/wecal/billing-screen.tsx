@@ -464,7 +464,7 @@ function LockedMark({ paidFeature }: { paidFeature: boolean }) {
 }
 
 function CompareTable() {
-  const headers = ["무료", "소모임", "방장", "회장"];
+  const headers = ["무료", "소모임 콕콕", "방장 콕콕", "회장 콕콕"];
   return (
     <div className="mx-auto w-full max-w-[38rem] overflow-hidden rounded-xl border border-[#dadce0]">
       <h1 className="bg-[#e6f4ea] px-2.5 py-1.5 text-xs font-semibold text-[#137333]">
