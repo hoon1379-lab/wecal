@@ -28,7 +28,7 @@ export function stateFingerprint(state: AppState) {
   const calendars = state.calendars
     .map(
       (calendar) =>
-        `${calendar.id}:${calendar.name}:${calendar.memberIds.length}:${calendar.role}:${JSON.stringify(calendar.memberRoles ?? {})}`,
+        `${calendar.id}:${calendar.name}:${calendar.memberIds.length}:${calendar.role}:${calendar.dayScheme ?? "NONE"}:${JSON.stringify(calendar.memberRoles ?? {})}`,
     )
     .sort()
     .join("\n");

@@ -1,5 +1,5 @@
 import KoreanLunarCalendar from "korean-lunar-calendar";
-import { COLOR_SATURDAY, COLOR_SUNDAY, COLOR_WEEKDAY } from "./types";
+import { COLOR_SATURDAY, COLOR_SUNDAY, COLOR_WEEKDAY, type DayScheme } from "./types";
 
 export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
@@ -234,6 +234,29 @@ export function addYears(dateKey: string, years: number) {
 }
 
 export type SolarFrequency = "NONE" | "WEEKLY" | "MONTHLY" | "YEARLY";
+
+/** 5부제는 20일을 빼 5·10·15·25·30일. 10부제는 10·20·30일. */
+export const DAY_SCHEME_DAYS: Record<Exclude<DayScheme, "NONE">, readonly number[]> = {
+  FIVE: [5, 10, 15, 25, 30],
+  TEN: [10, 20, 30],
+};
+
+export const DAY_SCHEME_LABEL: Record<DayScheme, string> = {
+  NONE: "없음",
+  FIVE: "5부제",
+  TEN: "10부제",
+};
+
+export function formatDaySchemeDays(scheme: DayScheme) {
+  if (scheme === "NONE") return "";
+  return DAY_SCHEME_DAYS[scheme].map((day) => `${day}일`).join("·");
+}
+
+export function datesForDayScheme(year: number, month: number, scheme: DayScheme) {
+  if (scheme === "NONE") return [];
+  const from = toDateKey(year, month, 1);
+  return [...new Set(DAY_SCHEME_DAYS[scheme].map((day) => monthDateFromStart(from, day, 0)))].sort();
+}
 
 export interface SolarRecurrenceOptions {
   weekdays?: number[];
