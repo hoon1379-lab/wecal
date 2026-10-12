@@ -243,7 +243,7 @@ function SingleCalendarSettings({
               (calendarPlanStatus(calendar).need ? "필요" : "무료")}
             {hasPaidBenefits(calendar)
               ? " · 투표·회비 콕콕 사용 중"
-              : " · 4~13명은 소모임 콕콕권(2,900원)부터 콕콕이 열립니다"}
+              : " · 13명까지는 무료 · 카톡 콕콕은 원할 때 이용권"}
             {isOfficerRole(calendar.role) ? (
               <>
                 {" "}

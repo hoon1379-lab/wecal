@@ -104,7 +104,7 @@ export function BillingScreen({
 
   return (
     <main className="flex min-h-screen flex-col bg-white text-[#202124]">
-      <header className="mx-auto flex w-full max-w-6xl items-center px-5 pt-4">
+      <header className="mx-auto flex w-full max-w-4xl items-center px-5 pt-4">
         <WeCalMark
           href="/"
           subtitle="모임·그룹 특화 공유 캘린더"
@@ -113,7 +113,7 @@ export function BillingScreen({
         />
       </header>
 
-      <div className="mx-auto w-full max-w-6xl flex-1 px-5 pt-4 pb-16">
+      <div className="mx-auto w-full max-w-4xl flex-1 px-5 pt-3 pb-16">
         {step === "pick" ? (
           <PickStep
             calendars={billable.map(
@@ -132,7 +132,7 @@ export function BillingScreen({
 
       {step === "done" ? (
         <div className="border-t border-[#dadce0] px-5 py-4">
-              <div className="mx-auto flex max-w-6xl justify-end">
+              <div className="mx-auto flex max-w-4xl justify-end">
             <Link
               href="/"
               className="inline-flex h-12 items-center rounded-full bg-[#1a73e8] px-6 text-sm font-medium text-white"
@@ -143,7 +143,7 @@ export function BillingScreen({
         </div>
       ) : step === "review" ? (
         <div className="sticky bottom-0 border-t border-[#dadce0] bg-white px-5 py-4">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="truncate text-sm text-[#5f6368]">
                 {target?.name} · {selected.name}
@@ -188,14 +188,14 @@ function PickStep({
   return (
     <section>
       <CompareTable />
-      <p className="mt-2 text-sm text-[#5f6368]">
-        4~13명 소모임은 월 2,900원입니다. 멤버는 내지 않고, 그 캘린더 방장만 켭니다.
+      <p className="mt-2 text-center text-sm text-[#5f6368]">
+        13명까지는 무료입니다. 카톡 콕콕이 필요하면 원할 때 이용권을 켭니다. 멤버는 내지 않습니다.
       </p>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <article className="rounded-2xl border border-[#dadce0] bg-white">
-          <div className="p-3.5">
-            <p className="text-[11px] font-medium text-[#137333]">기본</p>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <article className="rounded-2xl border border-[#137333] bg-white ring-1 ring-[#137333]">
+          <div className="p-3">
+            <p className="text-[11px] font-semibold text-[#137333]">13명까지 기본</p>
             <h2 className="mt-0.5 text-lg font-medium">{FREE_PLAN.name}</h2>
             <p className="mt-0.5 text-xs text-[#5f6368]">{FREE_PLAN.tagline}</p>
             <p className="mt-2 flex items-end gap-1">
@@ -231,17 +231,10 @@ function PickStep({
         {BILLING_PLANS.map((plan) => (
           <article
             key={plan.id}
-            className={cn(
-              "rounded-2xl border bg-white",
-              plan.id === "seat4" ? "border-[#1a73e8] ring-1 ring-[#1a73e8]" : "border-[#dadce0]",
-            )}
+            className="rounded-2xl border border-[#dadce0] bg-white"
           >
-            <div className="p-3.5">
-              {plan.id === "seat4" ? (
-                <p className="text-[11px] font-semibold text-[#1967d2]">4~13명 소모임에 맞춤</p>
-              ) : (
-                <p className="text-[11px] font-medium text-[#1967d2]">{plan.audience}</p>
-              )}
+            <div className="p-3">
+              <p className="text-[11px] font-medium text-[#1967d2]">{plan.audience}</p>
               <h2 className="mt-0.5 text-lg leading-snug font-medium">{plan.name}</h2>
               <p className="mt-0.5 text-xs text-[#5f6368]">{plan.tagline}</p>
               <p className="mt-2 flex items-end gap-1">
@@ -267,8 +260,8 @@ function PickStep({
 
       <h2 className="mt-7 text-lg font-medium">내 캘린더에 적용</h2>
       <p className="mt-1 text-sm text-[#5f6368]">
-        13명까지는 일정·투표·회비를 봅니다. 4~13명 소모임은 소모임 콕콕권(2,900원)으로 콕콕을
-        엽니다. 14번째 초대부터는 방장 콕콕권이 필요합니다.
+        13명까지는 무료로 일정·투표·회비를 씁니다. 카톡 콕콕은 원할 때 켭니다. 14번째 초대부터는
+        방장 콕콕권이 필요합니다.
       </p>
       <div className="mt-3 space-y-2.5">
         {calendars.length === 0 ? (
@@ -335,23 +328,18 @@ function CalendarBillingCard({
               ? "bg-[#e8f0fe] text-[#1967d2]"
               : status.need
                 ? "bg-[#fce8e6] text-[#c5221f]"
-                : "bg-[#e8f0fe] text-[#1967d2]",
+                : "bg-[#e6f4ea] text-[#137333]",
           )}
         >
           {hasPaidBenefits(calendar)
             ? `${current?.name} 이용 중`
             : status.need
               ? `${need?.name} 필요`
-              : "콕콕은 이용권"}
+              : "무료"}
         </span>
       </div>
       {officer ? (
         <>
-          {!hasPaidBenefits(calendar) && !status.need ? (
-            <p className="mt-2 text-xs text-[#5f6368]">
-              지금 {seats}명이면 소모임 콕콕권(2,900원)으로 투표·회비 콕콕을 열 수 있습니다.
-            </p>
-          ) : null}
           <div className="mt-3 grid grid-cols-3 gap-2">
             {BILLING_PLANS.map((plan) => (
               <button
@@ -464,37 +452,37 @@ function LockedMark({ paidFeature }: { paidFeature: boolean }) {
   return (
     <span
       className={cn(
-        "mx-auto inline-flex size-6 items-center justify-center rounded-full",
+        "mx-auto inline-flex size-5 items-center justify-center rounded-full",
         paidFeature ? "bg-[#f1f3f4] text-[#5f6368]" : "bg-[#f8f9fa] text-[#80868b]",
       )}
       title="잠김"
     >
-      <Lock className="size-3.5" fill="currentColor" fillOpacity={0.12} aria-hidden />
+      <Lock className="size-3" fill="currentColor" fillOpacity={0.12} aria-hidden />
       <span className="sr-only">잠김</span>
     </span>
   );
 }
 
 function CompareTable() {
-  const headers = [FREE_PLAN.name, ...BILLING_PLANS.map((plan) => plan.name)];
+  const headers = ["무료", "소모임", "방장", "회장"];
   return (
-    <div className="w-full overflow-x-auto rounded-2xl border border-[#dadce0]">
-      <h1 className="bg-[#e6f4ea] px-3 py-2 text-sm font-semibold text-[#137333]">
+    <div className="mx-auto w-full max-w-[38rem] overflow-hidden rounded-xl border border-[#dadce0]">
+      <h1 className="bg-[#e6f4ea] px-2.5 py-1.5 text-xs font-semibold text-[#137333]">
         장점 비교 · 무료에서 무엇이 늘어나는가
       </h1>
-      <table className="w-full min-w-[40rem] table-fixed text-left text-sm">
+      <table className="w-full table-fixed text-left text-sm">
         <colgroup>
-          <col className="w-[22%]" />
-          <col className="w-[19.5%]" />
-          <col className="w-[19.5%]" />
-          <col className="w-[19.5%]" />
-          <col className="w-[19.5%]" />
+          <col className="w-[34%]" />
+          <col className="w-[16.5%]" />
+          <col className="w-[16.5%]" />
+          <col className="w-[16.5%]" />
+          <col className="w-[16.5%]" />
         </colgroup>
         <thead>
-          <tr className="border-b border-[#dadce0] text-xs text-[#5f6368]">
-            <th className="px-3 py-1.5 font-medium">항목</th>
+          <tr className="border-b border-[#dadce0] text-[#5f6368]">
+            <th className="px-2 py-1 text-[11px] font-medium">항목</th>
             {headers.map((header) => (
-              <th key={header} className="px-2 py-1.5 text-center text-[11px] leading-snug font-medium">
+              <th key={header} className="px-1 py-1 text-center text-[10px] leading-tight font-medium">
                 {header}
               </th>
             ))}
@@ -509,11 +497,13 @@ function CompareTable() {
                 row.paidPlus && "bg-[#f6faf7]",
               )}
             >
-              <th className="px-3 py-1.5 text-xs font-medium text-[#3c4043]">{row.label}</th>
+              <th className="px-2 py-1 text-[11px] leading-tight font-medium text-[#3c4043]">
+                {row.label}
+              </th>
               {row.values.map((value, index) => (
-                <td key={`${row.label}-${index}`} className="px-2 py-1.5 text-center text-xs">
+                <td key={`${row.label}-${index}`} className="px-1 py-1 text-center text-[11px]">
                   {value === true ? (
-                    <Check className="mx-auto size-3.5 text-[#137333]" aria-label="포함" />
+                    <Check className="mx-auto size-3 text-[#137333]" aria-label="포함" />
                   ) : value === false ? (
                     <LockedMark paidFeature={Boolean(row.paidPlus)} />
                   ) : (
