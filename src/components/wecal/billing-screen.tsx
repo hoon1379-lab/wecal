@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Minus, Sparkles, Ban } from "lucide-react";
+import { Check, Minus, Sparkles, Ban, Lock } from "lucide-react";
 import {
   BILLING_PLANS,
   FREE_PLAN,
@@ -443,6 +443,21 @@ function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan })
   );
 }
 
+function LockedMark({ paidFeature }: { paidFeature: boolean }) {
+  return (
+    <span
+      className={cn(
+        "mx-auto inline-flex size-6 items-center justify-center rounded-full",
+        paidFeature ? "bg-[#f1f3f4] text-[#5f6368]" : "bg-[#f8f9fa] text-[#80868b]",
+      )}
+      title="잠김"
+    >
+      <Lock className="size-3.5" fill="currentColor" fillOpacity={0.12} aria-hidden />
+      <span className="sr-only">잠김</span>
+    </span>
+  );
+}
+
 function CompareTable() {
   const headers = [FREE_PLAN.name, BILLING_PLANS[0].name, BILLING_PLANS[1].name];
   return (
@@ -482,11 +497,7 @@ function CompareTable() {
                   {value === true ? (
                     <Check className="mx-auto size-3.5 text-[#137333]" aria-label="포함" />
                   ) : value === false ? (
-                    row.paidPlus ? (
-                      <Minus className="mx-auto size-3.5 text-[#c5221f]" aria-label="없음" />
-                    ) : (
-                      <Minus className="mx-auto size-3.5 text-[#dadce0]" aria-label="없음" />
-                    )
+                    <LockedMark paidFeature={Boolean(row.paidPlus)} />
                   ) : (
                     value
                   )}
