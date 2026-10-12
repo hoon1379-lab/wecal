@@ -23,10 +23,12 @@ export function DuesPanel({
   state,
   calendar,
   onState,
+  embedded = false,
 }: {
   state: AppState;
   calendar: Calendar;
   onState: (s: AppState) => void;
+  embedded?: boolean;
 }) {
   const [csv, setCsv] = useState(SAMPLE_CSV);
   const [sms, setSms] = useState(SAMPLE_SMS);
@@ -145,7 +147,7 @@ export function DuesPanel({
   }
 
   return (
-    <aside className="flex w-full flex-col gap-4 lg:w-72">
+    <aside className={embedded ? "flex w-full flex-col gap-4" : "flex w-full flex-col gap-4 lg:w-72"}>
       {calendar.type === "KYE" ? (
         <div className="rounded-xl border bg-white p-4">
           <p className="text-xs font-semibold text-emerald-700">이번 달 곗돈 수령자</p>

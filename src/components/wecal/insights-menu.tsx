@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +31,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ImprovePanel } from "@/components/wecal/improve-panel";
+import { ALL_ID } from "@/components/wecal/event-modal";
 import { sortByCalendarOrder } from "@/lib/calendar-prefs";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import {
@@ -72,7 +72,7 @@ export function InsightsMenu({
   state,
   onState,
   selectedCalendarIds,
-  onCalendarSelectionChange,
+  onOpenCalendarSettings,
   open: openProp,
   onOpenChange,
   hideTrigger = false,
@@ -80,7 +80,7 @@ export function InsightsMenu({
   state: AppState;
   onState: (state: AppState) => void;
   selectedCalendarIds: Set<string>;
-  onCalendarSelectionChange: (ids: Set<string>) => void;
+  onOpenCalendarSettings?: (id: string) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
@@ -89,13 +89,6 @@ export function InsightsMenu({
   const open = openProp ?? uncontrolledOpen;
   const setOpen = onOpenChange ?? setUncontrolledOpen;
   const [section, setSection] = useState<MenuSection>("calendars");
-
-  function toggleCalendar(id: string, checked: boolean) {
-    const next = new Set(selectedCalendarIds);
-    if (checked) next.add(id);
-    else next.delete(id);
-    onCalendarSelectionChange(next);
-  }
 
   return (
     <>
@@ -151,14 +144,7 @@ export function InsightsMenu({
               <CalendarSelector
                 state={state}
                 selected={selectedCalendarIds}
-                onToggle={toggleCalendar}
-                onAll={(checked) =>
-                  onCalendarSelectionChange(
-                    checked
-                      ? new Set(state.calendars.map((calendar) => calendar.id))
-                      : new Set(),
-                  )
-                }
+                onOpenSettings={onOpenCalendarSettings}
               />
             ) : null}
             {section === "polls" ? (
@@ -179,62 +165,64 @@ export function InsightsMenu({
 function CalendarSelector({
   state,
   selected,
-  onToggle,
-  onAll,
+  onOpenSettings,
 }: {
   state: AppState;
   selected: Set<string>;
-  onToggle: (id: string, checked: boolean) => void;
-  onAll: (checked: boolean) => void;
+  onOpenSettings?: (id: string) => void;
 }) {
-  const allChecked = selected.size === state.calendars.length;
   return (
     <section>
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="font-semibold">표시할 캘린더</h3>
-          <p className="text-xs text-muted-foreground">
-            전체 요약 화면에 겹쳐 표시할 캘린더를 선택하세요.
-          </p>
-        </div>
-        <label className="flex items-center gap-2 text-xs">
-          <Checkbox
-            checked={allChecked}
-            onCheckedChange={(value) => onAll(Boolean(value))}
-          />
-          전체
-        </label>
+      <div>
+        <h3 className="font-semibold">캘린더별 설정</h3>
+        <p className="text-xs text-muted-foreground">
+          각 캘린더 설정에서 투표현황·회비·멤버 세부 목록을 봅니다. 전체 요약에 겹칠 캘린더는
+          전체 요약 설정에서 고릅니다.
+        </p>
       </div>
+      {onOpenSettings ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          onClick={() => onOpenSettings(ALL_ID)}
+        >
+          전체 요약 설정 열기
+        </Button>
+      ) : null}
       <div className="mt-4 space-y-2">
         {sortByCalendarOrder(state.calendars, state.calendarPrefs?.order ?? []).map((calendar) => (
-          <label
+          <div
             key={calendar.id}
-            className="flex cursor-pointer items-center gap-3 rounded-lg border bg-white p-3"
+            className="flex items-center gap-3 rounded-lg border bg-white p-3"
           >
-            <Checkbox
-              checked={selected.has(calendar.id)}
-              onCheckedChange={(value) =>
-                onToggle(calendar.id, Boolean(value))
-              }
-            />
             <span
               className="size-3 shrink-0 rounded-full"
               style={{ background: calendar.color }}
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">
-                {calendar.name}
-              </span>
+              <span className="block truncate text-sm font-medium">{calendar.name}</span>
               <span className="text-[11px] text-muted-foreground">
-                {TYPE_LABEL[calendar.type]}
+                {TYPE_LABEL[calendar.type]} · 멤버 {calendar.memberIds.length}명
                 {calendar.isIcal ? " · 읽기 전용" : ""}
               </span>
             </span>
-          </label>
+            {onOpenSettings ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onOpenSettings(calendar.id)}
+              >
+                설정
+              </Button>
+            ) : null}
+          </div>
         ))}
       </div>
       <p className="mt-3 rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-800">
-        {selected.size}개 캘린더가 전체 요약에 표시됩니다.
+        전체 요약에는 지금 {selected.size}개 캘린더가 겹쳐 있습니다.
       </p>
     </section>
   );

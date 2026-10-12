@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Settings } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -24,7 +25,6 @@ import { EventDetail } from "./event-detail";
 import { WidgetGallery } from "./widgets";
 import { InsightsMenu } from "./insights-menu";
 import { CreateCalendarDialog } from "./create-calendar-dialog";
-import { CalendarLayerList } from "./calendar-layer-list";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
@@ -42,7 +42,7 @@ import {
 } from "@/lib/korean-calendar";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
 import { moveCalendarId, normalizeCalendarPrefs, sortByCalendarOrder } from "@/lib/calendar-prefs";
-import { canInviteToCalendar, WORK_TYPE_LABEL } from "@/lib/types";
+import { canInviteToCalendar, TYPE_LABEL, WORK_TYPE_LABEL } from "@/lib/types";
 import type { CalendarPrefs } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -78,6 +78,7 @@ export function WecalApp({
   const [inviteName, setInviteName] = useState("박민수");
   const [inviteCalendarId, setInviteCalendarId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTarget, setSettingsTarget] = useState(ALL_ID);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertId, setConvertId] = useState<string | null>(null);
@@ -195,12 +196,9 @@ export function WecalApp({
     setModal(true);
   }
 
-  function updateCalendarSelection(ids: Set<string>) {
-    void saveCalendarPrefs({
-      ...calendarPrefs,
-      visibleIds: [...ids],
-    });
-    setActive(ALL_ID);
+  function openSettings(targetId: string = active) {
+    setSettingsTarget(targetId);
+    setSettingsOpen(true);
   }
 
   async function saveCalendarPrefs(next: CalendarPrefs) {
@@ -301,17 +299,36 @@ export function WecalApp({
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
       <CalendarSettings
-        calendar={activeCal ?? null}
+        calendar={state.calendars.find((item) => item.id === settingsTarget) ?? null}
+        targetId={settingsTarget}
         state={state}
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
-        onInvite={() => openInvite(activeCal?.id)}
+        onInvite={() =>
+          openInvite(
+            settingsTarget !== ALL_ID
+              ? settingsTarget
+              : activeCal && canInviteToCalendar(activeCal)
+                ? activeCal.id
+                : undefined,
+          )
+        }
+        onState={setState}
+        orderedCalendars={orderedCalendars}
+        visibleIds={selectedCalendarIds}
+        onToggleVisible={toggleCalendarVisible}
+        onReorder={reorderCalendars}
+        onShowAll={showAllCalendars}
+        onHideAll={hideAllCalendars}
       />
       <InsightsMenu
         state={state}
         onState={setState}
         selectedCalendarIds={selectedCalendarIds}
-        onCalendarSelectionChange={updateCalendarSelection}
+        onOpenCalendarSettings={(id) => {
+          setInsightsOpen(false);
+          openSettings(id);
+        }}
         open={insightsOpen}
         onOpenChange={setInsightsOpen}
         hideTrigger
@@ -377,11 +394,9 @@ export function WecalApp({
                   주간
                 </button>
               </div>
-              {activeCal ? (
-                <Button size="sm" variant="outline" onClick={() => setSettingsOpen(true)}>
-                  설정
-                </Button>
-              ) : null}
+              <Button size="sm" variant="outline" onClick={() => openSettings()}>
+                설정
+              </Button>
               <Button
                 size="sm"
                 className="bg-[#1677FF] text-white hover:bg-[#1677FF]/90"
@@ -441,31 +456,17 @@ export function WecalApp({
             <p className="text-[11px] text-muted-foreground">{briefing}</p>
             {active === ALL_ID ? (
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] font-semibold">전체 요약에 겹쳐 볼 캘린더 · :: 를 끌어 순서 변경</p>
-                  <div className="flex gap-2 text-[11px]">
-                    <button type="button" className="text-[#1677FF]" onClick={showAllCalendars}>
-                      모두
-                    </button>
-                    <button type="button" className="text-muted-foreground" onClick={hideAllCalendars}>
-                      끄기
-                    </button>
-                  </div>
-                </div>
-                <CalendarLayerList
-                  variant="chips"
-                  calendars={orderedCalendars}
-                  visibleIds={selectedCalendarIds}
-                  onOpen={(id) => {
-                    setActive(id);
-                    setMobileTab("cal");
-                  }}
-                  onToggle={toggleCalendarVisible}
-                  onReorder={reorderCalendars}
-                />
+                <button
+                  type="button"
+                  onClick={() => openSettings(ALL_ID)}
+                  className="flex w-full items-center justify-between rounded-lg border bg-white px-3 py-2 text-left"
+                >
+                  <span className="text-[11px] font-semibold">겹쳐 보는 캘린더 {selectedCalendarIds.size}개</span>
+                  <span className="text-[11px] text-[#1677FF]">설정에서 고르기</span>
+                </button>
                 {selectedCalendarIds.size === 0 ? (
                   <p className="text-[11px] text-muted-foreground">
-                    겹쳐 볼 캘린더를 체크하면 일정이 다시 나타납니다.
+                    설정에서 겹쳐 볼 캘린더를 체크하면 일정이 다시 나타납니다.
                   </p>
                 ) : null}
               </div>
@@ -523,6 +524,7 @@ export function WecalApp({
             freeSlots={freeSlots}
             workToday={workToday}
             onInvite={() => openInvite(activeCal?.id)}
+            onSettings={() => openSettings(activeCal?.id ?? ALL_ID)}
           />
         ) : null}
         <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] text-xs">
@@ -566,24 +568,52 @@ export function WecalApp({
           />
           <p className="text-xs text-muted-foreground">모임·그룹 특화 공유 캘린더</p>
           <nav className="mt-6 space-y-1">
-            <SideItem
-              active={active === ALL_ID}
-              onClick={() => setActive(ALL_ID)}
-              label="⭐ 전체 요약 / All"
-              hint={`${selectedCalendarIds.size}개 표시`}
-            />
+            <div className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">
+                <SideItem
+                  active={active === ALL_ID}
+                  onClick={() => setActive(ALL_ID)}
+                  label="⭐ 전체 요약 / All"
+                  hint={`${selectedCalendarIds.size}개 표시`}
+                />
+              </div>
+              <button
+                type="button"
+                aria-label="전체 요약 설정"
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100",
+                  active === ALL_ID && "text-zinc-900",
+                )}
+                onClick={() => openSettings(ALL_ID)}
+              >
+                <Settings className="size-3.5" />
+              </button>
+            </div>
             <p className="px-2 pt-3 text-[10px] font-semibold text-muted-foreground">
-              체크한 캘린더만 전체 요약에 겹칩니다. 줄을 끌어 순서를 바꿉니다.
+              캘린더 설정에서 투표·회비·멤버를 보고, 전체 요약은 설정에서 고릅니다.
             </p>
-            <div className="pt-1">
-              <CalendarLayerList
-                calendars={orderedCalendars}
-                visibleIds={selectedCalendarIds}
-                activeId={active}
-                onOpen={setActive}
-                onToggle={toggleCalendarVisible}
-                onReorder={reorderCalendars}
-              />
+            <div className="space-y-0.5 pt-1">
+              {orderedCalendars.map((calendar) => (
+                <div key={calendar.id} className="flex items-center gap-1">
+                  <div className="min-w-0 flex-1">
+                    <SideItem
+                      active={active === calendar.id}
+                      onClick={() => setActive(calendar.id)}
+                      label={calendar.name}
+                      color={calendar.color}
+                      hint={TYPE_LABEL[calendar.type]}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`${calendar.name} 설정`}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                    onClick={() => openSettings(calendar.id)}
+                  >
+                    <Settings className="size-3.5" />
+                  </button>
+                </div>
+              ))}
             </div>
             <CreateCalendarDialog onCreated={handleCalendarCreated} />
             <div className="pt-3">
@@ -643,11 +673,9 @@ export function WecalApp({
               <Button variant="outline" size="sm" onClick={() => shiftMonth(1)}>
                 다음
               </Button>
-              {activeCal ? (
-                <Button variant="outline" onClick={() => setSettingsOpen(true)}>
-                  캘린더 설정
-                </Button>
-              ) : null}
+              <Button variant="outline" onClick={() => openSettings()}>
+                캘린더 설정
+              </Button>
               <Button variant="outline" onClick={() => openInvite()}>
                 멤버 초대
               </Button>
@@ -675,31 +703,22 @@ export function WecalApp({
 
           {active === ALL_ID ? (
             <div className="mt-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold">전체 요약에 겹쳐 볼 캘린더</p>
-                <div className="flex items-center gap-2 text-[11px]">
-                  <button type="button" className="text-[#1677FF]" onClick={showAllCalendars}>
-                    모두 보기
-                  </button>
-                  <button type="button" className="text-muted-foreground" onClick={hideAllCalendars}>
-                    모두 끄기
-                  </button>
-                  <span className="text-muted-foreground">
-                    {selectedCalendarIds.size}개 표시 · :: 를 끌어 순서 변경
-                  </span>
+              <button
+                type="button"
+                onClick={() => openSettings(ALL_ID)}
+                className="flex w-full items-center justify-between gap-3 rounded-lg border bg-white px-3 py-2 text-left"
+              >
+                <div>
+                  <p className="text-xs font-semibold">겹쳐 보는 캘린더 {selectedCalendarIds.size}개</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    설정에서 캘린더를 고르고 :: 핸들로 순서를 바꿉니다.
+                  </p>
                 </div>
-              </div>
-              <CalendarLayerList
-                variant="chips"
-                calendars={orderedCalendars}
-                visibleIds={selectedCalendarIds}
-                onOpen={setActive}
-                onToggle={toggleCalendarVisible}
-                onReorder={reorderCalendars}
-              />
+                <span className="shrink-0 text-xs font-medium text-[#1677FF]">설정</span>
+              </button>
               {selectedCalendarIds.size === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  겹쳐 볼 캘린더를 체크하면 일정이 다시 나타납니다.
+                  설정에서 겹쳐 볼 캘린더를 체크하면 일정이 다시 나타납니다.
                 </p>
               ) : null}
               {conflicts.size > 0 ? (
@@ -935,12 +954,14 @@ function GroupPanel({
   freeSlots,
   workToday,
   onInvite,
+  onSettings,
 }: {
   state: AppState;
   activeCal?: Calendar;
   freeSlots: string[];
   workToday: CalendarEvent[];
   onInvite: () => void;
+  onSettings: () => void;
 }) {
   return (
     <div className="space-y-3 p-3 pb-24">
@@ -956,6 +977,13 @@ function GroupPanel({
           onClick={onInvite}
         >
           멤버 초대 · 링크 복사 / 바로 공유
+        </Button>
+        <Button
+          className="mt-2 h-11 w-full"
+          variant="outline"
+          onClick={onSettings}
+        >
+          설정에서 투표·회비·멤버 보기
         </Button>
         {activeCal?.type === "SMALL" ? (
           <p className="mt-1 text-[11px] text-muted-foreground">
