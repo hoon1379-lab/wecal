@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/sheet";
 import { CalendarLayerList } from "@/components/wecal/calendar-layer-list";
 import { DuesPanel } from "@/components/wecal/dues-panel";
+import { ImprovePanel } from "@/components/wecal/improve-panel";
+import { AttendanceOverview } from "@/components/wecal/insights-menu";
 import { InviteLinkBox } from "@/components/wecal/invite-dialog";
 import { ALL_ID } from "@/components/wecal/event-modal";
 import { memberTallies } from "@/lib/attendance";
@@ -32,12 +34,13 @@ import {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type SettingsTab = "polls" | "dues" | "members";
+type SettingsTab = "polls" | "dues" | "members" | "status";
 
 const TABS: Array<{ id: SettingsTab; label: string }> = [
-  { id: "polls", label: "투표현황" },
+  { id: "polls", label: "투표" },
   { id: "dues", label: "회비" },
   { id: "members", label: "멤버" },
+  { id: "status", label: "현황" },
 ];
 
 export function CalendarSettings({
@@ -54,6 +57,7 @@ export function CalendarSettings({
   onReorder,
   onShowAll,
   onHideAll,
+  onSelectCalendar,
 }: {
   calendar: Calendar | null;
   targetId: string;
@@ -68,6 +72,7 @@ export function CalendarSettings({
   onReorder: (fromId: string, toId: string) => void;
   onShowAll: () => void;
   onHideAll: () => void;
+  onSelectCalendar: (id: string) => void;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -76,10 +81,13 @@ export function CalendarSettings({
           <AllSummarySettings
             calendars={orderedCalendars}
             visibleIds={visibleIds}
+            state={state}
+            onState={onState}
             onToggleVisible={onToggleVisible}
             onReorder={onReorder}
             onShowAll={onShowAll}
             onHideAll={onHideAll}
+            onSelectCalendar={onSelectCalendar}
           />
         ) : calendar ? (
           <SingleCalendarSettings
@@ -89,6 +97,7 @@ export function CalendarSettings({
             onInvite={onInvite}
             onOpenChange={onOpenChange}
             onState={onState}
+            onBackToAll={() => onSelectCalendar(ALL_ID)}
           />
         ) : (
           <p className="px-4 text-sm text-muted-foreground">캘린더를 찾을 수 없습니다.</p>
@@ -101,24 +110,30 @@ export function CalendarSettings({
 function AllSummarySettings({
   calendars,
   visibleIds,
+  state,
+  onState,
   onToggleVisible,
   onReorder,
   onShowAll,
   onHideAll,
+  onSelectCalendar,
 }: {
   calendars: Calendar[];
   visibleIds: Set<string>;
+  state: AppState;
+  onState: (state: AppState) => void;
   onToggleVisible: (id: string, visible: boolean) => void;
   onReorder: (fromId: string, toId: string) => void;
   onShowAll: () => void;
   onHideAll: () => void;
+  onSelectCalendar: (id: string) => void;
 }) {
   return (
     <>
       <SheetHeader>
         <SheetTitle>전체 요약 설정</SheetTitle>
         <SheetDescription>
-          겹쳐 볼 캘린더를 고르고, :: 핸들을 끌어 순서를 바꿉니다.
+          겹쳐 볼 캘린더를 고르고 이름을 누르면 그 캘린더의 투표·회비·멤버·현황이 열립니다.
         </SheetDescription>
       </SheetHeader>
       <div className="flex items-center justify-between gap-2 px-4 text-xs">
@@ -136,6 +151,7 @@ function AllSummarySettings({
         <CalendarLayerList
           calendars={calendars}
           visibleIds={visibleIds}
+          onOpen={onSelectCalendar}
           onToggle={onToggleVisible}
           onReorder={onReorder}
         />
@@ -144,6 +160,9 @@ function AllSummarySettings({
             겹쳐 볼 캘린더를 체크하면 전체 요약에 일정이 다시 나타납니다.
           </p>
         ) : null}
+        <div className="mt-6 border-t pt-4">
+          <ImprovePanel state={state} onState={onState} embedded />
+        </div>
       </div>
     </>
   );
@@ -155,12 +174,14 @@ function SingleCalendarSettings({
   onInvite,
   onOpenChange,
   onState,
+  onBackToAll,
 }: {
   calendar: Calendar;
   state: AppState;
   onInvite: () => void;
   onOpenChange: (open: boolean) => void;
   onState: (state: AppState) => void;
+  onBackToAll: () => void;
 }) {
   const [tab, setTab] = useState<SettingsTab>(() =>
     calendar.type === "KYE" || calendar.type === "CLUB" || calendar.type === "SMALL"
@@ -181,6 +202,10 @@ function SingleCalendarSettings({
         <SheetTitle>{calendar.name} 설정</SheetTitle>
         <SheetDescription>
           {TYPE_LABEL[calendar.type]} · 멤버 {members.length}명
+          {" · "}
+          <button type="button" className="text-[#1677FF]" onClick={onBackToAll}>
+            전체 요약 설정
+          </button>
         </SheetDescription>
       </SheetHeader>
       <div className="space-y-1 px-4 text-sm">
@@ -214,7 +239,7 @@ function SingleCalendarSettings({
           <p className="text-xs text-muted-foreground">개인·구독 캘린더는 이용권 대상이 아닙니다.</p>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-1 px-4">
+      <div className="grid grid-cols-4 gap-1 px-4">
         {TABS.map((item) => (
           <button
             key={item.id}
@@ -245,6 +270,7 @@ function SingleCalendarSettings({
         {tab === "members" ? (
           <CalendarMemberDetails calendar={calendar} state={state} members={members} />
         ) : null}
+        {tab === "status" ? <AttendanceOverview state={state} calendarId={calendar.id} /> : null}
       </div>
       <div className="space-y-3 p-4">
         <InviteLinkBox calendar={calendar} kakao={state.kakao} />

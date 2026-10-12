@@ -23,7 +23,6 @@ import { WeekView } from "./week-view";
 import { DuesPanel } from "./dues-panel";
 import { EventDetail } from "./event-detail";
 import { WidgetGallery } from "./widgets";
-import { InsightsMenu } from "./insights-menu";
 import { CreateCalendarDialog } from "./create-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
@@ -31,8 +30,8 @@ import { UpcomingPollBanner } from "./upcoming-poll";
 import { useSharedCalendar } from "./use-shared-calendar";
 import { WeCalMark } from "./wecal-mark";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
-import { conflictGroups, confirmedSeats, displayTitle } from "@/lib/events";
-import { eventDateKey, eventTimeLabel, monthTitle } from "@/lib/format";
+import { conflictGroups } from "@/lib/events";
+import { eventDateKey, monthTitle } from "@/lib/format";
 import {
   addDays,
   getHoliday,
@@ -73,13 +72,11 @@ export function WecalApp({
   );
   const selectedCalendarIds = new Set(calendarPrefs.visibleIds);
   const orderedCalendars = sortByCalendarOrder(state.calendars, calendarPrefs.order);
-  const [mobileTab, setMobileTab] = useState<"cal" | "vote" | "dues" | "group">("cal");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState("박민수");
   const [inviteCalendarId, setInviteCalendarId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTarget, setSettingsTarget] = useState(ALL_ID);
-  const [insightsOpen, setInsightsOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertId, setConvertId] = useState<string | null>(null);
   const today = todayKey();
@@ -320,18 +317,7 @@ export function WecalApp({
         onReorder={reorderCalendars}
         onShowAll={showAllCalendars}
         onHideAll={hideAllCalendars}
-      />
-      <InsightsMenu
-        state={state}
-        onState={setState}
-        selectedCalendarIds={selectedCalendarIds}
-        onOpenCalendarSettings={(id) => {
-          setInsightsOpen(false);
-          openSettings(id);
-        }}
-        open={insightsOpen}
-        onOpenChange={setInsightsOpen}
-        hideTrigger
+        onSelectCalendar={setSettingsTarget}
       />
       <EventModal
         key={`${modal ? "open" : "closed"}-${modalDate ?? "default"}`}
@@ -418,10 +404,7 @@ export function WecalApp({
               label="⭐ 전체"
               color="#2D3748"
               active={active}
-              onClick={(id) => {
-                setActive(id);
-                setMobileTab("cal");
-              }}
+              onClick={setActive}
             />
             {orderedCalendars
               .filter((c) => !c.isIcal)
@@ -432,10 +415,7 @@ export function WecalApp({
                   label={c.name}
                   color={c.color}
                   active={active}
-                  onClick={(id) => {
-                    setActive(id);
-                    setMobileTab("cal");
-                  }}
+                  onClick={setActive}
                 />
               ))}
             <CreateCalendarDialog
@@ -444,8 +424,7 @@ export function WecalApp({
             />
           </div>
         </header>
-        {mobileTab === "cal" ? (
-          <div className="space-y-3 p-3 pb-24 text-[12px]">
+        <div className="space-y-3 p-3 pb-8 text-[12px]">
             <UpcomingPollBanner
               state={state}
               events={visibleEvents}
@@ -498,64 +477,6 @@ export function WecalApp({
               />
             )}
           </div>
-        ) : null}
-        {mobileTab === "vote" ? (
-          <div className="space-y-2 p-3 pb-24">
-            {visibleEvents
-              .filter((e) => e.hasPoll)
-              .map((e) => (
-                <EventCard key={e.id} event={e} state={state} calendarsById={calendarsById} onOpen={(ev) => setSelectedEventId(ev.id)} />
-              ))}
-          </div>
-        ) : null}
-        {mobileTab === "dues" ? (
-          <div className="p-3 pb-24">
-            {activeCal && (activeCal.type === "KYE" || activeCal.type === "CLUB") ? (
-              <DuesPanel state={state} calendar={activeCal} onState={setState} />
-            ) : (
-              <p className="text-sm text-muted-foreground">계모임 또는 동호회 시트를 선택하세요.</p>
-            )}
-          </div>
-        ) : null}
-        {mobileTab === "group" ? (
-          <GroupPanel
-            state={state}
-            activeCal={activeCal}
-            freeSlots={freeSlots}
-            workToday={workToday}
-            onInvite={() => openInvite(activeCal?.id)}
-            onSettings={() => openSettings(activeCal?.id ?? ALL_ID)}
-          />
-        ) : null}
-        <nav className="fixed right-0 bottom-0 left-0 z-20 grid grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] text-xs">
-          {(
-            [
-              ["cal", "달력"],
-              ["vote", "투표"],
-              ["dues", "회비"],
-              ["group", "모임"],
-              ["status", "현황"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              className={cn(
-                "py-3",
-                (id === "status" ? insightsOpen : mobileTab === id) &&
-                  "font-bold text-[#1677FF]",
-              )}
-              onClick={() => {
-                if (id === "status") {
-                  setInsightsOpen(true);
-                  return;
-                }
-                setMobileTab(id as typeof mobileTab);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
       </div>
 
       {/* Desktop */}
@@ -590,7 +511,7 @@ export function WecalApp({
               </button>
             </div>
             <p className="px-2 pt-3 text-[10px] font-semibold text-muted-foreground">
-              캘린더 설정에서 투표·회비·멤버를 보고, 전체 요약은 설정에서 고릅니다.
+              설정에서 투표·회비·멤버·현황을 보고, 전체 요약은 겹칠 캘린더를 고릅니다.
             </p>
             <div className="space-y-0.5 pt-1">
               {orderedCalendars.map((calendar) => (
@@ -685,9 +606,6 @@ export function WecalApp({
               >
                 이용권
               </Link>
-              <Button variant="outline" onClick={() => setInsightsOpen(true)}>
-                현황 메뉴
-              </Button>
             </div>
           </div>
 
@@ -914,103 +832,6 @@ function contrastText(hex: string) {
   const b = Number.parseInt(normalized.slice(4, 6), 16);
   const brightness = (r * 299 + g * 587 + b * 114) / 1000;
   return brightness > 155 ? "#111111" : "#ffffff";
-}
-
-function EventCard({
-  event,
-  state,
-  calendarsById,
-  onOpen,
-}: {
-  event: CalendarEvent;
-  state: AppState;
-  calendarsById: Map<string, Calendar>;
-  onOpen: (e: CalendarEvent) => void;
-}) {
-  const cal = calendarsById.get(event.calendarId);
-  if (!cal) return null;
-  const declined = state.responses.filter((r) => r.eventId === event.id && r.status === "DECLINED").length;
-  const wait = state.responses.filter((r) => r.eventId === event.id && r.status === "WAITLIST").length;
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(event)}
-      className="w-full rounded-xl border bg-white p-3 text-left"
-    >
-      <p className="text-[11px]" style={{ color: cal.color }}>
-        {cal.name}
-      </p>
-      <p className="font-semibold">{displayTitle(event, state.currentUserId, cal.type)}</p>
-      <p className="text-[11px] text-muted-foreground">
-        {eventTimeLabel(event)} · 참석 {event.capacityLimit ? `${confirmedSeats(event, state.responses)}/${event.capacityLimit}` : confirmedSeats(event, state.responses)} · 불참 {declined} · 대기 {wait}
-      </p>
-    </button>
-  );
-}
-
-function GroupPanel({
-  state,
-  activeCal,
-  freeSlots,
-  workToday,
-  onInvite,
-  onSettings,
-}: {
-  state: AppState;
-  activeCal?: Calendar;
-  freeSlots: string[];
-  workToday: CalendarEvent[];
-  onInvite: () => void;
-  onSettings: () => void;
-}) {
-  return (
-    <div className="space-y-3 p-3 pb-24">
-      <div className="rounded-xl border bg-white p-3">
-        <p className="font-semibold">{activeCal?.name ?? "전체 요약"}</p>
-        <ul className="mt-2 text-xs">
-          {(activeCal ? activeCal.memberIds : []).map((id) => (
-            <li key={id}>{state.members.find((m) => m.id === id)?.name}</li>
-          ))}
-        </ul>
-        <Button
-          className="mt-3 h-11 w-full bg-[#1677FF] text-white hover:bg-[#1677FF]/90"
-          onClick={onInvite}
-        >
-          멤버 초대 · 링크 복사 / 바로 공유
-        </Button>
-        <Button
-          className="mt-2 h-11 w-full"
-          variant="outline"
-          onClick={onSettings}
-        >
-          설정에서 투표·회비·멤버 보기
-        </Button>
-        {activeCal?.type === "SMALL" ? (
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            5번째 멤버는 동호회 전환 안내가 뜹니다.
-          </p>
-        ) : null}
-      </div>
-      {freeSlots.length ? (
-        <div className="rounded-xl border bg-white p-3 text-xs">
-          <p className="font-semibold">빈 시간</p>
-          {freeSlots.map((s) => (
-            <p key={s}>{s}</p>
-          ))}
-        </div>
-      ) : null}
-      {workToday.length ? (
-        <div className="rounded-xl border bg-white p-3 text-xs">
-          {workToday.map((e) => (
-            <p key={e.id}>
-              {e.workType ? WORK_TYPE_LABEL[e.workType] : ""}{" "}
-              {state.members.find((m) => m.id === e.createdBy)?.name}
-            </p>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 function briefingText(state: AppState, today: string) {

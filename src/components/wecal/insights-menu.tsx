@@ -500,31 +500,46 @@ function DuesOverview({
   );
 }
 
-function AttendanceOverview({ state }: { state: AppState }) {
+export function AttendanceOverview({
+  state,
+  calendarId,
+}: {
+  state: AppState;
+  calendarId?: string;
+}) {
+  const scopedEvents = useMemo(
+    () =>
+      calendarId
+        ? state.events.filter((event) => event.calendarId === calendarId)
+        : state.events,
+    [state.events, calendarId],
+  );
   const years = useMemo(() => {
     const found = new Set(
-      state.events
+      scopedEvents
         .filter((event) => event.hasPoll)
         .map((event) => Number(event.startTime.slice(0, 4))),
     );
     return [...found].sort((a, b) => b - a);
-  }, [state.events]);
+  }, [scopedEvents]);
   const [selectedYear, setSelectedYear] = useState(years[0] ?? 2026);
   const [period, setPeriod] = useState<AttendancePeriod>("year");
   const [rankOpen, setRankOpen] = useState<{
     calendarId: string;
     kind: KingKind;
   } | null>(null);
-  const selectedEvents = pollEventsInPeriod(state.events, selectedYear, period);
+  const selectedEvents = pollEventsInPeriod(scopedEvents, selectedYear, period);
   const selectedOverall = overallAttendance(state, selectedEvents);
-  const byCalendar = calendarRates(state, selectedEvents);
+  const byCalendar = calendarRates(state, selectedEvents).filter(
+    (row) => !calendarId || row.calendarId === calendarId,
+  );
   const mine = personalAttendance(state, selectedEvents);
   const rankCalendar = byCalendar.find((row) => row.calendarId === rankOpen?.calendarId);
   const quarters = ([1, 2, 3, 4] as const).map((quarter) => ({
     quarter,
     stats: overallAttendance(
       state,
-      pollEventsInPeriod(state.events, selectedYear, quarter),
+      pollEventsInPeriod(scopedEvents, selectedYear, quarter),
     ),
   }));
 
@@ -534,7 +549,9 @@ function AttendanceOverview({ state }: { state: AppState }) {
         <div>
           <h3 className="font-semibold">참석 현황</h3>
           <p className="text-xs text-muted-foreground">
-            참석율과 투표율은 캘린더마다 다릅니다. 참석율은 응답자만, 투표율은 초대 전원입니다.
+            {calendarId
+              ? "이 캘린더의 참석율은 응답자만, 투표율은 초대 전원입니다."
+              : "참석율과 투표율은 캘린더마다 다릅니다. 참석율은 응답자만, 투표율은 초대 전원입니다."}
           </p>
         </div>
         <select
@@ -584,7 +601,7 @@ function AttendanceOverview({ state }: { state: AppState }) {
       <section className="mt-4">
         <div className="mb-2 flex items-end justify-between gap-2">
           <div>
-            <h4 className="text-sm font-semibold">캘린더별 현황</h4>
+            <h4 className="text-sm font-semibold">{calendarId ? "이 캘린더 현황" : "캘린더별 현황"}</h4>
             <p className="text-[11px] text-muted-foreground">
               초록은 참석율, 파랑은 투표율입니다. 왕 이름은 그 캘린더 기준입니다.
             </p>
