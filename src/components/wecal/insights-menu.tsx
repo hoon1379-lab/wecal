@@ -111,7 +111,7 @@ export function InsightsMenu({
         <SheetContent className="w-[92vw] gap-0 sm:max-w-xl">
           <SheetHeader className="border-b">
             <SheetTitle className="flex items-center gap-2">
-              <WeCalMark />
+              <WeCalMark href="/" className="text-sm font-medium" />
               <span>현황 메뉴</span>
             </SheetTitle>
             <SheetDescription>

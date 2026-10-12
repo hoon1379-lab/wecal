@@ -1,3 +1,7 @@
+"use client";
+
+import type { MouseEventHandler } from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 export function WeCalIcon({ className }: { className?: string }) {
@@ -27,12 +31,39 @@ export function WeCalMark({
   iconClassName,
   wordmarkClassName,
   as: Tag = "span",
+  href,
+  onClick,
+  subtitle,
 }: {
   className?: string;
   iconClassName?: string;
   wordmarkClassName?: string;
   as?: "span" | "h1" | "p";
+  href?: string;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
+  subtitle?: string;
 }) {
+  const mark = (
+    <span className="inline-flex items-center gap-1.5">
+      <WeCalIcon className={iconClassName} />
+      <span className={wordmarkClassName}>WeCal</span>
+    </span>
+  );
+  if (href) {
+    return (
+      <Link
+        href={href}
+        onClick={onClick}
+        aria-label="전체 캘린더로"
+        className={cn("inline-flex flex-col items-start", className)}
+      >
+        {mark}
+        {subtitle ? (
+          <span className="mt-0.5 text-[11px] font-normal text-muted-foreground">{subtitle}</span>
+        ) : null}
+      </Link>
+    );
+  }
   return (
     <Tag className={cn("inline-flex items-center gap-1.5", className)}>
       <WeCalIcon className={iconClassName} />

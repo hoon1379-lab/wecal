@@ -1,4 +1,5 @@
 import { billingGate, paidFeatureDenied } from "./billing-plans";
+import { applyCalendarRoleChange } from "./member-roles";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import {
@@ -11,6 +12,7 @@ import {
   type Calendar,
   type CalendarEvent,
   type DuesRecord,
+  type Role,
   type SeriesScope,
 } from "./types";
 
@@ -103,7 +105,12 @@ function seed(): AppState {
       isIcal: false,
       memberIds: [ME, "user_hong"],
     },
-  ];
+  ].map((calendar) => ({
+    ...calendar,
+    memberRoles: Object.fromEntries(
+      calendar.memberIds.map((id) => [id, (id === ME ? calendar.role : "MEMBER") as Role]),
+    ),
+  })) as Calendar[];
 
   const events: AppState["events"] = [
     {
@@ -659,7 +666,13 @@ export function inviteMember(calendarId: string, name: string) {
   state = {
     ...state,
     calendars: state.calendars.map((c) =>
-      c.id === calendarId ? { ...c, memberIds: [...c.memberIds, member!.id] } : c,
+      c.id === calendarId
+        ? {
+            ...c,
+            memberIds: [...c.memberIds, member!.id],
+            memberRoles: { ...c.memberRoles, [member!.id]: "MEMBER" as const },
+          }
+        : c,
     ),
   };
   return { ok: true as const, member };
@@ -679,6 +692,7 @@ export function createCalendar(input: {
     canWrite: true,
     isIcal: false,
     memberIds: [state.currentUserId],
+    memberRoles: { [state.currentUserId]: "OWNER" as const },
   };
   state = { ...state, calendars: [...state.calendars, calendar] };
   return { calendar, state: getState() };
@@ -796,6 +810,18 @@ export function addDuesExpense(input: {
       },
       ...state.expenses,
     ],
+  };
+  return { ok: true as const, state: getState() };
+}
+
+export function setMemberRole(calendarId: string, memberId: string, role: Role) {
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다" };
+  const result = applyCalendarRoleChange(calendar, state.currentUserId, memberId, role);
+  if ("error" in result) return result;
+  state = {
+    ...state,
+    calendars: state.calendars.map((item) => (item.id === calendarId ? result.calendar : item)),
   };
   return { ok: true as const, state: getState() };
 }

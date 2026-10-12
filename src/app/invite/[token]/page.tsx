@@ -25,7 +25,7 @@ export default async function InvitePage({
       <main className="flex min-h-screen items-center justify-center bg-[#F4F6F8] px-4">
         <section className="w-full max-w-md rounded-2xl border bg-white p-6">
           <WeCalMark
-            as="p"
+            href="/"
             className="text-xs font-semibold text-[#1677FF]"
             iconClassName="size-4"
           />

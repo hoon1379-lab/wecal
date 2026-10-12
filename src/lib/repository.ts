@@ -1,4 +1,5 @@
 import { billingGate, paidFeatureDenied } from "./billing-plans";
+import { applyCalendarRoleChange } from "./member-roles";
 import { normalizeCalendarPrefs, parseCalendarPrefs } from "./calendar-prefs";
 import { isKakaoJsConfigured, isKakaoRestConfigured } from "./kakao-oauth";
 import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
@@ -24,6 +25,7 @@ import {
   type Improvement,
   type Member,
   type PollResponse,
+  type Role,
   type SeriesScope,
   type UpdateEventInput,
 } from "./types";
@@ -833,6 +835,37 @@ export async function setShowLunarApp(showLunar: boolean) {
 
 function duesOfficer(role: string | undefined) {
   return role === "OWNER" || role === "ADMIN";
+}
+
+export async function setMemberRoleApp(calendarId: string, memberId: string, role: Role) {
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다", state };
+  const result = applyCalendarRoleChange(calendar, state.currentUserId, memberId, role);
+  if ("error" in result) return { error: result.error, state };
+  if (!isSupabaseConfigured()) {
+    return memory.setMemberRole(calendarId, memberId, role);
+  }
+  if (role === "OWNER") {
+    const previousOwners = calendar.memberIds.filter(
+      (id) => (calendar.memberRoles?.[id] ?? (id === state.currentUserId ? calendar.role : "MEMBER")) === "OWNER",
+    );
+    if (previousOwners.length) {
+      const demote = await getSupabase()
+        .from("calendar_members")
+        .update({ role: "ADMIN" })
+        .eq("calendar_id", calendarId)
+        .in("member_id", previousOwners);
+      assertNoError(demote.error, "이전 방장 권한 저장 실패");
+    }
+  }
+  const { error } = await getSupabase()
+    .from("calendar_members")
+    .update({ role })
+    .eq("calendar_id", calendarId)
+    .eq("member_id", memberId);
+  assertNoError(error, "멤버 권한 저장 실패");
+  return { ok: true as const, state: await getAppState() };
 }
 
 export async function requirePaidOfficerCalendar(calendarId: string) {

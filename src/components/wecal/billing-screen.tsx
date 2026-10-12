@@ -103,11 +103,13 @@ export function BillingScreen({
 
   return (
     <main className="flex min-h-screen flex-col bg-white text-[#202124]">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-4">
-        <Link href="/" className="text-sm text-[#1a73e8]">
-          캘린더로
-        </Link>
-        <WeCalMark className="text-sm font-medium" iconClassName="size-4" />
+      <header className="mx-auto flex w-full max-w-5xl items-center px-5 pt-4">
+        <WeCalMark
+          href="/"
+          subtitle="모임·그룹 특화 공유 캘린더"
+          className="text-sm font-medium"
+          iconClassName="size-4"
+        />
       </header>
 
       <div className="mx-auto w-full max-w-5xl flex-1 px-5 pt-4 pb-16">

@@ -5,6 +5,16 @@ import Link from "next/link";
 import { BellRing } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Progress } from "@/components/ui/progress";
 import {
   Sheet,
@@ -30,6 +40,7 @@ import {
 } from "@/lib/billing-plans";
 import { confirmedSeats } from "@/lib/events";
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
+import { memberRoleOn } from "@/lib/member-roles";
 import {
   canEditCalendarEvents,
   isOfficerRole,
@@ -37,6 +48,7 @@ import {
   TYPE_LABEL,
   type AppState,
   type Calendar,
+  type Role,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -277,7 +289,12 @@ function SingleCalendarSettings({
           )
         ) : null}
         {tab === "members" ? (
-          <CalendarMemberDetails calendar={calendar} state={state} members={members} />
+          <CalendarMemberDetails
+            calendar={calendar}
+            state={state}
+            members={members}
+            onState={onState}
+          />
         ) : null}
         {tab === "status" ? <AttendanceOverview state={state} calendarId={calendar.id} /> : null}
       </div>
@@ -464,10 +481,12 @@ function CalendarMemberDetails({
   calendar,
   state,
   members,
+  onState,
 }: {
   calendar: Calendar;
   state: AppState;
   members: AppState["members"];
+  onState: (state: AppState) => void;
 }) {
   const pollEvents = useMemo(
     () => state.events.filter((event) => event.calendarId === calendar.id && event.hasPoll),
@@ -497,9 +516,10 @@ function CalendarMemberDetails({
 
   return (
     <div className="space-y-2">
+      <RoleAssignBox calendar={calendar} state={state} members={members} onState={onState} />
       {members.map((member) => {
         const mine = member.id === state.currentUserId;
-        const role = calendar.memberRoles?.[member.id] ?? (mine ? calendar.role : "MEMBER");
+        const role = memberRoleOn(calendar, member.id, state.currentUserId);
         const tally = tallies.get(member.id);
         const dues = duesByUser.get(member.id);
         return (
@@ -554,5 +574,139 @@ function CalendarMemberDetails({
         );
       })}
     </div>
+  );
+}
+
+function RoleAssignBox({
+  calendar,
+  state,
+  members,
+  onState,
+}: {
+  calendar: Calendar;
+  state: AppState;
+  members: AppState["members"];
+  onState: (state: AppState) => void;
+}) {
+  const officer = isOfficerRole(calendar.role);
+  const canTransfer = calendar.role === "OWNER";
+  const assignable = members.filter((member) => member.id !== state.currentUserId);
+  const [memberId, setMemberId] = useState(assignable[0]?.id ?? "");
+  const [pending, setPending] = useState<Role | null>(null);
+  const [saving, setSaving] = useState(false);
+  const selected = members.find((member) => member.id === memberId);
+  const selectedRole = selected
+    ? memberRoleOn(calendar, selected.id, state.currentUserId)
+    : "MEMBER";
+
+  if (!officer || calendar.type === "PERSONAL" || calendar.type === "ICAL" || calendar.isIcal) {
+    return null;
+  }
+  if (assignable.length === 0) {
+    return (
+      <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+        권한을 넘길 다른 멤버가 없습니다. 초대로 멤버를 추가하세요.
+      </p>
+    );
+  }
+
+  async function assign(role: Role) {
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/v1/calendars/${calendar.id}/roles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId, role }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        toast.error(result.error ?? "권한을 저장하지 못했습니다.");
+        return;
+      }
+      if (result.state) onState(result.state);
+      toast.success(
+        role === "OWNER"
+          ? `${selected?.name} 님에게 방장 권한을 넘겼습니다.`
+          : `${selected?.name} 님을 부관리자로 등록했습니다.`,
+      );
+    } catch {
+      toast.error("네트워크 오류로 권한을 저장하지 못했습니다.");
+    } finally {
+      setSaving(false);
+      setPending(null);
+    }
+  }
+
+  return (
+    <>
+      <div className="rounded-lg border bg-zinc-50 p-3">
+        <p className="text-xs font-semibold">권한 부여</p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">
+          멤버를 고른 뒤 방장 권한 위임 또는 부관리자 등록을 합니다.
+        </p>
+        <label className="mt-2 block text-[11px] font-medium text-muted-foreground">
+          멤버 이름
+          <select
+            className="mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-[#202124]"
+            value={memberId}
+            onChange={(event) => setMemberId(event.target.value)}
+          >
+            {assignable.map((member) => (
+              <option key={member.id} value={member.id}>
+                {member.name} · {ROLE_LABEL[memberRoleOn(calendar, member.id, state.currentUserId)]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!canTransfer || saving || selectedRole === "OWNER"}
+            onClick={() => setPending("OWNER")}
+          >
+            방장 권한위임
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={saving || selectedRole === "ADMIN" || selectedRole === "OWNER"}
+            onClick={() => setPending("ADMIN")}
+          >
+            부관리자 등록
+          </Button>
+        </div>
+        {!canTransfer ? (
+          <p className="mt-2 text-[11px] text-muted-foreground">방장 권한 위임은 방장만 할 수 있습니다.</p>
+        ) : null}
+      </div>
+      <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pending === "OWNER" ? "방장 권한을 위임할까요?" : "부관리자로 등록할까요?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pending === "OWNER"
+                ? `${selected?.name} 님에게 방장 권한을 넘깁니다. 나는 부관리자가 됩니다.`
+                : `${selected?.name} 님을 부관리자로 등록합니다. 투표·회비 운영을 함께 할 수 있습니다.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>취소</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={saving || !pending}
+              onClick={(event) => {
+                event.preventDefault();
+                if (pending) void assign(pending);
+              }}
+            >
+              {saving ? "저장 중..." : "확인"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

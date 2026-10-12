@@ -62,7 +62,7 @@ export function KakaoAuthScreen({
     <main className="flex min-h-screen items-center justify-center bg-[#F4F6F8] px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-sm sm:p-8">
         <WeCalMark
-          as="p"
+          href="/"
           className="text-xs font-semibold tracking-wide text-[#1677FF]"
           iconClassName="size-4"
         />

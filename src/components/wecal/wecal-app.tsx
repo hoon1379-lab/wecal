@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Settings } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -53,6 +53,7 @@ export function WecalApp({
   initialCalendarId?: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [state, setState] = useSharedCalendar(initial);
   const [active, setActive] = useState(() =>
     initial.calendars.some((calendar) => calendar.id === initialCalendarId)
@@ -118,6 +119,16 @@ export function WecalApp({
   }
 
   const inviteTargets = orderedCalendars;
+
+  function goHome(event: MouseEvent<HTMLAnchorElement>) {
+    setActive(ALL_ID);
+    setSettingsOpen(false);
+    setSettingsTarget(ALL_ID);
+    setSelectedEventId(null);
+    setModal(false);
+    setInviteOpen(false);
+    if (pathname === "/") event.preventDefault();
+  }
 
   function openInvite(calendarId?: string) {
     const preferred =
@@ -360,7 +371,13 @@ export function WecalApp({
         <header className="sticky top-0 z-20 space-y-2 border-b bg-white px-3 py-3">
           <div className="flex items-center justify-between">
             <div>
-              <WeCalMark as="h1" className="text-base font-bold" />
+              <WeCalMark
+                href="/"
+                onClick={goHome}
+                subtitle="모임·그룹 특화 공유 캘린더"
+                className="text-base font-bold"
+                iconClassName="size-5"
+              />
               <button type="button" className="text-[11px] text-muted-foreground" onClick={logout}>
                 로그아웃
               </button>
@@ -483,11 +500,12 @@ export function WecalApp({
       <div className="hidden min-h-screen lg:grid lg:grid-cols-[240px_1fr_288px]">
         <aside className="border-r bg-white p-4">
           <WeCalMark
-            as="p"
+            href="/"
+            onClick={goHome}
+            subtitle="모임·그룹 특화 공유 캘린더"
             className="text-lg font-black tracking-tight"
             iconClassName="size-6"
           />
-          <p className="text-xs text-muted-foreground">모임·그룹 특화 공유 캘린더</p>
           <nav className="mt-6 space-y-1">
             <div className="flex items-center gap-1">
               <div className="min-w-0 flex-1">
