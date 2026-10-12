@@ -53,7 +53,7 @@ export function BillingScreen({
     billable.find((calendar) => calendar.id === focusCalendarId) ?? billable[0] ?? null;
   const [calendarId, setCalendarId] = useState(focused?.id ?? "");
   const [selectedId, setSelectedId] = useState<BillingPlanId>(
-    focused?.billingPlan ?? "seat14",
+    focused?.billingPlan ?? "seat4",
   );
   const [step, setStep] = useState<"pick" | "review" | "done">("pick");
   const [calendars, setCalendars] = useState(state.calendars);
@@ -104,7 +104,7 @@ export function BillingScreen({
 
   return (
     <main className="flex min-h-screen flex-col bg-white text-[#202124]">
-      <header className="mx-auto flex w-full max-w-5xl items-center px-5 pt-4">
+      <header className="mx-auto flex w-full max-w-6xl items-center px-5 pt-4">
         <WeCalMark
           href="/"
           subtitle="모임·그룹 특화 공유 캘린더"
@@ -113,7 +113,7 @@ export function BillingScreen({
         />
       </header>
 
-      <div className="mx-auto w-full max-w-5xl flex-1 px-5 pt-4 pb-16">
+      <div className="mx-auto w-full max-w-6xl flex-1 px-5 pt-4 pb-16">
         {step === "pick" ? (
           <PickStep
             calendars={billable.map(
@@ -132,7 +132,7 @@ export function BillingScreen({
 
       {step === "done" ? (
         <div className="border-t border-[#dadce0] px-5 py-4">
-          <div className="mx-auto flex max-w-5xl justify-end">
+              <div className="mx-auto flex max-w-6xl justify-end">
             <Link
               href="/"
               className="inline-flex h-12 items-center rounded-full bg-[#1a73e8] px-6 text-sm font-medium text-white"
@@ -143,7 +143,7 @@ export function BillingScreen({
         </div>
       ) : step === "review" ? (
         <div className="sticky bottom-0 border-t border-[#dadce0] bg-white px-5 py-4">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="truncate text-sm text-[#5f6368]">
                 {target?.name} · {selected.name}
@@ -189,11 +189,10 @@ function PickStep({
     <section>
       <CompareTable />
       <p className="mt-2 text-sm text-[#5f6368]">
-        투표 콕콕과 회비 콕콕은 인원이 적어도 이용권을 켜면 열립니다. 멤버는 내지 않고, 그
-        캘린더 방장만 켭니다.
+        4~13명 소모임은 월 2,900원입니다. 멤버는 내지 않고, 그 캘린더 방장만 켭니다.
       </p>
 
-      <div className="mt-5 grid gap-3 lg:grid-cols-3">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-2xl border border-[#dadce0] bg-white">
           <div className="p-3.5">
             <p className="text-[11px] font-medium text-[#137333]">기본</p>
@@ -234,12 +233,12 @@ function PickStep({
             key={plan.id}
             className={cn(
               "rounded-2xl border bg-white",
-              plan.id === "seat14" ? "border-[#1a73e8] ring-1 ring-[#1a73e8]" : "border-[#dadce0]",
+              plan.id === "seat4" ? "border-[#1a73e8] ring-1 ring-[#1a73e8]" : "border-[#dadce0]",
             )}
           >
             <div className="p-3.5">
-              {plan.id === "seat14" ? (
-                <p className="text-[11px] font-semibold text-[#1967d2]">가장 많이 고르는 이용권</p>
+              {plan.id === "seat4" ? (
+                <p className="text-[11px] font-semibold text-[#1967d2]">4~13명 소모임에 맞춤</p>
               ) : (
                 <p className="text-[11px] font-medium text-[#1967d2]">{plan.audience}</p>
               )}
@@ -268,8 +267,8 @@ function PickStep({
 
       <h2 className="mt-7 text-lg font-medium">내 캘린더에 적용</h2>
       <p className="mt-1 text-sm text-[#5f6368]">
-        13명까지는 일정·투표·회비를 봅니다. 인원이 적어도 방장 콕콕권을 켜면 투표·회비 콕콕이
-        열립니다. 14번째 초대부터는 이용권이 필요합니다.
+        13명까지는 일정·투표·회비를 봅니다. 4~13명 소모임은 소모임 콕콕권(2,900원)으로 콕콕을
+        엽니다. 14번째 초대부터는 방장 콕콕권이 필요합니다.
       </p>
       <div className="mt-3 space-y-2.5">
         {calendars.length === 0 ? (
@@ -350,10 +349,10 @@ function CalendarBillingCard({
         <>
           {!hasPaidBenefits(calendar) && !status.need ? (
             <p className="mt-2 text-xs text-[#5f6368]">
-              지금 {seats}명이어도 방장 콕콕권을 켜면 투표·회비 콕콕이 열립니다.
+              지금 {seats}명이면 소모임 콕콕권(2,900원)으로 투표·회비 콕콕을 열 수 있습니다.
             </p>
           ) : null}
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid grid-cols-3 gap-2">
             {BILLING_PLANS.map((plan) => (
               <button
                 key={plan.id}
@@ -399,8 +398,9 @@ function ReviewStep({
     <section>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name}은 「{calendar.name}」에만 적용됩니다. 지금 인원이 13명보다 적어도 투표 콕콕과
-        회비 콕콕이 바로 열립니다.
+        {plan.name}은 「{calendar.name}」에만 적용됩니다. 투표 콕콕과 회비 콕콕이 이 캘린더에서
+        열립니다.
+        {plan.id === "seat4" ? " 14명부터는 방장 콕콕권이 필요합니다." : ""}
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-[#dadce0] px-4 py-3">
@@ -410,7 +410,7 @@ function ReviewStep({
         <div className="rounded-2xl border border-[#1a73e8] px-4 py-3 ring-1 ring-[#1a73e8]">
           <p className="text-xs font-medium text-[#1967d2]">{plan.name}</p>
           <p className="mt-1 text-sm">
-            투표·회비 콕콕 · 인원과 상관없이 오픈 · {formatWon(plan.price)}
+            투표·회비 콕콕 · {plan.audience} · {formatWon(plan.price)}
           </p>
         </div>
       </div>
@@ -453,8 +453,8 @@ function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan })
         {calendar.name}에 {plan.name}을 적용했습니다
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        인원이 적어도 투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다.{" "}
-        {formatWon(plan.price)} / 월
+        투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다. {formatWon(plan.price)} / 월
+        {plan.id === "seat4" ? " · 14명부터는 방장 콕콕권" : ""}
       </p>
     </section>
   );
@@ -476,18 +476,19 @@ function LockedMark({ paidFeature }: { paidFeature: boolean }) {
 }
 
 function CompareTable() {
-  const headers = [FREE_PLAN.name, BILLING_PLANS[0].name, BILLING_PLANS[1].name];
+  const headers = [FREE_PLAN.name, ...BILLING_PLANS.map((plan) => plan.name)];
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-[#dadce0]">
+    <div className="w-full overflow-x-auto rounded-2xl border border-[#dadce0]">
       <h1 className="bg-[#e6f4ea] px-3 py-2 text-sm font-semibold text-[#137333]">
         장점 비교 · 무료에서 무엇이 늘어나는가
       </h1>
-      <table className="w-full table-fixed text-left text-sm">
+      <table className="w-full min-w-[40rem] table-fixed text-left text-sm">
         <colgroup>
-          <col className="w-[28%]" />
-          <col className="w-[24%]" />
-          <col className="w-[24%]" />
-          <col className="w-[24%]" />
+          <col className="w-[22%]" />
+          <col className="w-[19.5%]" />
+          <col className="w-[19.5%]" />
+          <col className="w-[19.5%]" />
+          <col className="w-[19.5%]" />
         </colgroup>
         <thead>
           <tr className="border-b border-[#dadce0] text-xs text-[#5f6368]">

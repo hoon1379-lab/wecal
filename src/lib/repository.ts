@@ -1,4 +1,4 @@
-import { billingGate, paidFeatureDenied } from "./billing-plans";
+import { billingGate, paidFeatureDenied, parseBillingPlan } from "./billing-plans";
 import { applyCalendarRoleChange } from "./member-roles";
 import { normalizeCalendarPrefs, parseCalendarPrefs } from "./calendar-prefs";
 import { isKakaoJsConfigured, isKakaoRestConfigured } from "./kakao-oauth";
@@ -181,10 +181,7 @@ export async function getAppState(): Promise<AppState> {
       kyeDay: row.kye_day ?? undefined,
       icalUrl: row.ical_url ?? undefined,
       shareDuesHistory: Boolean(row.share_dues_history),
-      billingPlan:
-        row.billing_plan === "seat14" || row.billing_plan === "seat100"
-          ? row.billing_plan
-          : null,
+      billingPlan: parseBillingPlan(row.billing_plan),
     };
   });
   const events: CalendarEvent[] = (eventsResult.data ?? []).map((row) => ({
@@ -284,11 +281,7 @@ export async function getAppState(): Promise<AppState> {
     })),
     settings: {
       showLunar: settingsResult.data?.show_lunar ?? true,
-      billingPlan:
-        settingsResult.data?.billing_plan === "seat14" ||
-        settingsResult.data?.billing_plan === "seat100"
-          ? settingsResult.data.billing_plan
-          : null,
+      billingPlan: parseBillingPlan(settingsResult.data?.billing_plan),
     },
     calendarPrefs: normalizeCalendarPrefs(
       calendars.map((calendar) => calendar.id),

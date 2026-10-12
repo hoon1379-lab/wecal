@@ -13,7 +13,7 @@ export type Role = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
 export type ReminderOffset = 10080 | 2880 | 1440 | 720 | 240 | 120 | 60 | 30 | 10;
 
 export type AuthProvider = "kakao" | "google" | "naver" | "apple";
-export type BillingPlanId = "seat14" | "seat100";
+export type BillingPlanId = "seat4" | "seat14" | "seat100";
 
 export interface Member {
   id: string;
