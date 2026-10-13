@@ -44,6 +44,7 @@ import {
 import { confirmedSeats } from "@/lib/events";
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
 import { memberRoleOn } from "@/lib/member-roles";
+import { formatBankLine } from "@/lib/split-bill";
 import {
   canEditCalendarEvents,
   canSeePhoneOnCalendar,
@@ -644,6 +645,7 @@ function CalendarMemberDetails({
             : "멤버 전화번호는 방장·부관리자만 봅니다."}
         </p>
       ) : null}
+      <BankAccountBox calendar={calendar} onState={onState} />
       <RoleAssignBox calendar={calendar} state={state} members={members} onState={onState} />
       {members.map((member) => {
         const mine = member.id === state.currentUserId;
@@ -708,6 +710,88 @@ function CalendarMemberDetails({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function BankAccountBox({
+  calendar,
+  onState,
+}: {
+  calendar: Calendar;
+  onState: (state: AppState) => void;
+}) {
+  const officer = isOfficerRole(calendar.role);
+  const [bankName, setBankName] = useState(calendar.bankName ?? "");
+  const [bankAccount, setBankAccount] = useState(calendar.bankAccount ?? "");
+  const [bankHolder, setBankHolder] = useState(calendar.bankHolder ?? "");
+  const [saving, setSaving] = useState(false);
+  const line = formatBankLine(calendar);
+
+  if (calendar.isIcal || calendar.type === "ICAL") return null;
+
+  async function save() {
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/v1/calendars/${calendar.id}/bank`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bankName, bankAccount, bankHolder }),
+      });
+      const result = (await response.json()) as { error?: string; state?: AppState };
+      if (!response.ok || result.error) {
+        toast.error(result.error ?? "입금 계좌를 저장하지 못했습니다.");
+        return;
+      }
+      if (result.state) onState(result.state);
+      toast.success("입금 계좌를 저장했습니다.");
+    } catch {
+      toast.error("네트워크 오류로 입금 계좌를 저장하지 못했습니다.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="rounded-lg border px-3 py-2">
+      <p className="text-xs font-semibold">입금 계좌</p>
+      <p className="mt-0.5 text-[11px] text-muted-foreground">
+        회식 엔빵 콕콕을 보낼 때 같이 알려 줍니다.
+      </p>
+      {officer ? (
+        <div className="mt-2 space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              value={bankName}
+              onChange={(event) => setBankName(event.target.value)}
+              placeholder="은행"
+              className="h-8 rounded-lg border border-input bg-white px-2 text-sm"
+            />
+            <input
+              value={bankHolder}
+              onChange={(event) => setBankHolder(event.target.value)}
+              placeholder="예금주"
+              className="h-8 rounded-lg border border-input bg-white px-2 text-sm"
+            />
+          </div>
+          <input
+            value={bankAccount}
+            onChange={(event) => setBankAccount(event.target.value)}
+            placeholder="계좌번호"
+            className="h-8 w-full rounded-lg border border-input bg-white px-2 text-sm"
+          />
+          <button
+            type="button"
+            disabled={saving}
+            className="h-8 rounded-lg bg-zinc-900 px-3 text-xs font-semibold text-white disabled:opacity-70"
+            onClick={() => void save()}
+          >
+            {saving ? "저장 중..." : "계좌 저장"}
+          </button>
+        </div>
+      ) : (
+        <p className="mt-1 text-sm">{line || "아직 저장된 입금 계좌가 없습니다."}</p>
+      )}
     </div>
   );
 }

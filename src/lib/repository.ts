@@ -8,7 +8,9 @@ import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
 import { sendPushToMembers } from "./push";
+import { formatBankLine, splitBill, splitPokeMessage } from "./split-bill";
 import {
+  canCreateCalendarEvents,
   canDeleteCalendarEvents,
   canEditCalendarEvents,
   coupleFullMessage,
@@ -199,6 +201,9 @@ export async function getAppState(): Promise<AppState> {
       icalUrl: row.ical_url ?? undefined,
       shareDuesHistory: Boolean(row.share_dues_history),
       shareMemberPhones: Boolean(row.share_member_phones),
+      bankName: row.bank_name ?? undefined,
+      bankAccount: row.bank_account ?? undefined,
+      bankHolder: row.bank_holder ?? undefined,
       billingPlan: parseBillingPlan(row.billing_plan),
       billingCardLabel: row.billing_card_label ?? undefined,
       billingNextChargeAt: row.billing_next_charge_at ?? undefined,
@@ -1070,6 +1075,130 @@ export async function setShareMemberPhonesApp(calendarId: string, share: boolean
     .eq("id", calendarId);
   assertNoError(error, "전화번호 공개 설정 저장 실패");
   return { ok: true as const, state: await getAppState() };
+}
+
+export async function setCalendarBankApp(
+  calendarId: string,
+  input: { bankName: string; bankAccount: string; bankHolder: string },
+) {
+  if (!isSupabaseConfigured()) return memory.setCalendarBank(calendarId, input);
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar || calendar.isIcal || calendar.type === "ICAL") {
+    return { error: "이 캘린더에는 입금 계좌를 넣을 수 없습니다", state };
+  }
+  if (!duesOfficer(calendar.role)) {
+    return { error: "방장과 부관리자만 입금 계좌를 저장할 수 있습니다", state };
+  }
+  const bankName = input.bankName.trim();
+  const bankAccount = input.bankAccount.trim();
+  const bankHolder = input.bankHolder.trim();
+  if (!bankName || !bankAccount || !bankHolder) {
+    return { error: "은행, 계좌번호, 예금주를 모두 넣어 주세요.", state };
+  }
+  const { error } = await getSupabase()
+    .from("calendars")
+    .update({
+      bank_name: bankName,
+      bank_account: bankAccount,
+      bank_holder: bankHolder,
+    })
+    .eq("id", calendarId);
+  assertNoError(error, "입금 계좌 저장 실패");
+  return { ok: true as const, state: await getAppState() };
+}
+
+export async function pokeSplitApp(input: {
+  eventId: string;
+  memberIds: string[];
+  total: number;
+  people: number;
+  bankName: string;
+  bankAccount: string;
+  bankHolder: string;
+  saveAccount?: boolean;
+}) {
+  if (!isSupabaseConfigured()) {
+    const result = memory.pokeSplit(input);
+    if (!("error" in result) && result.recipientIds.length > 0) {
+      const event = memory.getState().events.find((item) => item.id === input.eventId);
+      await deliverPokePush(
+        result.recipientIds,
+        "엔빵 콕콕",
+        result.message,
+        `/?calendar=${event?.calendarId ?? ""}`,
+      );
+    }
+    return { ...result, state: memory.getState() };
+  }
+
+  const state = await getAppState();
+  const event = state.events.find((item) => item.id === input.eventId);
+  if (!event) return { error: "일정을 찾을 수 없습니다", state };
+  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다", state };
+  if (!canCreateCalendarEvents(calendar)) {
+    return { error: "이 캘린더에서는 엔빵 콕콕을 보낼 수 없습니다.", state };
+  }
+  const uniqueIds = [...new Set(input.memberIds)].filter((id) => calendar.memberIds.includes(id));
+  if (uniqueIds.length === 0) {
+    return { error: "콕콕을 받을 멤버를 선택해 주세요.", state };
+  }
+  const people = Math.floor(input.people);
+  const total = Math.floor(input.total);
+  if (people < 1 || total < 1) {
+    return { error: "총 금액과 나눌 인원을 확인해 주세요.", state };
+  }
+  const bankName = input.bankName.trim();
+  const bankAccount = input.bankAccount.trim();
+  const bankHolder = input.bankHolder.trim();
+  if (!formatBankLine({ bankName, bankAccount, bankHolder })) {
+    return { error: "입금 계좌(은행·계좌번호·예금주)를 넣어 주세요.", state };
+  }
+  if (input.saveAccount && duesOfficer(calendar.role)) {
+    const saved = await setCalendarBankApp(calendar.id, { bankName, bankAccount, bankHolder });
+    if ("error" in saved && saved.error) return saved;
+  }
+  const { perPerson, remainder } = splitBill(total, people);
+  const sender = state.members.find((member) => member.id === state.currentUserId)?.name ?? "멤버";
+  const message = splitPokeMessage({
+    eventTitle: event.title,
+    senderName: sender,
+    total,
+    people,
+    perPerson,
+    remainder,
+    bankName,
+    bankAccount,
+    bankHolder,
+  });
+  const workspaceId = await getWorkspaceId();
+  const createdAt = new Date().toISOString();
+  const names = uniqueIds.map(
+    (id) => state.members.find((member) => member.id === id)?.name ?? id,
+  );
+  const { error } = await getSupabase().from("notifications").insert(
+    uniqueIds.map(() => ({
+      id: nid("ntf"),
+      workspace_id: workspaceId,
+      channel: "PUSH",
+      calendar_id: calendar.id,
+      created_at: createdAt,
+      title: "엔빵 콕콕",
+      message,
+    })),
+  );
+  assertNoError(error, "엔빵 콕콕 저장 실패");
+  await deliverPokePush(uniqueIds, "엔빵 콕콕", message, `/?calendar=${calendar.id}`);
+  return {
+    pokedCount: uniqueIds.length,
+    names,
+    perPerson,
+    remainder,
+    message,
+    recipientIds: uniqueIds,
+    state: await getAppState(),
+  };
 }
 
 export async function ensureInviteLinkApp(calendarId: string, origin: string) {

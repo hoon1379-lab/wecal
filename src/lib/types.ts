@@ -46,6 +46,9 @@ export interface Calendar {
   icalUrl?: string;
   shareDuesHistory?: boolean;
   shareMemberPhones?: boolean;
+  bankName?: string;
+  bankAccount?: string;
+  bankHolder?: string;
   memberRoles?: Record<string, Role>;
   billingPlan?: BillingPlanId | null;
   billingCardLabel?: string;

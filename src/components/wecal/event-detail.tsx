@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppPopup, AppPopupFooter } from "@/components/wecal/app-popup";
+import { SplitBillBox } from "@/components/wecal/split-bill";
 import { confirmedSeats, sameSlotSiblings, scopedSeriesEvents, seriesEvents } from "@/lib/events";
 import { ddayLabel, ddayTone, eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
@@ -326,6 +327,19 @@ export function EventDetail({
           ) : null}
           {reminders.length ? (
             <p className="text-[11px] text-blue-700">🔔 {reminders.join(" · ")}</p>
+          ) : null}
+
+          {!editing ? (
+            <SplitBillBox
+              key={event.id}
+              event={event}
+              calendar={calendar}
+              state={state}
+              onState={onState}
+              onBusy={(busy) => {
+                keepOpen.current = busy;
+              }}
+            />
           ) : null}
 
           {canEdit && !editing ? (

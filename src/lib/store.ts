@@ -3,11 +3,14 @@ import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-rec
 import { applyCalendarRoleChange } from "./member-roles";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
+import { formatBankLine, splitBill, splitPokeMessage } from "./split-bill";
 import {
+  canCreateCalendarEvents,
   canDeleteCalendarEvents,
   canEditCalendarEvents,
   coupleFullMessage,
   eventEditDeniedMessage,
+  isOfficerRole,
   visibleMemberPhone,
   type AppState,
   type AttendanceStatus,
@@ -77,6 +80,9 @@ function seed(): AppState {
       isIcal: false,
       memberIds: [ME, "user_hong", "user_kim", "user_lee", "user_park", "user_choi"],
       duesAmount: 10000,
+      bankName: "카카오뱅크",
+      bankAccount: "3333-01-1234567",
+      bankHolder: "김뉴비",
     },
     {
       id: "cal_small_board_01",
@@ -87,6 +93,9 @@ function seed(): AppState {
       canWrite: true,
       isIcal: false,
       memberIds: [ME, "user_hong", "user_kim", "user_lee"],
+      bankName: "카카오뱅크",
+      bankAccount: "3333-01-1234567",
+      bankHolder: "김뉴비",
     },
     {
       id: "cal_work_team_01",
@@ -992,6 +1001,107 @@ export function setShareMemberPhones(calendarId: string, share: boolean) {
     ),
   };
   return { ok: true as const, state: getState() };
+}
+
+export function setCalendarBank(
+  calendarId: string,
+  input: { bankName: string; bankAccount: string; bankHolder: string },
+) {
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
+  if (!calendar || calendar.isIcal || calendar.type === "ICAL") {
+    return { error: "이 캘린더에는 입금 계좌를 넣을 수 없습니다" };
+  }
+  if (!isOfficerRole(calendar.role)) {
+    return { error: "방장과 부관리자만 입금 계좌를 저장할 수 있습니다" };
+  }
+  const bankName = input.bankName.trim();
+  const bankAccount = input.bankAccount.trim();
+  const bankHolder = input.bankHolder.trim();
+  if (!bankName || !bankAccount || !bankHolder) {
+    return { error: "은행, 계좌번호, 예금주를 모두 넣어 주세요." };
+  }
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) =>
+      item.id === calendarId ? { ...item, bankName, bankAccount, bankHolder } : item,
+    ),
+  };
+  return { ok: true as const, state: getState() };
+}
+
+export function pokeSplit(input: {
+  eventId: string;
+  memberIds: string[];
+  total: number;
+  people: number;
+  bankName: string;
+  bankAccount: string;
+  bankHolder: string;
+  saveAccount?: boolean;
+}) {
+  const event = box.current.events.find((item) => item.id === input.eventId);
+  if (!event) return { error: "일정을 찾을 수 없습니다" };
+  const calendar = box.current.calendars.find((item) => item.id === event.calendarId);
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다" };
+  if (!canCreateCalendarEvents(calendar)) {
+    return { error: "이 캘린더에서는 엔빵 콕콕을 보낼 수 없습니다." };
+  }
+  const uniqueIds = [...new Set(input.memberIds)].filter((id) => calendar.memberIds.includes(id));
+  if (uniqueIds.length === 0) {
+    return { error: "콕콕을 받을 멤버를 선택해 주세요." };
+  }
+  const people = Math.floor(input.people);
+  const total = Math.floor(input.total);
+  if (people < 1 || total < 1) {
+    return { error: "총 금액과 나눌 인원을 확인해 주세요." };
+  }
+  const bankName = input.bankName.trim();
+  const bankAccount = input.bankAccount.trim();
+  const bankHolder = input.bankHolder.trim();
+  if (!formatBankLine({ bankName, bankAccount, bankHolder })) {
+    return { error: "입금 계좌(은행·계좌번호·예금주)를 넣어 주세요." };
+  }
+  if (input.saveAccount && isOfficerRole(calendar.role)) {
+    const saved = setCalendarBank(calendar.id, { bankName, bankAccount, bankHolder });
+    if ("error" in saved && saved.error) return saved;
+  }
+  const { perPerson, remainder } = splitBill(total, people);
+  const sender =
+    box.current.members.find((member) => member.id === box.current.currentUserId)?.name ?? "멤버";
+  const createdAt = new Date().toISOString();
+  const message = splitPokeMessage({
+    eventTitle: event.title,
+    senderName: sender,
+    total,
+    people,
+    perPerson,
+    remainder,
+    bankName,
+    bankAccount,
+    bankHolder,
+  });
+  const notifications = uniqueIds.map(() => ({
+    id: nid("ntf"),
+    channel: "PUSH" as const,
+    calendarId: calendar.id,
+    createdAt,
+    title: "엔빵 콕콕",
+    message,
+  }));
+  box.current = {
+    ...box.current,
+    notifications: [...notifications, ...box.current.notifications],
+  };
+  return {
+    pokedCount: uniqueIds.length,
+    names: uniqueIds.map(
+      (id) => box.current.members.find((member) => member.id === id)?.name ?? id,
+    ),
+    perPerson,
+    remainder,
+    message,
+    recipientIds: uniqueIds,
+  };
 }
 
 export function findAccountByToken(token: string) {
