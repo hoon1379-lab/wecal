@@ -168,6 +168,6 @@ export async function flushDueReminderPushes() {
   try {
     await fetch("/api/v1/reminders/dispatch", { method: "POST" });
   } catch {
-    // 화면 알림은 남기고 서버 푸시 실패는 무시한다.
+    // 서버 푸시 실패는 무시하고, 매분 발송이 다시 보냅니다.
   }
 }

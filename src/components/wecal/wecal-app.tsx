@@ -28,11 +28,10 @@ import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
 import { WriteLockBanner } from "./paid-gate";
-import { ReminderAlert } from "./reminder-alert";
 import { PushEnableBanner } from "./push-enable-banner";
 import { useSharedCalendar } from "./use-shared-calendar";
 import { WeCalMark } from "./wecal-mark";
-import { flushDueReminderPushes, showDeviceNotification } from "@/lib/web-push-client";
+import { flushDueReminderPushes } from "@/lib/web-push-client";
 import {
   dueReminderAlerts,
   dueTrialBillingAlerts,
@@ -346,17 +345,14 @@ export function WecalApp({
   useEffect(() => {
     const alert = reminderAlertRef.current;
     if (!alert || !reminderNotifyKey) return;
-    const body = [alert.calendarName, alert.when, alert.offsetLabels.join(" · ")]
-      .filter(Boolean)
-      .join(" · ");
-    void showDeviceNotification({
-      title: alert.kind === "billing" ? alert.title : `사전 알림 · ${alert.title}`,
-      body,
-      url: alert.href ?? `/app?calendar=${encodeURIComponent(alert.calendarId)}`,
-      tag: `wecal:${reminderNotifyKey}`,
-    });
     void flushDueReminderPushes();
-  }, [reminderNotifyKey]);
+    setAckedReminders((current) => {
+      const next = new Set(current);
+      for (const key of alert.reminderKeys) next.add(key);
+      saveReminderAcks(state.currentUserId, next);
+      return next;
+    });
+  }, [reminderNotifyKey, state.currentUserId]);
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
@@ -846,18 +842,6 @@ export function WecalApp({
         </div>
       </div>
 
-      {reminderAlert ? (
-        <ReminderAlert
-          alert={reminderAlert}
-          remaining={reminderQueue.length}
-          onConfirm={() => {
-            const next = new Set(ackedReminders);
-            for (const key of reminderAlert.reminderKeys) next.add(key);
-            setAckedReminders(next);
-            saveReminderAcks(state.currentUserId, next);
-          }}
-        />
-      ) : null}
       <InviteDialog
         open={inviteOpen}
         calendars={inviteTargets}
