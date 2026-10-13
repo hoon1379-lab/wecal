@@ -26,7 +26,8 @@ export function PaidGate({
         {title}
       </p>
       <p className={cn("mt-1 leading-5", compact ? "text-[11px]" : "text-xs")}>
-        13명까지는 무료로 일정·투표·회비를 봅니다. 카톡 콕콕은 원할 때 이용권을 켜면 열립니다.
+        13명까지는 무료로 일정·투표·회비를 봅니다. 카톡 콕콕은 10일 무료 체험으로 먼저 켤 수
+        있습니다.
       </p>
       <Link
         href={href}

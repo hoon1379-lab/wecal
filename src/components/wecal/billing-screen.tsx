@@ -18,6 +18,12 @@ import {
   isBillableCalendar,
   type BillingPlan,
 } from "@/lib/billing-plans";
+import {
+  BILLING_TRIAL_DAYS,
+  isBillingTrial,
+  REFUND_NOTICE,
+  trialElapsedDay,
+} from "@/lib/billing-trial";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import { formatKstLong } from "@/lib/format";
 import {
@@ -40,10 +46,12 @@ export function BillingScreen({
   state,
   focusCalendarId,
   paid,
+  trial,
 }: {
   state: AppState;
   focusCalendarId?: string;
   paid?: boolean;
+  trial?: boolean;
 }) {
   const router = useRouter();
   const billable = useMemo(
@@ -57,7 +65,7 @@ export function BillingScreen({
   const [selectedId, setSelectedId] = useState<BillingPlanId>(
     focused?.billingPlan ?? "seat4",
   );
-  const [step, setStep] = useState<"pick" | "review" | "done">(paid ? "done" : "pick");
+  const [step, setStep] = useState<"pick" | "review" | "done">(paid || trial ? "done" : "pick");
   const [calendars, setCalendars] = useState(state.calendars);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -89,7 +97,7 @@ export function BillingScreen({
     });
     const json = (await response.json()) as {
       error?: string;
-      mode?: "card" | "charged" | "already";
+      mode?: "card" | "charged" | "already" | "trial";
       state?: AppState;
       clientKey?: string;
       customerKey?: string;
@@ -105,7 +113,7 @@ export function BillingScreen({
       return;
     }
     if (json.state) setCalendars(json.state.calendars);
-    if (json.mode === "charged" || json.mode === "already") {
+    if (json.mode === "charged" || json.mode === "already" || json.mode === "trial") {
       setSaving(false);
       setStep("done");
       router.refresh();
@@ -137,9 +145,16 @@ export function BillingScreen({
           />
         ) : null}
         {step === "review" && target ? (
-          <ReviewStep calendar={target} plan={selected} error={error} />
+          <ReviewStep
+            calendar={target}
+            plan={selected}
+            error={error}
+            trialFlow={!target.billingLastChargedAt}
+          />
         ) : null}
-        {step === "done" && target ? <DoneStep calendar={target} plan={selected} /> : null}
+        {step === "done" && target ? (
+          <DoneStep calendar={target} plan={selected} startedTrial={trial || isBillingTrial(target)} />
+        ) : null}
       </div>
 
       {step === "done" ? (
@@ -160,7 +175,11 @@ export function BillingScreen({
               <p className="truncate text-sm text-[#5f6368]">
                 {target?.name} · {selected.name}
               </p>
-              <p className="text-lg">{formatWon(selected.price)} / 월</p>
+              <p className="text-lg">
+                {target && !target.billingLastChargedAt
+                  ? `지금은 0원 · 11일차 ${formatWon(selected.price)}`
+                  : `${formatWon(selected.price)} / 월`}
+              </p>
               {error ? <p className="mt-1 text-sm text-[#d93025]">{error}</p> : null}
             </div>
             <div className="flex shrink-0 gap-2">
@@ -177,7 +196,11 @@ export function BillingScreen({
                 disabled={saving || !target || !canManageCalendarBilling(target)}
                 onClick={() => void confirm()}
               >
-                {saving ? "카드 등록창 여는 중..." : `${formatWon(selected.price)} 결제하기`}
+                {saving
+                  ? "카드 등록창 여는 중..."
+                  : target && hasPaidBenefits(target) && !isBillingTrial(target)
+                    ? `${formatWon(selected.price)} 결제하기`
+                    : "카드 등록하고 10일 무료 체험"}
               </button>
             </div>
           </div>
@@ -200,9 +223,11 @@ function PickStep({
 }) {
   return (
     <section>
+      <TrialEventBanner />
       <CompareTable />
       <p className="mt-2 text-center text-sm text-[#5f6368]">
-        13명까지는 무료입니다. 카톡 콕콕이 필요하면 원할 때 이용권을 켭니다. 멤버는 내지 않습니다.
+        13명까지는 무료입니다. 카톡 콕콕이 필요하면 10일 무료 체험으로 먼저 켭니다. 멤버는 내지
+        않습니다.
       </p>
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -337,18 +362,22 @@ function CalendarBillingCard({
         <span
           className={cn(
             "max-w-[11rem] shrink-0 rounded-full px-2.5 py-1 text-center text-xs leading-snug font-medium",
-            hasPaidBenefits(calendar)
-              ? "bg-[#e8f0fe] text-[#1967d2]"
-              : status.need
-                ? "bg-[#fce8e6] text-[#c5221f]"
-                : "bg-[#e6f4ea] text-[#137333]",
+            isBillingTrial(calendar)
+              ? "bg-[#fff3e0] text-[#b06000]"
+              : hasPaidBenefits(calendar)
+                ? "bg-[#e8f0fe] text-[#1967d2]"
+                : status.need
+                  ? "bg-[#fce8e6] text-[#c5221f]"
+                  : "bg-[#e6f4ea] text-[#137333]",
           )}
         >
-          {hasPaidBenefits(calendar)
-            ? `${current?.name} 이용 중`
-            : status.need
-              ? `${need?.name} 필요`
-              : "무료"}
+          {isBillingTrial(calendar)
+            ? `${current?.name} 체험 ${trialElapsedDay(calendar.billingTrialStartedAt ?? "")}일차`
+            : hasPaidBenefits(calendar)
+              ? `${current?.name} 이용 중`
+              : status.need
+                ? `${need?.name} 필요`
+                : "무료"}
         </span>
       </div>
       {officer ? (
@@ -390,17 +419,22 @@ function ReviewStep({
   calendar,
   plan,
   error,
+  trialFlow,
 }: {
   calendar: Calendar;
   plan: BillingPlan;
   error: string;
+  trialFlow: boolean;
 }) {
   return (
     <section>
-      <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인</h1>
+      <h1 className="text-[32px] leading-tight font-normal tracking-tight">
+        {trialFlow ? "10일 무료 체험" : "결제 확인"}
+      </h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {plan.name}은 「{calendar.name}」에만 적용됩니다. 투표 콕콕과 회비 콕콕이 이 캘린더에서
-        열립니다.
+        {trialFlow
+          ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 등록 카드로 ${formatWon(plan.price)}이 결제됩니다.`
+          : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 등록 카드로 ${formatWon(plan.price)}이 결제됩니다.`}
         {plan.id === "seat4" ? " 14명부터는 방장 콕콕권이 필요합니다." : ""}
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -420,10 +454,28 @@ function ReviewStep({
         <Row label="내 권한" value={ROLE_LABEL[calendar.role]} />
         <Row label="이용권" value={plan.name} />
         <Row label="대상" value={plan.audience} />
-        <Row label="결제 주기" value="매월" />
-        <Row label="다음 결제일" value={nextChargeLabel(calendar.billingNextChargeAt)} />
-        <Row label="금액" value={`${formatWon(plan.price)} / 월`} />
+        {trialFlow ? (
+          <>
+            <Row label="체험" value={`${BILLING_TRIAL_DAYS}일 무료`} />
+            <Row
+              label="첫 결제일"
+              value={
+                calendar.billingNextChargeAt
+                  ? formatKstLong(calendar.billingNextChargeAt)
+                  : "카드 등록일로부터 10일 뒤 (11일차)"
+              }
+            />
+            <Row label="금액" value={`지금은 0원 · 11일차부터 ${formatWon(plan.price)} / 월`} />
+          </>
+        ) : (
+          <>
+            <Row label="결제 주기" value="매월" />
+            <Row label="다음 결제일" value={nextChargeLabel(calendar.billingNextChargeAt)} />
+            <Row label="금액" value={`${formatWon(plan.price)} / 월`} />
+          </>
+        )}
       </dl>
+      <RefundNote />
       <div className="mt-8 rounded-2xl bg-[#e6f4ea] p-4">
         <p className="flex items-center gap-1 text-sm font-semibold text-[#188038]">
           <Sparkles className="size-4" />
@@ -439,25 +491,36 @@ function ReviewStep({
         </ul>
       </div>
       <p className="mt-8 text-xs leading-5 text-[#5f6368]">
-        결제하기를 누르면 토스페이먼츠 카드 등록창이 열립니다. 카드번호·유효기간·주민등록번호 앞
-        7자리를 넣고 다음을 누르면 됩니다. 테스트에서는 문자 본인인증 창이 안 뜨는 경우가 많고,
-        뜨면 인증번호는 000000입니다. 카드를 한 번 등록하면 이번 달 이용권이 바로 청구되고, 다음
-        달부터는 같은 카드로 자동 청구됩니다. 테스트 키에서는 실제 돈이 빠지지 않으며, 카드번호는
-        앞 6자리만 맞으면 됩니다.
+        {trialFlow
+          ? "카드를 등록하면 토스페이먼츠 카드 등록창이 열립니다. 지금은 돈이 빠지지 않습니다. 9일차에 「유료화 2일 전입니다」, 10일차에 「하루 전입니다」 사전 알림을 보내고, 11일차에 등록 카드로 결제합니다. 테스트 키에서는 실제 돈이 빠지지 않으며, 카드번호는 앞 6자리만 맞으면 됩니다."
+          : "결제하기를 누르면 등록된 카드로 이번 달 이용권이 청구됩니다. 결제 후 해당 월은 환불이 불가능합니다."}
       </p>
       {error ? <p className="mt-3 text-sm text-[#d93025]">{error}</p> : null}
     </section>
   );
 }
 
-function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan }) {
+function DoneStep({
+  calendar,
+  plan,
+  startedTrial,
+}: {
+  calendar: Calendar;
+  plan: BillingPlan;
+  startedTrial?: boolean;
+}) {
+  const trial = startedTrial || isBillingTrial(calendar);
   return (
     <section className="pt-4">
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">
-        {calendar.name}에 {plan.name}을 적용했습니다
+        {trial
+          ? `${calendar.name} 10일 무료 체험이 시작됐습니다`
+          : `${calendar.name}에 ${plan.name}을 적용했습니다`}
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다. {formatWon(plan.price)} / 월
+        {trial
+          ? `투표 콕콕과 회비 콕콕을 지금 바로 쓸 수 있습니다. 9일차·10일차에 사전 알림을 보내고, 11일차에 ${formatWon(plan.price)}이 결제됩니다.`
+          : `투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다. ${formatWon(plan.price)} / 월`}
         {plan.id === "seat4" ? " · 14명부터는 방장 콕콕권" : ""}
       </p>
       {calendar.billingCardLabel ? (
@@ -465,10 +528,36 @@ function DoneStep({ calendar, plan }: { calendar: Calendar; plan: BillingPlan })
       ) : null}
       {calendar.billingNextChargeAt ? (
         <p className="mt-1 text-sm text-[#5f6368]">
-          다음 결제일 {formatKstLong(calendar.billingNextChargeAt)}
+          {trial ? "결제 예정일" : "다음 결제일"} {formatKstLong(calendar.billingNextChargeAt)}
         </p>
       ) : null}
+      <div className="mt-6">
+        <RefundNote />
+      </div>
     </section>
+  );
+}
+
+function TrialEventBanner() {
+  return (
+    <div className="mb-5 rounded-2xl border border-[#1a73e8] bg-[#e8f0fe] px-4 py-4">
+      <p className="text-xs font-semibold tracking-wide text-[#1967d2]">이벤트</p>
+      <h2 className="mt-1 text-xl font-medium">10일간 무료 체험</h2>
+      <p className="mt-2 text-sm leading-6 text-[#3c4043]">
+        카드를 미리 등록하면 {BILLING_TRIAL_DAYS}일 동안 이용권을 무료로 씁니다. 11일차에 등록
+        카드로 결제가 진행됩니다. 9일차에 「유료화 2일 전입니다」, 10일차에 「하루 전입니다」
+        알림을 보냅니다.
+      </p>
+      <p className="mt-2 text-sm font-medium text-[#c5221f]">{REFUND_NOTICE}</p>
+    </div>
+  );
+}
+
+function RefundNote() {
+  return (
+    <div className="rounded-2xl border border-[#fce8e6] bg-[#fce8e6] px-4 py-3 text-sm leading-6 text-[#c5221f]">
+      {REFUND_NOTICE}
+    </div>
   );
 }
 

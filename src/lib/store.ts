@@ -496,7 +496,8 @@ function withPublicBilling(calendars: Calendar[]): Calendar[] {
       billingPlan: secret.plan,
       billingCardLabel: secret.cardLabel,
       billingNextChargeAt: secret.nextChargeAt,
-      billingLastChargedAt: secret.lastChargedAt,
+      billingLastChargedAt: secret.lastChargedAt || undefined,
+      billingTrialStartedAt: secret.trialStartedAt || undefined,
     };
   });
 }
@@ -879,7 +880,8 @@ export function activateCalendarSubscription(secret: CalendarBillingSecret) {
             billingPlan: secret.plan,
             billingCardLabel: secret.cardLabel,
             billingNextChargeAt: secret.nextChargeAt,
-            billingLastChargedAt: secret.lastChargedAt,
+            billingLastChargedAt: secret.lastChargedAt || undefined,
+            billingTrialStartedAt: secret.trialStartedAt || undefined,
           }
         : item,
     ),
@@ -888,6 +890,25 @@ export function activateCalendarSubscription(secret: CalendarBillingSecret) {
 
 export function listDueBillingSecrets(nowIso = new Date().toISOString()) {
   return Object.values(billingBox.secrets).filter((item) => item.nextChargeAt <= nowIso);
+}
+
+export function listTrialBillingSecrets() {
+  return Object.values(billingBox.secrets).filter(
+    (item) => item.trialStartedAt && !item.lastChargedAt,
+  );
+}
+
+export function billingNoticeMemberIds(calendarId: string, payerId = "") {
+  const ids = new Set<string>();
+  if (payerId) ids.add(payerId);
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return [...ids];
+  for (const memberId of calendar.memberIds) {
+    const role = calendar.memberRoles?.[memberId];
+    if (role === "OWNER" || role === "ADMIN") ids.add(memberId);
+  }
+  if (isOfficerRole(calendar.role)) ids.add(box.current.currentUserId);
+  return [...ids];
 }
 
 const inviteTokens = new Map<string, string>();

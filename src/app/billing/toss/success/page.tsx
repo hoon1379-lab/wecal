@@ -22,13 +22,17 @@ function Confirming() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ authKey, customerKey }),
       });
-      const json = (await response.json()) as { error?: string; calendarId?: string };
+      const json = (await response.json()) as {
+        error?: string;
+        calendarId?: string;
+        trial?: boolean;
+      };
       if (!response.ok) {
-        setError(json.error ?? "결제를 완료하지 못했습니다.");
+        setError(json.error ?? "카드 등록을 완료하지 못했습니다.");
         return;
       }
       const calendar = json.calendarId ? `calendar=${encodeURIComponent(json.calendarId)}&` : "";
-      router.replace(`/billing?${calendar}paid=1`);
+      router.replace(`/billing?${calendar}${json.trial ? "trial=1" : "paid=1"}`);
     })();
   }, [params, router]);
 
@@ -48,9 +52,9 @@ function Confirming() {
 
   return (
     <>
-      <h1 className="text-[32px] leading-tight font-normal tracking-tight">결제 확인 중</h1>
+      <h1 className="text-[32px] leading-tight font-normal tracking-tight">카드 등록 확인 중</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        카드를 등록하고 이번 달 이용권을 청구하고 있습니다. 창을 닫지 마세요.
+        카드를 등록하고 10일 무료 체험을 시작합니다. 지금은 결제되지 않습니다. 창을 닫지 마세요.
       </p>
     </>
   );

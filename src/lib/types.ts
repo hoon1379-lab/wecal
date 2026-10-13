@@ -54,6 +54,7 @@ export interface Calendar {
   billingCardLabel?: string;
   billingNextChargeAt?: string;
   billingLastChargedAt?: string;
+  billingTrialStartedAt?: string;
 }
 
 export type SeriesScope = "this" | "future" | "all";

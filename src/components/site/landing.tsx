@@ -67,7 +67,7 @@ const FAQS = [
   },
   {
     q: "결제는 어떻게 이루어지나요?",
-    a: `${SITE.paymentProvider} 자동결제(빌링)입니다. 카드를 한 번 등록하면 이번 달 이용권을 바로 청구하고, 다음 달부터 매월 자동 청구합니다. 테스트 키로 연습한 뒤 라이브 키로 바꾸면 실제 결제가 됩니다.`,
+    a: `${SITE.paymentProvider} 자동결제(빌링)입니다. 카드를 미리 등록하면 10일 무료 체험이 시작되고, 9일차·10일차에 사전 알림을 보낸 뒤 11일차에 결제됩니다. 결제 후 해당 월은 환불이 불가능합니다. 다음 달부터 같은 카드로 자동 청구됩니다.`,
   },
   {
     q: "토스페이먼츠 라이브 전환에 이 페이지가 필요한가요?",
@@ -192,6 +192,8 @@ export function LandingPage() {
           <h2 className="text-3xl font-black tracking-tight">이용권</h2>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-600">
             캘린더마다 따로 고릅니다. 운영진만 결제하고, 결제는 {SITE.paymentProvider} 자동결제입니다.
+            카드를 등록하면 10일 무료 체험 뒤 11일차에 결제되며, 결제 후 해당 월은 환불이
+            불가능합니다.
           </p>
           <div className="mt-10 grid gap-4 lg:grid-cols-4">
             <article className="rounded-2xl border bg-white p-5 shadow-sm">
@@ -214,11 +216,16 @@ export function LandingPage() {
                     highlight ? "border-[#1677FF] bg-[#F3F8FF] ring-2 ring-[#1677FF]/20" : "bg-white"
                   }`}
                 >
-                  {highlight ? (
-                    <p className="mb-2 inline-flex rounded-full bg-[#1677FF] px-2 py-0.5 text-[11px] font-semibold text-white">
-                      14명부터
+                  <div className="mb-2 flex flex-wrap gap-1">
+                    <p className="inline-flex rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[11px] font-semibold text-[#1677FF]">
+                      10일 무료 체험
                     </p>
-                  ) : null}
+                    {highlight ? (
+                      <p className="inline-flex rounded-full bg-[#1677FF] px-2 py-0.5 text-[11px] font-semibold text-white">
+                        14명부터
+                      </p>
+                    ) : null}
+                  </div>
                   <p className="text-sm font-semibold text-zinc-500">{plan.audience}</p>
                   <h3 className="mt-1 text-xl font-black">{plan.name}</h3>
                   <PlanPrice amount={plan.price} />

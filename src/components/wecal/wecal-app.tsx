@@ -32,6 +32,7 @@ import { useSharedCalendar } from "./use-shared-calendar";
 import { WeCalMark } from "./wecal-mark";
 import {
   dueReminderAlerts,
+  dueTrialBillingAlerts,
   loadReminderAcks,
   saveReminderAcks,
 } from "@/lib/reminder-alerts";
@@ -96,7 +97,10 @@ export function WecalApp({
   const [ackedReminders, setAckedReminders] = useState<Set<string>>(new Set());
   const [acksReady, setAcksReady] = useState(false);
   const reminderQueue = acksReady
-    ? dueReminderAlerts(state, nowMs, ackedReminders)
+    ? [
+        ...dueTrialBillingAlerts(state, nowMs, ackedReminders),
+        ...dueReminderAlerts(state, nowMs, ackedReminders),
+      ]
     : [];
   const reminderAlert = reminderQueue[0] ?? null;
 

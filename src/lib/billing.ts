@@ -4,7 +4,9 @@ import {
   isBillableCalendar,
 } from "./billing-plans";
 import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-records";
+import { dueTrialNoticeKinds, isBillingTrial, trialChargeAt, TRIAL_NOTICES } from "./billing-trial";
 import { nid } from "./events";
+import { sendPushToMembers } from "./push";
 import { getAppState } from "./repository";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
@@ -18,7 +20,7 @@ import {
   makeOrderId,
   tossClientKey,
 } from "./toss";
-import type { BillingPlanId } from "./types";
+import { isOfficerRole, type BillingPlanId } from "./types";
 
 export async function selectCalendarBillingPlan(calendarId: string, planId: string) {
   const plan = billingPlanById(planId);
@@ -66,12 +68,16 @@ async function loadSecret(calendarId: string) {
   const { data, error } = await getSupabase()
     .from("calendars")
     .select(
-      "id,billing_plan,toss_customer_key,toss_billing_key,billing_card_label,billing_next_charge_at,billing_last_charged_at,billing_last_payment_key,billing_payer_id",
+      "id,billing_plan,toss_customer_key,toss_billing_key,billing_card_label,billing_next_charge_at,billing_last_charged_at,billing_last_payment_key,billing_payer_id,billing_trial_started_at,billing_trial_notice_2d_at,billing_trial_notice_1d_at",
     )
     .eq("id", calendarId)
     .maybeSingle();
   if (error) throw new Error(`이용권 조회 실패: ${error.message}`);
   if (!data?.toss_billing_key || !data.toss_customer_key || !data.billing_plan) return null;
+  return rowToSecret(data as Record<string, unknown>);
+}
+
+function rowToSecret(data: Record<string, unknown>): CalendarBillingSecret {
   return {
     calendarId: data.id as string,
     plan: data.billing_plan as BillingPlanId,
@@ -79,10 +85,13 @@ async function loadSecret(calendarId: string) {
     billingKey: data.toss_billing_key as string,
     cardLabel: (data.billing_card_label as string) ?? "등록 카드",
     nextChargeAt: (data.billing_next_charge_at as string) ?? new Date().toISOString(),
-    lastChargedAt: (data.billing_last_charged_at as string) ?? new Date().toISOString(),
+    lastChargedAt: (data.billing_last_charged_at as string) ?? "",
     lastPaymentKey: (data.billing_last_payment_key as string) ?? "",
     payerId: (data.billing_payer_id as string) ?? "",
-  } satisfies CalendarBillingSecret;
+    trialStartedAt: (data.billing_trial_started_at as string) ?? undefined,
+    trialNotice2dAt: (data.billing_trial_notice_2d_at as string) ?? undefined,
+    trialNotice1dAt: (data.billing_trial_notice_1d_at as string) ?? undefined,
+  };
 }
 
 async function saveCheckout(record: BillingCheckoutRecord) {
@@ -141,14 +150,17 @@ async function saveSecret(secret: CalendarBillingSecret) {
     .from("calendars")
     .update({
       billing_plan: secret.plan,
-      billing_selected_at: secret.lastChargedAt,
+      billing_selected_at: secret.lastChargedAt || secret.trialStartedAt || new Date().toISOString(),
       toss_customer_key: secret.customerKey,
       toss_billing_key: secret.billingKey,
       billing_card_label: secret.cardLabel,
       billing_next_charge_at: secret.nextChargeAt,
-      billing_last_charged_at: secret.lastChargedAt,
-      billing_last_payment_key: secret.lastPaymentKey,
+      billing_last_charged_at: secret.lastChargedAt || null,
+      billing_last_payment_key: secret.lastPaymentKey || null,
       billing_payer_id: secret.payerId,
+      billing_trial_started_at: secret.trialStartedAt || null,
+      billing_trial_notice_2d_at: secret.trialNotice2dAt || null,
+      billing_trial_notice_1d_at: secret.trialNotice1dAt || null,
     })
     .eq("id", secret.calendarId);
   if (error) throw new Error(`이용권 결제 저장 실패: ${error.message}`);
@@ -179,7 +191,7 @@ async function saveCharge(input: {
 
 async function chargeAndActivate(input: {
   secret: Omit<CalendarBillingSecret, "lastChargedAt" | "lastPaymentKey" | "nextChargeAt"> &
-    Partial<Pick<CalendarBillingSecret, "nextChargeAt">>;
+    Partial<Pick<CalendarBillingSecret, "nextChargeAt" | "lastChargedAt">>;
   amount: number;
   orderName: string;
   customerName: string;
@@ -205,6 +217,7 @@ async function chargeAndActivate(input: {
     return { error: charged.error };
   }
   const now = new Date().toISOString();
+  const wasTrial = !input.secret.lastChargedAt && Boolean(input.secret.trialStartedAt);
   const secret: CalendarBillingSecret = {
     ...input.secret,
     lastChargedAt: now,
@@ -221,6 +234,18 @@ async function chargeAndActivate(input: {
     paymentKey: charged.data.paymentKey,
     status: "paid",
   });
+  if (wasTrial) {
+    const recipients = await trialNoticeRecipients(secret.calendarId, secret.payerId);
+    try {
+      await sendPushToMembers(recipients, {
+        title: "이용권이 결제되었습니다",
+        body: "결제 후에는 해당 월 이용권은 환불이 불가능합니다. 다음 달부터 같은 카드로 자동 청구됩니다.",
+        url: `/billing?calendar=${encodeURIComponent(secret.calendarId)}&paid=1`,
+      });
+    } catch {
+      // 결제 저장은 남기고 안내 푸시 실패는 무시한다.
+    }
+  }
   return { secret };
 }
 
@@ -248,10 +273,23 @@ export async function startBillingCheckout(input: {
   const existing = await loadSecret(calendar.id);
   if (existing?.billingKey && existing.plan === plan.id) {
     return {
-      mode: "already" as const,
+      mode: existing.lastChargedAt ? ("already" as const) : ("trial" as const),
       calendarId: calendar.id,
       plan: plan.id,
       state,
+    };
+  }
+  if (existing?.billingKey && !existing.lastChargedAt) {
+    await saveSecret({
+      ...existing,
+      plan: plan.id,
+      payerId: state.currentUserId,
+    });
+    return {
+      mode: "trial" as const,
+      calendarId: calendar.id,
+      plan: plan.id,
+      state: await getAppState(),
     };
   }
   if (existing?.billingKey) {
@@ -329,11 +367,14 @@ export async function confirmBillingAuth(input: { authKey: string; customerKey: 
   }
   const remembered = !isSupabaseConfigured() ? memory.peekAuthKey(input.authKey) : null;
   if (remembered) {
+    const state = await getAppState();
+    const calendar = state.calendars.find((item) => item.id === remembered.calendarId);
     return {
       ok: true as const,
+      trial: calendar ? isBillingTrial(calendar) : true,
       calendarId: remembered.calendarId,
       plan: remembered.plan,
-      state: await getAppState(),
+      state,
     };
   }
   const checkout = await loadCheckout(input.customerKey);
@@ -341,11 +382,14 @@ export async function confirmBillingAuth(input: { authKey: string; customerKey: 
     return { error: "결제 준비를 찾지 못했습니다. 이용권 화면에서 다시 결제해 주세요." };
   }
   if (checkout.completedAt) {
+    const state = await getAppState();
+    const calendar = state.calendars.find((item) => item.id === checkout.calendarId);
     return {
       ok: true as const,
+      trial: calendar ? isBillingTrial(calendar) : true,
       calendarId: checkout.calendarId,
       plan: checkout.plan,
-      state: await getAppState(),
+      state,
     };
   }
   const plan = billingPlanById(checkout.plan);
@@ -355,29 +399,30 @@ export async function confirmBillingAuth(input: { authKey: string; customerKey: 
   if (!calendar) return { error: "캘린더를 찾지 못했습니다." };
   const issued = await issueBillingKey(input.authKey, input.customerKey);
   if ("error" in issued) return { error: issued.error };
-  const me = state.members.find((member) => member.id === state.currentUserId);
-  const charged = await chargeAndActivate({
-    secret: {
-      calendarId: calendar.id,
-      plan: plan.id,
-      customerKey: issued.data.customerKey,
-      billingKey: issued.data.billingKey,
-      cardLabel: cardLabel(issued.data.card),
-      payerId: checkout.memberId || state.currentUserId,
-    },
-    amount: plan.price,
-    orderName: `WeCal ${plan.name} · ${calendar.name}`,
-    customerName: me?.name ?? "WeCal",
-  });
-  if ("error" in charged && charged.error) return { error: charged.error };
+  const now = new Date().toISOString();
+  const secret: CalendarBillingSecret = {
+    calendarId: calendar.id,
+    plan: plan.id,
+    customerKey: issued.data.customerKey,
+    billingKey: issued.data.billingKey,
+    cardLabel: cardLabel(issued.data.card),
+    payerId: checkout.memberId || state.currentUserId,
+    trialStartedAt: now,
+    lastChargedAt: "",
+    lastPaymentKey: "",
+    nextChargeAt: trialChargeAt(now),
+  };
+  await saveSecret(secret);
   await markCheckoutDone(input.customerKey);
   if (!isSupabaseConfigured()) {
     memory.rememberAuthKey(input.authKey, { calendarId: calendar.id, plan: plan.id });
   }
   return {
     ok: true as const,
+    trial: true as const,
     calendarId: calendar.id,
     plan: plan.id,
+    chargeAt: secret.nextChargeAt,
     state: await getAppState(),
   };
 }
@@ -394,24 +439,14 @@ export async function renewDueSubscriptions() {
     const { data, error } = await getSupabase()
       .from("calendars")
       .select(
-        "id,billing_plan,toss_customer_key,toss_billing_key,billing_card_label,billing_next_charge_at,billing_last_charged_at,billing_last_payment_key,billing_payer_id",
+        "id,billing_plan,toss_customer_key,toss_billing_key,billing_card_label,billing_next_charge_at,billing_last_charged_at,billing_last_payment_key,billing_payer_id,billing_trial_started_at,billing_trial_notice_2d_at,billing_trial_notice_1d_at",
       )
       .not("toss_billing_key", "is", null)
       .lte("billing_next_charge_at", now);
     if (error) throw new Error(`자동청구 대상 조회 실패: ${error.message}`);
     for (const row of data ?? []) {
       if (!row.toss_billing_key || !row.toss_customer_key || !row.billing_plan) continue;
-      due.push({
-        calendarId: row.id as string,
-        plan: row.billing_plan as BillingPlanId,
-        customerKey: row.toss_customer_key as string,
-        billingKey: row.toss_billing_key as string,
-        cardLabel: (row.billing_card_label as string) ?? "등록 카드",
-        nextChargeAt: (row.billing_next_charge_at as string) ?? now,
-        lastChargedAt: (row.billing_last_charged_at as string) ?? now,
-        lastPaymentKey: (row.billing_last_payment_key as string) ?? "",
-        payerId: (row.billing_payer_id as string) ?? "",
-      });
+      due.push(rowToSecret(row as Record<string, unknown>));
     }
   }
   let charged = 0;
@@ -433,5 +468,72 @@ export async function renewDueSubscriptions() {
       charged += 1;
     }
   }
-  return { ok: true as const, charged, failed, errors };
+  const notices = await dispatchTrialNotices();
+  return { ok: true as const, charged, failed, errors, notices: notices.sent };
+}
+
+async function trialNoticeRecipients(calendarId: string, payerId: string) {
+  const ids = new Set<string>();
+  if (payerId) ids.add(payerId);
+  if (!isSupabaseConfigured()) {
+    return memory.billingNoticeMemberIds(calendarId, payerId);
+  }
+  const { data } = await getSupabase()
+    .from("calendar_members")
+    .select("member_id,role")
+    .eq("calendar_id", calendarId);
+  for (const row of data ?? []) {
+    if (isOfficerRole((row.role as "OWNER" | "ADMIN" | "MEMBER" | "VIEWER") ?? "MEMBER")) {
+      ids.add(row.member_id as string);
+    }
+  }
+  return [...ids];
+}
+
+async function listTrialSecrets() {
+  if (!isSupabaseConfigured()) return memory.listTrialBillingSecrets();
+  const { data, error } = await getSupabase()
+    .from("calendars")
+    .select(
+      "id,billing_plan,toss_customer_key,toss_billing_key,billing_card_label,billing_next_charge_at,billing_last_charged_at,billing_last_payment_key,billing_payer_id,billing_trial_started_at,billing_trial_notice_2d_at,billing_trial_notice_1d_at",
+    )
+    .not("toss_billing_key", "is", null)
+    .is("billing_last_charged_at", null);
+  if (error) throw new Error(`체험 알림 대상 조회 실패: ${error.message}`);
+  return (data ?? [])
+    .filter((row) => row.toss_billing_key && row.toss_customer_key && row.billing_plan)
+    .map((row) => rowToSecret(row as Record<string, unknown>));
+}
+
+export async function dispatchTrialNotices(now = new Date()) {
+  const secrets = await listTrialSecrets();
+  let sent = 0;
+  for (const secret of secrets) {
+    if (!secret.trialStartedAt || secret.lastChargedAt) continue;
+    const kinds = dueTrialNoticeKinds(secret.trialStartedAt, now);
+    let next = secret;
+    for (const kind of kinds) {
+      const already = kind === "2d" ? next.trialNotice2dAt : next.trialNotice1dAt;
+      if (already) continue;
+      const copy = kind === "2d" ? TRIAL_NOTICES.twoDay : TRIAL_NOTICES.oneDay;
+      const recipients = await trialNoticeRecipients(secret.calendarId, secret.payerId);
+      try {
+        await sendPushToMembers(recipients, {
+          title: copy.title,
+          body: copy.body,
+          url: `/billing?calendar=${encodeURIComponent(secret.calendarId)}`,
+        });
+      } catch {
+        // 알림 표시는 남기고 푸시 실패는 무시한다.
+      }
+      const stamped = now.toISOString();
+      next =
+        kind === "2d"
+          ? { ...next, trialNotice2dAt: stamped }
+          : { ...next, trialNotice1dAt: stamped };
+      sent += 1;
+    }
+    if (next !== secret) await saveSecret(next);
+  }
+  return { sent };
 }

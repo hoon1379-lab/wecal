@@ -291,8 +291,8 @@ function SingleCalendarSettings({
             {billingPlanById(calendarPlanStatus(calendar).current)?.name ??
               (calendarPlanStatus(calendar).need ? "필요" : "무료")}
             {hasPaidBenefits(calendar)
-              ? ` · 투표·회비 콕콕 사용 중${calendar.billingNextChargeAt ? ` · 다음 결제 ${calendar.billingNextChargeAt.slice(0, 10)}` : ""}`
-              : " · 13명까지는 무료 · 카톡 콕콕은 원할 때 이용권"}
+              ? ` · 투표·회비 콕콕 사용 중${calendar.billingTrialStartedAt && !calendar.billingLastChargedAt ? " · 10일 무료 체험" : ""}${calendar.billingNextChargeAt ? ` · 다음 결제 ${calendar.billingNextChargeAt.slice(0, 10)}` : ""}`
+              : " · 13명까지는 무료 · 카톡 콕콕은 10일 무료 체험으로 먼저 켬"}
             {isOfficerRole(calendar.role) ? (
               <>
                 {" "}

@@ -10,6 +10,9 @@ export interface CalendarBillingSecret {
   lastChargedAt: string;
   lastPaymentKey: string;
   payerId: string;
+  trialStartedAt?: string;
+  trialNotice2dAt?: string;
+  trialNotice1dAt?: string;
 }
 
 export interface BillingCheckoutRecord {

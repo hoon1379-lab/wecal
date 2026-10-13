@@ -1,3 +1,4 @@
+import { dispatchTrialNotices } from "./billing";
 import { sendPushToMembers } from "./push";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
@@ -16,6 +17,7 @@ async function deliver(memberIds: string[], title: string, body: string, url: st
 }
 
 export async function dispatchDueReminders(now = new Date()) {
+  const trial = await dispatchTrialNotices(now);
   if (!isSupabaseConfigured()) {
     const due = memory.dispatchDueReminders(now);
     for (const item of due) {
@@ -26,7 +28,7 @@ export async function dispatchDueReminders(now = new Date()) {
         `/app?calendar=${item.calendarId}`,
       );
     }
-    return { sent: due.length };
+    return { sent: due.length + trial.sent, trial: trial.sent };
   }
 
   const supabase = getSupabase();
@@ -81,7 +83,7 @@ export async function dispatchDueReminders(now = new Date()) {
     if (updateError) throw new Error(`사전 알림 표시 실패: ${updateError.message}`);
     sent += 1;
   }
-  return { sent };
+  return { sent: sent + trial.sent, trial: trial.sent };
 }
 
 let lastSweep = 0;

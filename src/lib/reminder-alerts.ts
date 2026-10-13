@@ -1,4 +1,10 @@
-import { eventDateKey, eventTimeLabel } from "./format";
+import {
+  canSeeTrialNotice,
+  dueTrialNoticeKinds,
+  isBillingTrial,
+  TRIAL_NOTICES,
+} from "./billing-trial";
+import { formatKstLong, eventDateKey, eventTimeLabel } from "./format";
 import { formatKoreanDate } from "./korean-calendar";
 import { REMINDER_OPTIONS, type AppState } from "./types";
 
@@ -11,6 +17,7 @@ export interface ReminderAlert {
   location?: string;
   offsetLabels: string[];
   reminderKeys: string[];
+  kind?: "event" | "billing";
 }
 
 const STORAGE_PREFIX = "wecal_reminder_acks:";
@@ -75,4 +82,36 @@ export function dueReminderAlerts(
     });
   }
   return [...byEvent.values()].sort((a, b) => a.when.localeCompare(b.when, "ko"));
+}
+
+export function dueTrialBillingAlerts(
+  state: AppState,
+  now = Date.now(),
+  acked: Set<string>,
+): ReminderAlert[] {
+  const alerts: ReminderAlert[] = [];
+  const current = new Date(now);
+  for (const calendar of state.calendars) {
+    if (!isBillingTrial(calendar) || !calendar.billingTrialStartedAt) continue;
+    if (!canSeeTrialNotice(calendar, state.currentUserId)) continue;
+    const chargeWhen = calendar.billingNextChargeAt
+      ? formatKstLong(calendar.billingNextChargeAt)
+      : "";
+    for (const kind of dueTrialNoticeKinds(calendar.billingTrialStartedAt, current)) {
+      const key = `trial:${calendar.id}:${kind}`;
+      if (acked.has(key)) continue;
+      const copy = kind === "2d" ? TRIAL_NOTICES.twoDay : TRIAL_NOTICES.oneDay;
+      alerts.push({
+        eventId: key,
+        calendarId: calendar.id,
+        title: copy.title,
+        calendarName: calendar.name,
+        when: chargeWhen ? `결제 예정 ${chargeWhen}` : "11일차 결제",
+        offsetLabels: [copy.body],
+        reminderKeys: [key],
+        kind: "billing",
+      });
+    }
+  }
+  return alerts;
 }
