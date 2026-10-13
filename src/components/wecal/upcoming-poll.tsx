@@ -98,7 +98,7 @@ function TodayDdayList({
   onOpen: (event: CalendarEvent) => void;
 }) {
   return (
-    <aside className="w-[7.25rem] shrink-0 border-l border-[#e8eaed] pl-2.5">
+    <aside className="w-[8.25rem] shrink-0 border-l border-[#e8eaed] pl-2.5">
       <p className="text-[10px] font-semibold tracking-wide text-muted-foreground">오늘 기준</p>
       {items.length === 0 ? (
         <p className="mt-1 text-[10px] leading-4 text-muted-foreground">

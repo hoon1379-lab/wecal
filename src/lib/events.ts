@@ -321,21 +321,22 @@ export function upcomingHorizon(fromDateKey: string) {
   return { start, end: addDays(start, 6) };
 }
 
-/** 디데이를 켠 일정만 오늘부터 묶어 다가오는 일정 오른쪽 목록에 씁니다. */
+/** 디데이를 켠 일정을 오늘 기준으로 다가오는 일정 오른쪽 목록에 씁니다. 지난 날짜는 D+로 남깁니다. */
 export function upcomingFromToday(events: CalendarEvent[], today: string, limit = 6) {
   const seen = new Set<string>();
-  const list: CalendarEvent[] = [];
+  const upcoming: CalendarEvent[] = [];
+  const past: CalendarEvent[] = [];
   for (const event of [...events].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
     if (!event.showDday) continue;
     const day = eventDateKey(event.startTime);
-    if (day < today) continue;
     const stamp = `${day}|${event.title.trim()}|${event.startTime.slice(0, 16)}`;
     if (seen.has(stamp)) continue;
     seen.add(stamp);
-    list.push(event);
-    if (list.length >= limit) break;
+    if (day >= today) upcoming.push(event);
+    else past.push(event);
   }
-  return list;
+  past.reverse();
+  return [...upcoming, ...past].slice(0, limit);
 }
 
 export function nextUpcomingPoll(

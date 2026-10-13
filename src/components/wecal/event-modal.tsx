@@ -606,7 +606,7 @@ export function EventModal({
             label="디데이"
           />
           <p className="-mt-1 text-[11px] text-muted-foreground">
-            켠 일정만 다가오는 일정 오른쪽 목록에 나갑니다.
+            켠 일정만 오른쪽 오늘 기준 목록에 나갑니다. 지난 날짜는 D+로 보입니다.
           </p>
 
           <div className="space-y-1.5 rounded-lg border border-[#1677FF]/30 bg-blue-50/40 p-2">
