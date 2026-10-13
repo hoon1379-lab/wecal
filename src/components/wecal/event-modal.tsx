@@ -625,7 +625,7 @@ export function EventModal({
           <div className="rounded-lg border p-2.5">
             <p className="text-sm font-medium">🔔 사전 알림</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              필요한 알림을 여러 개 선택할 수 있습니다. 시간이 되면 화면 가운데 알림이 뜨고,
+              필요한 알림을 여러 개 선택할 수 있습니다. 시간이 되면 화면 우측 하단에 알림이 뜨고,
               확인을 눌러야 닫힙니다.
             </p>
             <div className="mt-2 flex flex-wrap gap-2">

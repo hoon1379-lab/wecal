@@ -14,29 +14,23 @@ export function ReminderAlert({
   onConfirm: () => void;
 }) {
   useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
     };
     window.addEventListener("keydown", onKey, true);
-    return () => {
-      document.body.style.overflow = previous;
-      window.removeEventListener("keydown", onKey, true);
-    };
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[110]">
-      <div className="absolute inset-0 bg-black/50" />
+    <div className="pointer-events-none fixed inset-0 z-[110] p-3 sm:p-4">
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="reminder-alert-title"
         aria-describedby="reminder-alert-body"
-        className="absolute top-1/2 left-1/2 w-[min(100%-1.5rem,22rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white p-4 shadow-2xl"
+        className="pointer-events-auto absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(100%-1.5rem,22rem)] rounded-xl border bg-white p-4 shadow-2xl sm:right-4 sm:bottom-4"
       >
         <p className="text-xs font-semibold tracking-wide text-[#1677FF]">사전 알림</p>
         <h2 id="reminder-alert-title" className="mt-1 text-lg font-black">
