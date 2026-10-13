@@ -1,9 +1,10 @@
+import { withSession } from "@/lib/api-session";
 import { pokeSplitApp } from "@/lib/repository";
 
-export async function POST(
+export const POST = withSession(async (
   request: Request,
   ctx: { params: Promise<{ id: string }> },
-) {
+) => {
   const { id } = await ctx.params;
   const body = (await request.json()) as {
     memberIds?: string[];
@@ -28,4 +29,4 @@ export async function POST(
     return Response.json(result, { status: 400 });
   }
   return Response.json({ ok: true, ...result });
-}
+});

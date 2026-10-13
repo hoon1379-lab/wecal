@@ -1,3 +1,4 @@
+import { withSession } from "@/lib/api-session";
 import { getAppState, markPaidApp, matchNames, requirePaidOfficerCalendar } from "@/lib/repository";
 
 function parseCsv(text: string) {
@@ -13,7 +14,7 @@ function parseCsv(text: string) {
   return rows;
 }
 
-export async function POST(request: Request) {
+export const POST = withSession(async (request: Request) => {
   const body = (await request.json()) as { calendarId: string; csv: string };
   const gate = await requirePaidOfficerCalendar(body.calendarId);
   if ("error" in gate && gate.error) {
@@ -30,4 +31,4 @@ export async function POST(request: Request) {
     rows,
     state: await getAppState(),
   });
-}
+});

@@ -1,7 +1,8 @@
+import { withSession } from "@/lib/api-session";
 import { getAppState } from "@/lib/repository";
 import { scheduleReminderSweep } from "@/lib/reminders";
 
-export async function GET() {
+export const GET = withSession(async () => {
   scheduleReminderSweep();
   return Response.json(await getAppState());
-}
+});

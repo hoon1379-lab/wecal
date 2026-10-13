@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { toast } from "sonner";
 import { AppPopup, AppPopupFooter } from "@/components/wecal/app-popup";
 import { SplitBillBox } from "@/components/wecal/split-bill";
-import { confirmedSeats, sameSlotSiblings, scopedSeriesEvents, seriesEvents } from "@/lib/events";
+import { confirmedSeats, displayTitle, sameSlotSiblings, scopedSeriesEvents, seriesEvents } from "@/lib/events";
 import { ddayLabel, ddayTone, eventTimeLabel } from "@/lib/format";
 import { KoreanDateSelect } from "@/components/wecal/korean-date-select";
+import { KoreanTimeSelect } from "@/components/wecal/korean-time-select";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import type {
   AppState,
@@ -42,10 +43,13 @@ export function EventDetail({
   onOpenEvent?: (eventId: string) => void;
   onClose: () => void;
 }) {
-  const canEdit = canEditCalendarEvents(calendar);
-  const canDelete = canDeleteCalendarEvents(calendar);
-  const canVote = event.hasPoll && canVoteOnCalendar(calendar);
-  const author = eventAuthorName(state.members, event.createdBy);
+  const isMasked =
+    calendar.type === "WORK" && event.visibility === "BUSY" && event.createdBy !== state.currentUserId;
+  const canEdit = canEditCalendarEvents(calendar) && !isMasked;
+  const canDelete = canDeleteCalendarEvents(calendar) && !isMasked;
+  const canVote = event.hasPoll && canVoteOnCalendar(calendar) && !isMasked;
+  const author = isMasked ? undefined : eventAuthorName(state.members, event.createdBy);
+  const visibleTitle = displayTitle(event, state.currentUserId, calendar.type);
   const [editing, setEditing] = useState(false);
   const [revoting, setRevoting] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
@@ -206,7 +210,7 @@ export function EventDetail({
         <div className="shrink-0 border-b px-3 py-2.5 pr-10">
           <div className="flex items-start justify-between gap-2">
             <h2 id="event-detail-title" className="min-w-0 text-[15px] leading-snug font-semibold">
-              {event.title}
+              {visibleTitle}
             </h2>
             {event.showDday ? (
               <span
@@ -218,7 +222,7 @@ export function EventDetail({
           </div>
           <p className="text-xs text-muted-foreground">
             {calendar.name} · {formatKoreanDate(eventDateKey(event.startTime))} · {eventTimeLabel(event)}
-            {event.location ? ` · ${event.location}` : ""}
+            {!isMasked && event.location ? ` · ${event.location}` : ""}
           </p>
           {author ? (
             <p className="text-[11px] text-muted-foreground">작성 {author}</p>
@@ -226,7 +230,7 @@ export function EventDetail({
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
-          {event.hasPoll && !editing ? (
+          {event.hasPoll && !editing && !isMasked ? (
             <section className="rounded-lg bg-zinc-50 px-2.5 py-2.5">
               <p className="text-xs font-semibold">내 참석</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -291,7 +295,13 @@ export function EventDetail({
                 </button>
               ) : null}
               {!canVote && event.hasPoll ? (
-                <p className="mt-1.5 text-[11px] text-muted-foreground">보기 권한에서는 투표할 수 없습니다.</p>
+                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  {calendar.billingWriteLocked
+                    ? "이용권이 없어 투표할 수 없습니다."
+                    : calendar.role === "VIEWER"
+                      ? "보기 권한에서는 투표할 수 없습니다."
+                      : "이 캘린더에서는 투표할 수 없습니다."}
+                </p>
               ) : null}
               <div className="mt-2 grid grid-cols-3 gap-1.5 text-[11px]">
                 <List title="확정" ids={confirmed.map((r) => r.userId)} state={state} extra={confirmed} />
@@ -333,7 +343,7 @@ export function EventDetail({
             <p className="text-[11px] text-blue-700">🔔 {reminders.join(" · ")}</p>
           ) : null}
 
-          {!editing ? (
+          {!editing && !isMasked ? (
             <SplitBillBox
               key={event.id}
               event={event}
@@ -661,18 +671,10 @@ function EventEditForm({
       {isAllDay ? null : (
         <div className="grid grid-cols-2 gap-2">
           <Field label="시작">
-            <NativeInput
-              type="time"
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-            />
+            <KoreanTimeSelect idPrefix="event-edit-start" value={start} onChange={setStart} />
           </Field>
           <Field label="끝">
-            <NativeInput
-              type="time"
-              value={end}
-              onChange={(event) => setEnd(event.target.value)}
-            />
+            <KoreanTimeSelect idPrefix="event-edit-end" value={end} onChange={setEnd} />
           </Field>
         </div>
       )}

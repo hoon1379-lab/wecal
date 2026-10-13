@@ -72,10 +72,10 @@ export function WidgetGallery({
         <table className="mt-2 w-full text-[10px]">
           <thead>
             <tr className="text-left text-muted-foreground">
-              <th>Time</th>
-              <th>Event</th>
-              <th>Members</th>
-              <th>Status</th>
+              <th>시간</th>
+              <th>일정</th>
+              <th>인원</th>
+              <th>상태</th>
             </tr>
           </thead>
           <tbody>
@@ -86,9 +86,9 @@ export function WidgetGallery({
                 <td>{group[0].capacityLimit ? confirmedSeats(group[0], state.responses) : "—"}</td>
                 <td>
                   {group[0].hasPoll ? (
-                    <span className="text-blue-600">Vote</span>
+                    <span className="text-blue-600">투표</span>
                   ) : (
-                    <span className="text-emerald-600">Pay</span>
+                    <span className="text-emerald-600">회비</span>
                   )}
                 </td>
               </tr>
@@ -110,7 +110,7 @@ export function WidgetGallery({
           />
         </div>
         <button type="button" className="mt-3 w-full rounded-md bg-white py-1 text-xs font-bold text-[#135D84]">
-          Attending
+          참석
         </button>
       </div>
     </div>

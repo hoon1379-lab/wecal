@@ -22,7 +22,12 @@ export type EmailOtpRecord = {
 };
 
 function otpSecret() {
-  return process.env.EMAIL_OTP_SECRET?.trim() || process.env.CRON_SECRET?.trim() || "wecal-dev-otp";
+  const secret = process.env.EMAIL_OTP_SECRET?.trim() || process.env.CRON_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("EMAIL_OTP_SECRET가 필요합니다.");
+  }
+  return "wecal-dev-otp";
 }
 
 export function hashOtp(purpose: EmailOtpPurpose, email: string, code: string) {

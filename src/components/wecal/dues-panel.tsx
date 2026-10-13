@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { hasPaidBenefits } from "@/lib/billing-plans";
 import { PaidGate } from "@/components/wecal/paid-gate";
+import { KoreanDateSelect } from "@/components/wecal/korean-date-select";
 import type { AppState, Calendar } from "@/lib/types";
 
 const SAMPLE_CSV = `거래일시,구분,거래금액,거래 후 잔액,내용
@@ -297,10 +298,10 @@ export function DuesPanel({
                   placeholder="금액"
                   onChange={(event) => setExpenseAmount(event.target.value)}
                 />
-                <Input
-                  type="date"
+                <KoreanDateSelect
+                  idPrefix="dues-expense"
                   value={expenseDate}
-                  onChange={(event) => setExpenseDate(event.target.value)}
+                  onChange={setExpenseDate}
                 />
               </div>
               <Button size="sm" className="w-full" onClick={saveExpense}>

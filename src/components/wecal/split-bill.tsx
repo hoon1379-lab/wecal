@@ -122,6 +122,7 @@ export function SplitBillBox({
   }
 
   if (calendar.isIcal || calendar.type === "ICAL") return null;
+  if (calendar.type === "PERSONAL" || calendar.memberIds.length <= 1) return null;
 
   return (
     <section className="rounded-lg border border-amber-200 bg-amber-50/60 px-2.5 py-2.5">
@@ -248,7 +249,13 @@ export function SplitBillBox({
               : "멤버를 고른 뒤 콕콕 보내기"}
         </button>
       ) : (
-        <p className="mt-2 text-[11px] text-muted-foreground">보기 권한에서는 콕콕을 보낼 수 없습니다.</p>
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          {calendar.billingWriteLocked
+            ? "이용권이 없어 콕콕을 보낼 수 없습니다."
+            : calendar.role === "VIEWER"
+              ? "보기 권한에서는 콕콕을 보낼 수 없습니다."
+              : "이 캘린더에서는 콕콕을 보낼 수 없습니다."}
+        </p>
       )}
     </section>
   );

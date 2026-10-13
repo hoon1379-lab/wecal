@@ -1,3 +1,4 @@
+import { withSession } from "@/lib/api-session";
 import { deleteEventApp, updateEventApp } from "@/lib/repository";
 import type { SeriesScope, UpdateEventInput } from "@/lib/types";
 
@@ -6,10 +7,10 @@ function readScope(value: string | null | undefined): SeriesScope {
   return "this";
 }
 
-export async function PATCH(
+export const PATCH = withSession(async (
   request: Request,
   ctx: { params: Promise<{ id: string }> },
-) {
+) => {
   const { id } = await ctx.params;
   const body = (await request.json()) as UpdateEventInput;
   const result = await updateEventApp(id, { ...body, scope: readScope(body.scope) });
@@ -20,12 +21,12 @@ export async function PATCH(
     return Response.json({ error: result.error }, { status: 400 });
   }
   return Response.json(result);
-}
+});
 
-export async function DELETE(
+export const DELETE = withSession(async (
   request: Request,
   ctx: { params: Promise<{ id: string }> },
-) {
+) => {
   const { id } = await ctx.params;
   const scope = readScope(new URL(request.url).searchParams.get("scope"));
   const result = await deleteEventApp(id, scope);
@@ -33,4 +34,4 @@ export async function DELETE(
     return Response.json({ error: result.error }, { status: 400 });
   }
   return Response.json(result);
-}
+});

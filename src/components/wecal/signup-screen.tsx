@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
+import { KoreanDateSelect } from "@/components/wecal/korean-date-select";
 import { AUTO_LOGIN_PREF, readLocalFlag, writeLocalFlag } from "@/lib/device-prefs";
 import { cn } from "@/lib/utils";
 
@@ -263,11 +264,11 @@ export function SignupScreen({
               />
             </Field>
             <Field label="생년월일">
-              <Input
-                type="date"
-                autoComplete="bday"
+              <KoreanDateSelect
+                allowEmpty
+                idPrefix="signup-birth"
                 value={birthDate}
-                onChange={(event) => setBirthDate(event.target.value)}
+                onChange={setBirthDate}
               />
             </Field>
             <Field label="아이디 (이메일)">
@@ -276,7 +277,7 @@ export function SignupScreen({
                   type="email"
                   autoComplete="email"
                   value={email}
-                  placeholder="you@example.com"
+                  placeholder="이메일@도메인.com"
                   onChange={(event) => setEmail(event.target.value)}
                 />
                 <Button
@@ -369,7 +370,12 @@ export function SignupScreen({
               <Input value={name} maxLength={20} onChange={(event) => setName(event.target.value)} />
             </Field>
             <Field label="생년월일">
-              <Input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
+              <KoreanDateSelect
+                allowEmpty
+                idPrefix="find-id-birth"
+                value={birthDate}
+                onChange={setBirthDate}
+              />
             </Field>
             <Field label="휴대폰 번호">
               <Input
@@ -476,7 +482,7 @@ export function SignupScreen({
                 type="email"
                 autoComplete="email"
                 value={email}
-                placeholder="you@example.com"
+                placeholder="이메일@도메인.com"
                 onChange={(event) => setEmail(event.target.value)}
               />
             </Field>

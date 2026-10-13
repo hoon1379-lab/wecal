@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { confirmedSeats, nextUpcomingPoll, upcomingFromToday } from "@/lib/events";
+import { confirmedSeats, displayTitle, nextUpcomingPoll, upcomingFromToday } from "@/lib/events";
 import { ddayLabel, ddayTone, eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import { eventAuthorName, type AppState, type CalendarEvent } from "@/lib/types";
@@ -38,7 +38,7 @@ export function UpcomingPollBanner({
             </p>
           )}
         </div>
-        <TodayDdayList items={ddayItems} today={today} onOpen={onOpen} />
+        <TodayDdayList items={ddayItems} today={today} state={state} onOpen={onOpen} />
       </div>
     </div>
   );
@@ -70,20 +70,28 @@ function FeaturedPoll({
     <>
       <button type="button" className="mt-1 w-full text-left" onClick={() => onOpen(event)}>
         <p className="font-semibold" data-upcoming-title="">
-          {event.title}
+          {displayTitle(event, state.currentUserId, calendar?.type ?? "PERSONAL")}
         </p>
         <p className="text-xs text-muted-foreground">
           {calendar?.name} · {date} · {eventTimeLabel(event)}
         </p>
-        {author ? <p className="text-[11px] text-muted-foreground">작성 {author}</p> : null}
+        {calendar?.type === "WORK" && event.visibility === "BUSY" && event.createdBy !== state.currentUserId
+          ? null
+          : author ? <p className="text-[11px] text-muted-foreground">작성 {author}</p> : null}
       </button>
-      <p className="mt-1 text-sm">
-        참석 {event.capacityLimit ? `${confirmed}/${event.capacityLimit}` : confirmed} · 불참{" "}
-        {declined} · 대기 {wait} · 아직 응답 없음
-      </p>
-      <div className="mt-2">
-        <BannerVote eventId={event.id} onState={onState} />
-      </div>
+      {calendar?.type === "WORK" && event.visibility === "BUSY" && event.createdBy !== state.currentUserId ? (
+        <p className="mt-1 text-sm text-muted-foreground">바쁨으로만 보입니다.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm">
+            참석 {event.capacityLimit ? `${confirmed}/${event.capacityLimit}` : confirmed} · 불참{" "}
+            {declined} · 대기 {wait} · 아직 응답 없음
+          </p>
+          <div className="mt-2">
+            <BannerVote eventId={event.id} onState={onState} />
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -91,10 +99,12 @@ function FeaturedPoll({
 function TodayDdayList({
   items,
   today,
+  state,
   onOpen,
 }: {
   items: CalendarEvent[];
   today: string;
+  state: AppState;
   onOpen: (event: CalendarEvent) => void;
 }) {
   return (
@@ -124,7 +134,11 @@ function TodayDdayList({
                     {label}
                   </span>
                   <span className="min-w-0 truncate text-[10px] leading-3 text-[#202124]">
-                    {item.title}
+                    {displayTitle(
+                      item,
+                      state.currentUserId,
+                      state.calendars.find((calendar) => calendar.id === item.calendarId)?.type ?? "PERSONAL",
+                    )}
                   </span>
                 </button>
               </li>

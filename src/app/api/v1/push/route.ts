@@ -1,3 +1,4 @@
+import { withSession } from "@/lib/api-session";
 import {
   deletePushSubscription,
   isPushConfigured,
@@ -14,7 +15,7 @@ export async function GET() {
   });
 }
 
-export async function POST(request: Request) {
+export const POST = withSession(async (request: Request) => {
   if (!isPushConfigured()) {
     return Response.json({ error: "앱 푸시 키가 아직 설정되지 않았습니다." }, { status: 400 });
   }
@@ -42,13 +43,14 @@ export async function POST(request: Request) {
     });
   }
   return Response.json({ ok: true, subscribed: true });
-}
+});
 
-export async function DELETE(request: Request) {
+export const DELETE = withSession(async (request: Request) => {
   const body = (await request.json()) as { endpoint?: string };
   if (!body.endpoint) {
     return Response.json({ error: "구독 정보가 부족합니다." }, { status: 400 });
   }
-  await deletePushSubscription(body.endpoint);
+  const state = await getAppState();
+  await deletePushSubscription(body.endpoint, state.currentUserId);
   return Response.json({ ok: true, subscribed: false });
-}
+});

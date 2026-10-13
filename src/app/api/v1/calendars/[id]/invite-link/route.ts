@@ -1,3 +1,4 @@
+import { withSession } from "@/lib/api-session";
 import { ensureInviteLinkApp } from "@/lib/repository";
 
 function requestOrigin(request: Request) {
@@ -8,10 +9,10 @@ function requestOrigin(request: Request) {
   return new URL(request.url).origin;
 }
 
-export async function POST(
+export const POST = withSession(async (
   request: Request,
   ctx: { params: Promise<{ id: string }> },
-) {
+) => {
   const { id } = await ctx.params;
   const origin = requestOrigin(request);
   const result = await ensureInviteLinkApp(id, origin);
@@ -19,4 +20,4 @@ export async function POST(
     return Response.json(result, { status: 400 });
   }
   return Response.json(result);
-}
+});

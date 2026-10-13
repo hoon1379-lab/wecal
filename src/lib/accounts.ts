@@ -385,9 +385,16 @@ export async function loginWithEmail(rawEmail: string, password: string) {
   if (!data?.password_hash || !verifyPassword(password, data.password_hash as string)) {
     return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
   }
+  const token = crypto.randomUUID();
+  const { error: rotateError } = await supabase
+    .from("accounts")
+    .update({ session_token: token })
+    .eq("member_id", data.member_id as string)
+    .eq("workspace_id", workspaceId);
+  assertNoError(rotateError, "세션 갱신 실패");
   await ensurePersonalCalendar(data.member_id as string);
   return {
-    token: data.session_token as string,
+    token,
     memberId: data.member_id as string,
     name: data.display_name as string,
     provider: (data.provider as AuthProvider) ?? "email",

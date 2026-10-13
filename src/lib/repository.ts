@@ -4,6 +4,7 @@ import { normalizeCalendarPrefs, parseCalendarPrefs } from "./calendar-prefs";
 import { isKakaoJsConfigured, isKakaoRestConfigured } from "./kakao-oauth";
 import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
+import { UnauthorizedError } from "./api-session";
 import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
@@ -38,7 +39,6 @@ import {
 } from "./types";
 
 const WORKSPACE_SLUG = "wecal-demo";
-const CURRENT_USER_ID = "user_me";
 
 function kstIso(value: string) {
   const date = new Date(value);
@@ -163,7 +163,10 @@ export async function getAppState(): Promise<AppState> {
   const sessionAccount = token
     ? accounts.find((account) => account.session_token === token)
     : undefined;
-  const viewerId = sessionAccount?.member_id ?? CURRENT_USER_ID;
+  if (!sessionAccount?.member_id) {
+    throw new UnauthorizedError();
+  }
+  const viewerId = sessionAccount.member_id as string;
   const providerByMember = new Map(
     accounts.map((account) => [account.member_id, account.provider as AuthProvider]),
   );
@@ -171,14 +174,6 @@ export async function getAppState(): Promise<AppState> {
     accounts.filter((account) => account.kakao_id).map((account) => account.member_id),
   );
 
-  const members: Member[] = (membersResult.data ?? []).map((row) => ({
-    id: row.id,
-    name: row.name,
-    isMe: row.id === viewerId,
-    provider: providerByMember.get(row.id),
-    kakaoAuthenticated: kakaoByMember.has(row.id),
-    phone: (row.phone as string | null) ?? undefined,
-  }));
   const links = calendarMembersResult.data ?? [];
   const calendars: Calendar[] = (calendarsResult.data ?? []).map((row) => {
     const memberships = links.filter((link) => link.calendar_id === row.id);
@@ -215,7 +210,24 @@ export async function getAppState(): Promise<AppState> {
       billingWriteLocked: Boolean(row.billing_write_locked),
     };
   }).filter((calendar) => calendar.memberIds.includes(viewerId));
-  const events: CalendarEvent[] = (eventsResult.data ?? []).map((row) => ({
+  const calendarIds = new Set(calendars.map((calendar) => calendar.id));
+  const visibleMemberIds = new Set<string>([viewerId]);
+  for (const calendar of calendars) {
+    for (const memberId of calendar.memberIds) visibleMemberIds.add(memberId);
+  }
+  const members: Member[] = (membersResult.data ?? [])
+    .filter((row) => visibleMemberIds.has(row.id as string))
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      isMe: row.id === viewerId,
+      provider: providerByMember.get(row.id),
+      kakaoAuthenticated: kakaoByMember.has(row.id),
+      phone: (row.phone as string | null) ?? undefined,
+    }));
+  const events: CalendarEvent[] = (eventsResult.data ?? [])
+    .filter((row) => calendarIds.has(row.calendar_id as string))
+    .map((row) => ({
     id: row.id,
     calendarId: row.calendar_id,
     title: row.title,
@@ -238,7 +250,10 @@ export async function getAppState(): Promise<AppState> {
     recurrenceNote: row.recurrence_note ?? undefined,
     updatedAt: row.updated_at ?? row.created_at ?? undefined,
   }));
-  const responses: PollResponse[] = (responsesResult.data ?? []).map((row) => ({
+  const eventIds = new Set(events.map((event) => event.id));
+  const responses: PollResponse[] = (responsesResult.data ?? [])
+    .filter((row) => eventIds.has(row.event_id as string))
+    .map((row) => ({
     pollId: row.poll_id,
     eventId: row.event_id,
     userId: row.user_id,
@@ -246,7 +261,9 @@ export async function getAppState(): Promise<AppState> {
     guestCount: row.guest_count,
   }));
   let hiddenCount = 0;
-  const dues: DuesRecord[] = (duesResult.data ?? []).map((row) => {
+  const dues: DuesRecord[] = (duesResult.data ?? [])
+    .filter((row) => calendarIds.has(row.calendar_id as string))
+    .map((row) => {
     const calendar = calendars.find((item) => item.id === row.calendar_id);
     const officer = calendar?.role === "OWNER" || calendar?.role === "ADMIN";
     const hidden = !officer && !row.paid && row.user_id !== viewerId;
@@ -303,7 +320,9 @@ export async function getAppState(): Promise<AppState> {
     trialUsed: Boolean(
       accounts.find((account) => account.member_id === viewerId)?.trial_used_at,
     ),
-    notifications: (notificationsResult.data ?? []).map((row) => ({
+    notifications: (notificationsResult.data ?? [])
+      .filter((row) => !row.calendar_id || calendarIds.has(row.calendar_id as string))
+      .map((row) => ({
       id: row.id,
       channel: row.channel,
       message: row.message,
@@ -311,7 +330,9 @@ export async function getAppState(): Promise<AppState> {
       calendarId: row.calendar_id,
       title: row.title,
     })),
-    reminders: (remindersResult.data ?? []).map((row) => ({
+    reminders: (remindersResult.data ?? [])
+      .filter((row) => eventIds.has(row.event_id as string))
+      .map((row) => ({
       eventId: row.event_id,
       offsetMinutes: row.offset_minutes,
       channel: row.channel,
@@ -825,6 +846,7 @@ export async function createCalendarApp(input: CreateCalendarInput) {
     return memory.createCalendar({ ...input, name });
   }
 
+  const viewer = await getAppState();
   const workspaceId = await getWorkspaceId();
   const calendarId = nid("cal");
   const calendarInsert = await getSupabase().from("calendars").insert({
@@ -841,7 +863,7 @@ export async function createCalendarApp(input: CreateCalendarInput) {
 
   const memberInsert = await getSupabase().from("calendar_members").insert({
     calendar_id: calendarId,
-    member_id: (await getAppState()).currentUserId,
+    member_id: viewer.currentUserId,
     role: "OWNER",
   });
   if (memberInsert.error) {
@@ -922,6 +944,7 @@ export async function setShowLunarApp(showLunar: boolean) {
     memory.setShowLunar(showLunar);
     return memory.getState().settings;
   }
+  await getAppState();
   const workspaceId = await getWorkspaceId();
   const { error } = await getSupabase()
     .from("workspace_settings")

@@ -1,9 +1,10 @@
+import { withSession } from "@/lib/api-session";
 import { findAccountByToken, linkKakaoAccount, signUpAccount } from "@/lib/accounts";
 import { isKakaoJsConfigured, isKakaoRestConfigured } from "@/lib/kakao-oauth";
 import { readSessionToken, writeSessionToken } from "@/lib/session";
 
-export async function POST(request: Request) {
-  if (isKakaoRestConfigured() || isKakaoJsConfigured()) {
+export const POST = withSession(async (request: Request) => {
+  if (process.env.NODE_ENV === "production" || isKakaoRestConfigured() || isKakaoJsConfigured()) {
     return Response.json(
       { error: "카카오 앱 키가 있습니다. 카카오 로그인으로 인증해 주세요." },
       { status: 400 },
@@ -33,4 +34,4 @@ export async function POST(request: Request) {
   }
   await writeSessionToken(linked.token);
   return Response.json({ ok: true, name: linked.name, authenticated: true, demo: true });
-}
+});

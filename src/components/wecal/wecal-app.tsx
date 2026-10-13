@@ -28,7 +28,7 @@ import { RenameCalendarButton } from "./rename-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
-import { WriteLockBanner } from "./paid-gate";
+import { TrialDecisionBanner, WriteLockBanner } from "./paid-gate";
 import { PushEnableBanner } from "./push-enable-banner";
 import { useSharedCalendar } from "./use-shared-calendar";
 import { WeCalMark } from "./wecal-mark";
@@ -72,8 +72,8 @@ export function WecalApp({
       : ALL_ID,
   );
   const [view, setView] = useState<"month" | "week">("month");
-  const [year, setYear] = useState(2026);
-  const [month, setMonth] = useState(10);
+  const [year, setYear] = useState(() => Number(todayKey().slice(0, 4)));
+  const [month, setMonth] = useState(() => Number(todayKey().slice(5, 7)));
   const [modal, setModal] = useState(false);
   const [modalDate, setModalDate] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -164,6 +164,23 @@ export function WecalApp({
     const d = new Date(Date.UTC(year, month - 1 + delta, 1));
     setYear(d.getUTCFullYear());
     setMonth(d.getUTCMonth() + 1);
+  }
+
+  function goToday() {
+    setYear(todayYear);
+    setMonth(todayMonth);
+  }
+
+  async function persistLunar(showLunar: boolean) {
+    setState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, showLunar },
+    }));
+    await fetch("/api/v1/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ showLunar }),
+    });
   }
 
   const inviteTargets = orderedCalendars;
@@ -523,10 +540,22 @@ export function WecalApp({
               onOpen={(event) => setSelectedEventId(event.id)}
             />
             {activeCal ? <WriteLockBanner calendar={activeCal} /> : null}
+            {activeCal ? (
+              <TrialDecisionBanner calendar={activeCal} userId={state.currentUserId} />
+            ) : null}
             {active === ALL_ID
               ? orderedCalendars
                   .filter((calendar) => calendar.billingWriteLocked)
                   .map((calendar) => <WriteLockBanner key={calendar.id} calendar={calendar} />)
+              : null}
+            {active === ALL_ID
+              ? orderedCalendars.map((calendar) => (
+                  <TrialDecisionBanner
+                    key={`trial-${calendar.id}`}
+                    calendar={calendar}
+                    userId={state.currentUserId}
+                  />
+                ))
               : null}
             <p className="text-[11px] text-muted-foreground">{briefing}</p>
             {active === ALL_ID ? (
@@ -546,6 +575,27 @@ export function WecalApp({
                 ) : null}
               </div>
             ) : null}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1">
+                <Button variant="outline" size="sm" onClick={() => shiftMonth(-1)}>
+                  이전
+                </Button>
+                <span className="whitespace-nowrap text-xs font-semibold">{monthTitle(year, month)}</span>
+                <Button variant="outline" size="sm" onClick={() => shiftMonth(1)}>
+                  다음
+                </Button>
+                <Button variant="ghost" size="sm" onClick={goToday}>
+                  오늘
+                </Button>
+              </div>
+              <label className="flex shrink-0 items-center gap-1 text-[11px]">
+                <Switch
+                  checked={state.settings.showLunar}
+                  onCheckedChange={(value) => void persistLunar(Boolean(value))}
+                />
+                음력
+              </label>
+            </div>
             {view === "month" ? (
               <MonthView
                 year={year}
@@ -561,6 +611,7 @@ export function WecalApp({
               />
             ) : (
               <WeekView
+                compact
                 anchor={weekAnchor}
                 today={today}
                 state={state}
@@ -650,18 +701,7 @@ export function WecalApp({
           <label className="mt-6 flex items-center gap-2 px-2 text-xs">
             <Switch
               checked={state.settings.showLunar}
-              onCheckedChange={async (v) => {
-                const showLunar = Boolean(v);
-                setState((prev) => ({
-                  ...prev,
-                  settings: { ...prev.settings, showLunar },
-                }));
-                await fetch("/api/v1/settings", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ showLunar }),
-                });
-              }}
+              onCheckedChange={(v) => void persistLunar(Boolean(v))}
             />
             음력 표기
           </label>
@@ -701,6 +741,9 @@ export function WecalApp({
               <Button variant="outline" size="sm" onClick={() => shiftMonth(1)}>
                 다음
               </Button>
+              <Button variant="outline" size="sm" onClick={goToday}>
+                오늘
+              </Button>
               <Button variant="outline" onClick={() => openSettings()}>
                 캘린더 설정
               </Button>
@@ -725,10 +768,22 @@ export function WecalApp({
               onOpen={(event) => setSelectedEventId(event.id)}
             />
             {activeCal ? <WriteLockBanner calendar={activeCal} /> : null}
+            {activeCal ? (
+              <TrialDecisionBanner calendar={activeCal} userId={state.currentUserId} />
+            ) : null}
             {active === ALL_ID
               ? orderedCalendars
                   .filter((calendar) => calendar.billingWriteLocked)
                   .map((calendar) => <WriteLockBanner key={calendar.id} calendar={calendar} />)
+              : null}
+            {active === ALL_ID
+              ? orderedCalendars.map((calendar) => (
+                  <TrialDecisionBanner
+                    key={`trial-desktop-${calendar.id}`}
+                    calendar={calendar}
+                    userId={state.currentUserId}
+                  />
+                ))
               : null}
           </div>
 

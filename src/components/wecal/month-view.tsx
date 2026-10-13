@@ -131,7 +131,7 @@ export function MonthView({
                       ) : null}
                     </div>
                     {holiday ? (
-                      <span className="max-w-14 shrink-0 truncate rounded bg-red-50 px-1 text-[9px] text-[#FF4D4F]">
+                      <span className="max-w-[4.75rem] shrink-0 truncate whitespace-nowrap rounded bg-red-50 px-1 text-[9px] leading-3 text-[#FF4D4F]">
                         {holiday.name}
                       </span>
                     ) : null}

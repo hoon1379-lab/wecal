@@ -1,8 +1,9 @@
+import { withSession } from "@/lib/api-session";
 import { linkKakaoAccount } from "@/lib/accounts";
 import { fetchKakaoProfile } from "@/lib/kakao-oauth";
 import { readSessionToken, writeSessionToken } from "@/lib/session";
 
-export async function POST(request: Request) {
+export const POST = withSession(async (request: Request) => {
   const body = (await request.json()) as { accessToken?: string };
   if (!body.accessToken) {
     return Response.json({ error: "카카오 토큰이 없습니다." }, { status: 400 });
@@ -26,4 +27,4 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-}
+});

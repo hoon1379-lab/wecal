@@ -56,12 +56,14 @@ export async function savePushSubscription(input: StoredSub) {
   if (error) throw new Error(`앱 푸시 저장 실패: ${error.message}`);
 }
 
-export async function deletePushSubscription(endpoint: string) {
+export async function deletePushSubscription(endpoint: string, memberId?: string) {
   if (!isSupabaseConfigured()) {
     memory.deletePushSubscription(endpoint);
     return;
   }
-  const { error } = await getSupabase().from("push_subscriptions").delete().eq("endpoint", endpoint);
+  let query = getSupabase().from("push_subscriptions").delete().eq("endpoint", endpoint);
+  if (memberId) query = query.eq("member_id", memberId);
+  const { error } = await query;
   if (error) throw new Error(`앱 푸시 해제 실패: ${error.message}`);
 }
 

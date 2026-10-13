@@ -1,3 +1,4 @@
+import { withSession } from "@/lib/api-session";
 import { findAccountByToken } from "@/lib/accounts";
 import { getPendingBillingCheckout, startBillingCheckout } from "@/lib/billing";
 import { CHECKOUT_COOKIE } from "@/lib/billing-records";
@@ -16,7 +17,7 @@ async function requireAccount() {
   return null;
 }
 
-export async function GET(request: Request) {
+export const GET = withSession(async (request: Request) => {
   const denied = await requireAccount();
   if (denied) return denied;
   const customerKey = (await cookies()).get(CHECKOUT_COOKIE)?.value ?? "";
@@ -29,9 +30,9 @@ export async function GET(request: Request) {
     return Response.json({ error: result.error }, { status: 400 });
   }
   return Response.json(result);
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withSession(async (request: Request) => {
   const denied = await requireAccount();
   if (denied) return denied;
   const body = (await request.json()) as { plan?: string; calendarId?: string; origin?: string };
@@ -57,4 +58,4 @@ export async function POST(request: Request) {
     });
   }
   return Response.json(result);
-}
+});

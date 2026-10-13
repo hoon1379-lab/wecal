@@ -1,9 +1,10 @@
+import { withSession } from "@/lib/api-session";
 import { findAccountByToken } from "@/lib/accounts";
 import { chargeSavedBilling } from "@/lib/billing";
 import { readSessionToken } from "@/lib/session";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
-export async function POST(request: Request) {
+export const POST = withSession(async (request: Request) => {
   if (isSupabaseConfigured()) {
     const token = await readSessionToken();
     const account = token ? await findAccountByToken(token) : null;
@@ -20,4 +21,4 @@ export async function POST(request: Request) {
     return Response.json({ error: result.error }, { status: 400 });
   }
   return Response.json(result);
-}
+});

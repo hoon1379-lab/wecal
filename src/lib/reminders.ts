@@ -16,9 +16,9 @@ async function deliver(
   tag?: string,
 ) {
   try {
-    await sendPushToMembers(memberIds, { title, body, url, tag });
+    return await sendPushToMembers(memberIds, { title, body, url, tag });
   } catch {
-    // 발송 표시는 남기고 푸시 실패는 무시한다.
+    return { sent: 0 };
   }
 }
 
@@ -44,7 +44,7 @@ export async function dispatchDueReminders(now = new Date()) {
     .select("event_id,offset_minutes,channel")
     .is("sent_at", null);
   if (error) throw new Error(`사전 알림 조회 실패: ${error.message}`);
-  if (!rows?.length) return { sent: 0 };
+  if (!rows?.length) return { sent: trial.sent, trial: trial.sent };
 
   const eventIds = [...new Set(rows.map((row) => row.event_id as string))];
   const { data: events, error: eventError } = await supabase
@@ -75,13 +75,14 @@ export async function dispatchDueReminders(now = new Date()) {
     const fireAt = new Date(event.start_time as string).getTime() - Number(row.offset_minutes) * 60_000;
     if (now.getTime() < fireAt) continue;
     const title = (event.title as string) || "일정";
-    await deliver(
+    const delivered = await deliver(
       membersByCalendar.get(event.calendar_id as string) ?? [],
       `사전 알림 · ${title}`,
       `${reminderLabel(Number(row.offset_minutes))}입니다. 지금 일정을 확인해 주세요.`,
       `/app?calendar=${event.calendar_id}`,
       `wecal-reminder:${event.id}:${row.offset_minutes}`,
     );
+    if (delivered.sent < 1) continue;
     const { error: updateError } = await supabase
       .from("event_reminders")
       .update({ sent_at: firedAt })

@@ -2,6 +2,12 @@
 
 import Link from "next/link";
 import { Lock, Sparkles } from "lucide-react";
+import {
+  canSeeTrialNotice,
+  trialElapsedDay,
+  trialNeedsDecision,
+  TRIAL_NOTICES,
+} from "@/lib/billing-trial";
 import { isOfficerRole, type Calendar } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +66,36 @@ export function WriteLockBanner({ calendar }: { calendar: Calendar }) {
       ) : (
         " 방장이 이용권을 결제하면 이후 일정 권한이 다시 열립니다."
       )}
+    </div>
+  );
+}
+
+export function TrialDecisionBanner({
+  calendar,
+  userId,
+}: {
+  calendar: Calendar;
+  userId: string;
+}) {
+  if (!canSeeTrialNotice(calendar, userId) || !calendar.billingTrialStartedAt) return null;
+  const day = trialElapsedDay(calendar.billingTrialStartedAt);
+  const decide = trialNeedsDecision(calendar);
+  if (day < TRIAL_NOTICES.twoDay.day) return null;
+  return (
+    <div
+      className={cn(
+        "rounded-xl border px-3 py-2 text-sm leading-5",
+        decide
+          ? "border-[#f9ab00] bg-[#fef7e0] text-[#b06000]"
+          : "border-[#c6dafc] bg-[#e8f0fe] text-[#174ea6]",
+      )}
+    >
+      {decide
+        ? `${calendar.name} 무료 체험 ${day}일차입니다. 지금 결제하면 이용권이 이어지고, 반응이 없으면 권한이 회수됩니다.`
+        : `${calendar.name} 무료 체험 ${day}일차입니다. 11일차에 진행 여부를 결정해 주세요.`}{" "}
+      <Link href={`/billing?calendar=${encodeURIComponent(calendar.id)}`} className="font-medium underline">
+        이용권에서 결정
+      </Link>
     </div>
   );
 }

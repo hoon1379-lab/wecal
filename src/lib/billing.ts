@@ -741,16 +741,20 @@ export async function dispatchTrialNotices(now = new Date()) {
       if (already) continue;
       const copy = noticeCopy(kind);
       const recipients = await trialNoticeRecipients(secret.calendarId, secret.payerId);
+      let delivered = 0;
       try {
-        await sendPushToMembers(recipients, {
-          title: copy.title,
-          body: copy.body,
-          url: `/billing?calendar=${encodeURIComponent(secret.calendarId)}`,
-          tag: `wecal-trial:${secret.calendarId}:${kind}`,
-        });
+        delivered = (
+          await sendPushToMembers(recipients, {
+            title: copy.title,
+            body: copy.body,
+            url: `/billing?calendar=${encodeURIComponent(secret.calendarId)}`,
+            tag: `wecal-trial:${secret.calendarId}:${kind}`,
+          })
+        ).sent;
       } catch {
-        // 알림 표시는 남기고 푸시 실패는 무시한다.
+        delivered = 0;
       }
+      if (delivered < 1) continue;
       const stamped = now.toISOString();
       next =
         kind === "2d"

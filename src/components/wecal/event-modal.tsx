@@ -39,6 +39,7 @@ import {
   dateSelectYears,
   daysInMonth,
 } from "@/components/wecal/korean-date-select";
+import { KoreanTimeSelect } from "@/components/wecal/korean-time-select";
 import { CalendarChipList } from "@/components/wecal/calendar-chips";
 import { sortByCalendarOrder } from "@/lib/calendar-prefs";
 import {
@@ -126,7 +127,7 @@ export function EventModal({
   const [dateTimes, setDateTimes] = useState<Record<string, { start: string; end: string }>>({});
   const [miniYear, setMiniYear] = useState(Number(initialDate.slice(0, 4)));
   const [miniMonth, setMiniMonth] = useState(Number(initialDate.slice(5, 7)));
-  const [hasPoll, setHasPoll] = useState(true);
+  const [hasPoll, setHasPoll] = useState(false);
   const [capacity, setCapacity] = useState(8);
   const [waitlist, setWaitlist] = useState(true);
   const [guest, setGuest] = useState(true);
@@ -152,11 +153,8 @@ export function EventModal({
 
   useEffect(() => {
     if (!open) return;
-    setSelected(defaultSelectedIds(writable, activeCalendarId, overlayCalendarIds));
-    const parsed = parseDateKey(initialDate);
-    setMiniYear(parsed.year);
-    setMiniMonth(parsed.month);
-  }, [open]);
+    resetForm();
+  }, [open, initialDate]);
 
   const selectedCals = writable.filter((c) => selected.includes(c.id));
   const selectedTypes = new Set(selectedCals.map((c) => c.type));
@@ -179,7 +177,7 @@ export function EventModal({
     setEndH("21:00");
     setAllDay(false);
     setDateTimes({});
-    setHasPoll(true);
+    setHasPoll(false);
     setCapacity(8);
     setWaitlist(true);
     setGuest(true);
@@ -499,11 +497,15 @@ export function EventModal({
             <div className="flex gap-2">
               <div className="flex-1">
                 <Label className="text-xs">시작</Label>
-                <Input type="time" className="mt-0.5 h-8" value={startH} onChange={(e) => setStartH(e.target.value)} />
+                <div className="mt-0.5">
+                  <KoreanTimeSelect idPrefix="event-create-start" value={startH} onChange={setStartH} />
+                </div>
               </div>
               <div className="flex-1">
                 <Label className="text-xs">종료</Label>
-                <Input type="time" className="mt-0.5 h-8" value={endH} onChange={(e) => setEndH(e.target.value)} />
+                <div className="mt-0.5">
+                  <KoreanTimeSelect idPrefix="event-create-end" value={endH} onChange={setEndH} />
+                </div>
               </div>
             </div>
           ) : null}
@@ -566,25 +568,25 @@ export function EventModal({
                 {dates.map((d) => (
                   <div key={d} className="flex items-center gap-2 text-[11px]">
                     <span className="w-[9.5rem] shrink-0">{chipDateLabel(d)}</span>
-                    <Input
-                      type="time"
-                      className="h-7"
+                    <KoreanTimeSelect
+                      compact
+                      idPrefix={`event-create-${d}-start`}
                       value={dateTimes[d]?.start ?? startH}
-                      onChange={(e) =>
+                      onChange={(start) =>
                         setDateTimes((p) => ({
                           ...p,
-                          [d]: { start: e.target.value, end: p[d]?.end ?? endH },
+                          [d]: { start, end: p[d]?.end ?? endH },
                         }))
                       }
                     />
-                    <Input
-                      type="time"
-                      className="h-7"
+                    <KoreanTimeSelect
+                      compact
+                      idPrefix={`event-create-${d}-end`}
                       value={dateTimes[d]?.end ?? endH}
-                      onChange={(e) =>
+                      onChange={(end) =>
                         setDateTimes((p) => ({
                           ...p,
-                          [d]: { start: p[d]?.start ?? startH, end: e.target.value },
+                          [d]: { start: p[d]?.start ?? startH, end },
                         }))
                       }
                     />
@@ -622,7 +624,7 @@ export function EventModal({
               <div className="space-y-1.5">
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div>
-                    <Label className="text-xs">정원 N</Label>
+                    <Label className="text-xs">정원</Label>
                     <Input
                       type="number"
                       min={1}

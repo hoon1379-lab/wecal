@@ -16,6 +16,7 @@ export function WeekView({
   calendarsById,
   showLunar,
   mergeSameTime,
+  compact = false,
   onSelectEvent,
   onPickDate,
 }: {
@@ -26,6 +27,7 @@ export function WeekView({
   calendarsById: Map<string, Calendar>;
   showLunar: boolean;
   mergeSameTime?: boolean;
+  compact?: boolean;
   onSelectEvent: (e: CalendarEvent) => void;
   onPickDate: (dateKey: string) => void;
 }) {
@@ -37,7 +39,8 @@ export function WeekView({
   return (
     <div
       className={cn(
-        "grid grid-cols-7 overflow-hidden rounded-xl border bg-white",
+        "overflow-hidden rounded-xl border bg-white",
+        compact ? "flex flex-col" : "grid grid-cols-7",
         isThisWeek && "border-[3px] border-[#1677FF]",
       )}
     >
@@ -62,32 +65,41 @@ export function WeekView({
               }
             }}
             className={cn(
-              "min-h-[420px] cursor-pointer border-r p-2 last:border-r-0 hover:bg-blue-50/30",
+              "cursor-pointer hover:bg-blue-50/30",
+              compact
+                ? "flex gap-2 border-b px-2 py-2 last:border-b-0"
+                : "min-h-[420px] border-r p-2 last:border-r-0",
               isThisWeek && "bg-[#E8F1FF]",
               isToday && "bg-[#D6E8FF]",
             )}
           >
-            <div className="text-center text-xs font-semibold" style={{ color: dateNumberColor(key) }}>
-              {WEEKDAYS[i]}
+            <div className={cn(compact ? "w-12 shrink-0 text-center" : null)}>
+              <div className="text-center text-xs font-semibold" style={{ color: dateNumberColor(key) }}>
+                {WEEKDAYS[i]}
+              </div>
+              <div
+                className={cn(
+                  "mx-auto mt-1 flex items-center justify-center rounded-full text-sm font-bold",
+                  compact ? "size-7" : "size-8",
+                  isToday && "bg-[#1677FF] text-white",
+                )}
+                style={isToday ? undefined : { color: dateNumberColor(key) }}
+              >
+                {Number(key.slice(8))}
+              </div>
+              {holiday ? (
+                <p className="mt-1 text-center text-[10px] leading-3 text-[#FF4D4F]">{holiday.name}</p>
+              ) : null}
+              {lunar ? (
+                <p className="text-center" style={{ color: COLOR_LUNAR, fontSize: 9 }}>
+                  {lunar.label}
+                </p>
+              ) : null}
             </div>
-            <div
-              className={cn(
-                "mx-auto mt-1 flex size-8 items-center justify-center rounded-full text-sm font-bold",
-                isToday && "bg-[#1677FF] text-white",
-              )}
-              style={isToday ? undefined : { color: dateNumberColor(key) }}
-            >
-              {Number(key.slice(8))}
-            </div>
-            {holiday ? (
-              <p className="mt-1 text-center text-[10px] text-[#FF4D4F]">{holiday.name}</p>
-            ) : null}
-            {lunar ? (
-              <p className="text-center" style={{ color: COLOR_LUNAR, fontSize: 9 }}>
-                {lunar.label}
-              </p>
-            ) : null}
-            <div className="mt-2 space-y-px">
+            <div className={cn("space-y-px", compact ? "min-w-0 flex-1" : "mt-2")}>
+              {groups.length === 0 && compact ? (
+                <p className="pt-2 text-[11px] text-muted-foreground">빈 날</p>
+              ) : null}
               {groups.map((group) => (
                 <EventChip
                   key={group.map((event) => event.id).join("-")}

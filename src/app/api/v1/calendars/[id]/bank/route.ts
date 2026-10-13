@@ -1,9 +1,10 @@
+import { withSession } from "@/lib/api-session";
 import { setCalendarBankApp } from "@/lib/repository";
 
-export async function POST(
+export const POST = withSession(async (
   request: Request,
   ctx: { params: Promise<{ id: string }> },
-) {
+) => {
   const { id } = await ctx.params;
   const body = (await request.json()) as {
     bankName?: string;
@@ -19,4 +20,4 @@ export async function POST(
     return Response.json(result, { status: 400 });
   }
   return Response.json(result);
-}
+});

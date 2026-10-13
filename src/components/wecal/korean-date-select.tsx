@@ -33,11 +33,14 @@ export function KoreanDateSelect({
   value,
   onChange,
   idPrefix,
+  allowEmpty = false,
 }: {
   value: string;
   onChange: (next: string) => void;
   idPrefix: string;
+  allowEmpty?: boolean;
 }) {
+  const empty = allowEmpty && !value;
   const parsed = parseDateKey(value || todayKey());
   const maxDay = daysInMonth(parsed.year, parsed.month);
   const day = Math.min(parsed.day || 1, maxDay);
@@ -52,9 +55,17 @@ export function KoreanDateSelect({
         id={`${idPrefix}-year`}
         aria-label="연"
         className={cn(DATE_SELECT_CLASS, "min-w-[5.5rem]")}
-        value={parsed.year}
-        onChange={(event) => emit(Number(event.target.value), parsed.month, day)}
+        value={empty ? "" : parsed.year}
+        onChange={(event) => {
+          const year = Number(event.target.value);
+          if (!year) {
+            onChange("");
+            return;
+          }
+          emit(year, empty ? 1 : parsed.month, empty ? 1 : day);
+        }}
       >
+        {allowEmpty ? <option value="">연</option> : null}
         {dateSelectYears(parsed.year).map((item) => (
           <option key={item} value={item}>
             {item}년
@@ -65,9 +76,17 @@ export function KoreanDateSelect({
         id={`${idPrefix}-month`}
         aria-label="월"
         className={cn(DATE_SELECT_CLASS, "min-w-[4.25rem]")}
-        value={parsed.month}
-        onChange={(event) => emit(parsed.year, Number(event.target.value), day)}
+        value={empty ? "" : parsed.month}
+        onChange={(event) => {
+          const month = Number(event.target.value);
+          if (!month) {
+            onChange("");
+            return;
+          }
+          emit(empty ? 1990 : parsed.year, month, empty ? 1 : day);
+        }}
       >
+        {allowEmpty ? <option value="">월</option> : null}
         {Array.from({ length: 12 }, (_, index) => index + 1).map((item) => (
           <option key={item} value={item}>
             {item}월
@@ -78,9 +97,17 @@ export function KoreanDateSelect({
         id={`${idPrefix}-day`}
         aria-label="일"
         className={cn(DATE_SELECT_CLASS, "min-w-[4.25rem]")}
-        value={day}
-        onChange={(event) => emit(parsed.year, parsed.month, Number(event.target.value))}
+        value={empty ? "" : day}
+        onChange={(event) => {
+          const nextDay = Number(event.target.value);
+          if (!nextDay) {
+            onChange("");
+            return;
+          }
+          emit(empty ? 1990 : parsed.year, empty ? 1 : parsed.month, nextDay);
+        }}
       >
+        {allowEmpty ? <option value="">일</option> : null}
         {Array.from({ length: maxDay }, (_, index) => index + 1).map((item) => (
           <option key={item} value={item}>
             {item}일

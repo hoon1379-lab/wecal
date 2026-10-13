@@ -25,12 +25,15 @@ PORT=44000 npm run dev
 
 ## Supabase
 
-연결에 필요한 값은 다음 두 개입니다.
+연결에 필요한 값은 다음입니다.
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 ```
+
+서버 API는 서비스 롤 키가 있으면 그 키로 DB에 붙습니다. 브라우저에 노출되는 publishable 키만 있으면 로컬 시연은 되지만, 출시 환경에서는 서비스 롤 키를 넣어야 합니다.
 
 멤버 초대는 캘린더 링크를 복사해 단체방에 붙이는 방식입니다. 링크를 연 사람은 가입 전에 웹사이트처럼 그 캘린더 일정만 보고, 회원가입하거나 로그인해 들어오면 그 캘린더 멤버가 됩니다. 다른 공유 캘린더에는 자동으로 들어가지 않습니다. 여러 명이 들어올 수 있습니다.
 
@@ -61,7 +64,7 @@ KAKAO_REDIRECT_URI=http://127.0.0.1:43123/api/v1/auth/kakao/callback
 
 DB 스키마와 seed는 `supabase/migrations/`에 있습니다. `workspaces`, `members`, `calendars`, `calendar_members`, `events`, `poll_responses`, `dues_records`, `notifications`, `workspace_settings`를 사용하며 모든 공개 테이블에 RLS가 적용됩니다.
 
-현재 MVP는 인증 없는 데모 워크스페이스 정책입니다. 실제 사용자 출시 전에는 Supabase Auth와 캘린더 멤버십 기반 정책으로 교체해야 합니다.
+캘린더 앱(`/app`)은 이메일 가입·로그인과 세션 쿠키가 있어야 열립니다. Supabase가 연결된 환경에서는 세션이 없으면 API가 401을 내고, 내 캘린더·멤버·일정만 내려줍니다. 서버는 `SUPABASE_SERVICE_ROLE_KEY`가 있으면 그 키로 DB에 붙습니다. 로컬에서 키가 없으면 메모리 시연 데이터로 동작합니다.
 
 ## MVP에 들어 있는 것
 
