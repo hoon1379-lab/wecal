@@ -72,6 +72,7 @@ export interface UpdateEventInput {
   capacityLimit?: number | null;
   allowWaitlist?: boolean;
   allowGuest?: boolean;
+  showDday?: boolean;
   workType?: WorkType | null;
   visibility?: Visibility;
   updatedAt?: string;
@@ -100,6 +101,7 @@ export interface CalendarEvent {
   allowWaitlist?: boolean;
   allowGuest?: boolean;
   isKyeDay?: boolean;
+  showDday?: boolean;
   bulkGroupId?: string;
   crossPostGroupId?: string;
   createdBy: string;
@@ -201,6 +203,7 @@ export interface CommonPayload {
   allow_waitlist?: boolean;
   allow_guest?: boolean;
   is_kye_day?: boolean;
+  show_dday?: boolean;
   reminder_offsets?: ReminderOffset[];
   recurrence_note?: string;
 }
@@ -213,6 +216,7 @@ export interface TypeOverride {
   allow_waitlist?: boolean;
   allow_guest?: boolean;
   is_kye_day?: boolean;
+  show_dday?: boolean;
 }
 
 export interface BulkCreateRequest {

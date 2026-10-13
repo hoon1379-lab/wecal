@@ -101,7 +101,9 @@ function TodayDdayList({
     <aside className="w-[7.25rem] shrink-0 border-l border-[#e8eaed] pl-2.5">
       <p className="text-[10px] font-semibold tracking-wide text-muted-foreground">오늘 기준</p>
       {items.length === 0 ? (
-        <p className="mt-1 text-[10px] leading-4 text-muted-foreground">오늘 이후 일정이 없습니다.</p>
+        <p className="mt-1 text-[10px] leading-4 text-muted-foreground">
+          디데이로 켠 일정이 없습니다.
+        </p>
       ) : (
         <ul className="mt-1 space-y-1">
           {items.map((item) => {

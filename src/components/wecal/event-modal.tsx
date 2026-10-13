@@ -114,6 +114,7 @@ export function EventModal({
   const [workType, setWorkType] = useState<WorkType | "">("");
   const [busy, setBusy] = useState(false);
   const [kyeDay, setKyeDay] = useState(false);
+  const [showDday, setShowDday] = useState(false);
   const [lunarRecur, setLunarRecur] = useState(false);
   const [lunarYearly, setLunarYearly] = useState(true);
   const [includeLeap, setIncludeLeap] = useState(false);
@@ -160,6 +161,7 @@ export function EventModal({
     setWorkType("");
     setBusy(false);
     setKyeDay(false);
+    setShowDday(false);
     setLunarRecur(false);
     setSolarRecurrence("NONE");
     setRecurrenceCount(4);
@@ -254,6 +256,7 @@ export function EventModal({
           allow_waitlist: hasPoll && waitlist,
           allow_guest: hasPoll && guest,
           is_kye_day: cal.type === "KYE" && kyeDay,
+          show_dday: showDday,
         };
       }
     }
@@ -280,6 +283,7 @@ export function EventModal({
           visibility: busy ? "BUSY" : "PUBLIC",
           work_type: workType || null,
           location: location || undefined,
+          show_dday: showDday,
           reminder_offsets: reminderOffsets,
           recurrence_note: lunarRecur
             ? `음력 ${lunarYearly ? "매년" : "매월"}${includeLeap ? " · 윤달 포함" : ""}`
@@ -325,30 +329,32 @@ export function EventModal({
       open={open}
       labelledBy="event-create-title"
       onClose={() => onOpenChange(false)}
-      size="wide"
+      size="form"
     >
-        <div className="shrink-0 border-b px-3 py-2.5">
-          <div className="flex items-start justify-between gap-2">
+        <div className="shrink-0 border-b px-3 py-1.5">
+          <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 id="event-create-title" className="text-[15px] font-semibold">
+              <h2 id="event-create-title" className="text-sm font-semibold">
                 일정 등록
               </h2>
-              <p className="text-xs text-muted-foreground">
-                여러 캘린더와 여러 날짜를 한 번에 등록합니다. 전체 요약과 iCal은 대상이 아닙니다.
+              <p className="text-[11px] text-muted-foreground">
+                여러 캘린더·날짜를 한 번에 넣을 수 있습니다.
               </p>
             </div>
             <button
               type="button"
               aria-label="닫기"
               onClick={() => onOpenChange(false)}
-              className="flex size-8 shrink-0 items-center justify-center rounded-md text-lg leading-none text-muted-foreground hover:bg-muted"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-lg leading-none text-muted-foreground hover:bg-muted"
             >
               ×
             </button>
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
           <div
             ref={calendarBlockRef}
             className={cn(
@@ -356,10 +362,8 @@ export function EventModal({
               error?.includes("캘린더") && "rounded-lg ring-2 ring-red-400 ring-offset-2",
             )}
           >
-            <Label className="mb-1.5 block text-sm">등록할 캘린더 (여러 개 가능)</Label>
-            <p className="mb-2 text-xs text-muted-foreground">
-              파란 칩이 지금 넣을 캘린더입니다. 칩을 눌러 더하거나 빼세요. 미니 달력의 날짜와는 다릅니다.
-            </p>
+            <Label className="mb-1 block text-xs">캘린더</Label>
+            <p className="mb-1 text-[11px] text-muted-foreground">칩을 눌러 넣을 캘린더를 고릅니다.</p>
             <CalendarChipList
               calendars={listedCalendars.map((calendar) => ({
                 calendar,
@@ -383,7 +387,7 @@ export function EventModal({
                 </button>
               }
             />
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-1 text-[11px] text-muted-foreground">
               선택됨:{" "}
               {selectedCals.length
                 ? `${selectedCals.map((c) => c.name).join(" · ")} (${selectedCals.length})`
@@ -392,146 +396,65 @@ export function EventModal({
           </div>
 
           {mixed ? (
-            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              투표·정원은 동호회/소모임에만, 업무 태그는 업무 캘린더에만 적용됩니다. 개인·커플 캘린더에는 투표를 넣지 않습니다.
+            <p className="rounded-md bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+              투표는 동호회·소모임·계모임에만, 업무 태그는 업무 캘린더에만 적용됩니다.
             </p>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <Label htmlFor="title">제목</Label>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Label htmlFor="title" className="text-xs">제목</Label>
               <Input
                 id="title"
-                className="mt-1"
+                className="mt-0.5 h-8"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="팀 회식"
               />
             </div>
-            <div className="sm:col-span-2">
-              <Label htmlFor="loc">📍 장소</Label>
+            <div>
+              <Label htmlFor="loc" className="text-xs">장소</Label>
               <Input
                 id="loc"
-                className="mt-1"
+                className="mt-0.5 h-8"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="장소명 또는 주소를 입력하세요 (예: 합정 보드카페)"
+                placeholder="합정 보드카페"
               />
-              <p className="mt-1 text-xs text-muted-foreground">
-                선택한 모든 날짜와 캘린더 일정에 같은 장소가 저장됩니다.
-              </p>
             </div>
           </div>
 
-          <div className="space-y-2 rounded-lg border border-[#1677FF]/30 bg-blue-50/40 p-2.5">
-            <NativeToggle
-              checked={hasPoll}
-              onChange={setHasPoll}
-              label="참석 여부 투표 받기"
-            />
-            <p className="text-xs text-muted-foreground">
-              동호회·소모임·계모임에 저장됩니다. 업무·개인·커플 캘린더에는 넣지 않습니다.
-            </p>
-            {hasPoll ? (
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <Label>정원 N</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      className="mt-1"
-                      value={capacity}
-                      onChange={(e) => setCapacity(Number(e.target.value))}
-                    />
-                  </div>
-                  <div className="flex flex-col justify-end gap-2">
-                    <NativeToggle
-                      checked={waitlist}
-                      onChange={setWaitlist}
-                      label="초과는 대기"
-                    />
-                    <NativeToggle
-                      checked={guest}
-                      onChange={setGuest}
-                      label="+1명 동반"
-                    />
-                  </div>
-                </div>
-                {effectiveDates.length > 1 ? (
-                  <p className="text-xs text-blue-700">
-                    반복 일정 {effectiveDates.length}건마다 독립된 참석 투표를 생성합니다.
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="space-y-2 rounded-lg border p-2.5">
-            <p className="text-sm font-medium">업무 태그</p>
-            <p className="text-xs text-muted-foreground">업무 캘린더에만 저장됩니다.</p>
-            <div className="flex flex-wrap gap-1">
-              {(Object.keys(WORK_TYPE_LABEL) as WorkType[]).map((w) => (
-                <Button
-                  key={w}
-                  type="button"
-                  size="xs"
-                  variant={workType === w ? "default" : "outline"}
-                  onClick={() => setWorkType(workType === w ? "" : w)}
-                >
-                  {WORK_TYPE_LABEL[w]}
-                </Button>
-              ))}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex items-center gap-1.5">
+              <Switch checked={allDay} onCheckedChange={(v) => setAllDay(Boolean(v))} id="allday" />
+              <Label htmlFor="allday" className="text-xs">종일</Label>
             </div>
-            <NativeToggle
-              checked={busy}
-              onChange={setBusy}
-              label="비공개 처리 — 팀원에게는 ‘바쁨’만"
-            />
-          </div>
-
-          <div className="space-y-1 rounded-lg border p-2.5">
-            <NativeToggle
-              checked={kyeDay}
-              onChange={setKyeDay}
-              label="곗날 하이라이트"
-            />
-            <p className="text-xs text-muted-foreground">계모임만 단독 선택했을 때 적용됩니다.</p>
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Switch
                 checked={multiDate}
-                onCheckedChange={(v) => {
-                  setMultiDate(Boolean(v));
-                }}
+                onCheckedChange={(v) => setMultiDate(Boolean(v))}
                 id="multi"
               />
-              <Label htmlFor="multi">여러 날짜 동시 선택</Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch checked={allDay} onCheckedChange={(v) => setAllDay(Boolean(v))} id="allday" />
-              <Label htmlFor="allday">종일</Label>
+              <Label htmlFor="multi" className="text-xs">여러 날짜</Label>
             </div>
           </div>
 
           {!allDay ? (
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <div className="flex-1">
-                <Label>시작</Label>
-                <Input type="time" className="mt-1" value={startH} onChange={(e) => setStartH(e.target.value)} />
+                <Label className="text-xs">시작</Label>
+                <Input type="time" className="mt-0.5 h-8" value={startH} onChange={(e) => setStartH(e.target.value)} />
               </div>
               <div className="flex-1">
-                <Label>종료</Label>
-                <Input type="time" className="mt-1" value={endH} onChange={(e) => setEndH(e.target.value)} />
+                <Label className="text-xs">종료</Label>
+                <Input type="time" className="mt-0.5 h-8" value={endH} onChange={(e) => setEndH(e.target.value)} />
               </div>
             </div>
           ) : null}
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-sm font-medium">
+            <div className="mb-1 flex items-center justify-between">
+              <p className="text-xs font-medium">
                 {miniYear}년 {miniMonth}월
               </p>
               <div className="flex gap-1">
@@ -543,7 +466,7 @@ export function EventModal({
                 </Button>
               </div>
             </div>
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
+            <div className="grid grid-cols-7 gap-px text-center text-[10px]">
               {WEEKDAYS.map((d, i) => (
                 <div
                   key={d}
@@ -560,7 +483,7 @@ export function EventModal({
                     type="button"
                     onClick={() => toggleDate(cell.dateKey)}
                     className={cn(
-                      "h-8 rounded text-xs",
+                      "h-6 rounded text-[11px]",
                       !cell.inMonth && "opacity-30",
                       on ? "bg-blue-600 text-white" : "hover:bg-muted",
                     )}
@@ -570,11 +493,11 @@ export function EventModal({
                 );
               })}
             </div>
-            <div className="mt-2 flex flex-wrap gap-1">
+            <div className="mt-1.5 flex flex-wrap gap-1">
               {dates.map((d) => (
                 <span
                   key={d}
-                  className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-800"
+                  className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-px text-[11px] text-blue-800"
                 >
                   {chipDateLabel(d)}
                   {solarRecurrence === "FIVE" || solarRecurrence === "TEN" ? null : (
@@ -586,10 +509,10 @@ export function EventModal({
               ))}
             </div>
             {multiDate && dates.length > 0 ? (
-              <div className="mt-2 space-y-1">
+              <div className="mt-1.5 space-y-1">
                 {dates.map((d) => (
-                  <div key={d} className="flex items-center gap-2 text-xs">
-                    <span className="w-28">{chipDateLabel(d)}</span>
+                  <div key={d} className="flex items-center gap-2 text-[11px]">
+                    <span className="w-24">{chipDateLabel(d)}</span>
                     <Input
                       type="time"
                       className="h-7"
@@ -619,16 +542,98 @@ export function EventModal({
           </div>
 
           {holidayNote ? (
-            <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{holidayNote}</p>
+            <p className="rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-700">{holidayNote}</p>
           ) : null}
+            </div>
 
-          <div className="rounded-lg border p-2.5">
-            <p className="text-sm font-medium">🔔 사전 알림</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              필요한 알림을 여러 개 선택할 수 있습니다. 시간이 되면 화면 우측 하단에 알림이 뜨고,
-              확인을 눌러야 닫힙니다.
+            <div className="space-y-2">
+          <NativeToggle
+            checked={showDday}
+            onChange={setShowDday}
+            label="디데이"
+          />
+          <p className="-mt-1 text-[11px] text-muted-foreground">
+            켠 일정만 다가오는 일정 오른쪽 목록에 나갑니다.
+          </p>
+
+          <div className="space-y-1.5 rounded-lg border border-[#1677FF]/30 bg-blue-50/40 p-2">
+            <NativeToggle
+              checked={hasPoll}
+              onChange={setHasPoll}
+              label="참석 여부 투표 받기"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              동호회·소모임·계모임에만 저장됩니다.
             </p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            {hasPoll ? (
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <Label className="text-xs">정원 N</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      className="mt-0.5 h-8"
+                      value={capacity}
+                      onChange={(e) => setCapacity(Number(e.target.value))}
+                    />
+                  </div>
+                  <div className="flex flex-col justify-end gap-2">
+                    <NativeToggle
+                      checked={waitlist}
+                      onChange={setWaitlist}
+                      label="초과는 대기"
+                    />
+                    <NativeToggle
+                      checked={guest}
+                      onChange={setGuest}
+                      label="+1명 동반"
+                    />
+                  </div>
+                </div>
+                {effectiveDates.length > 1 ? (
+                  <p className="text-xs text-blue-700">
+                    반복 일정 {effectiveDates.length}건마다 독립된 참석 투표를 생성합니다.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5 rounded-lg border p-2">
+            <p className="text-xs font-medium">업무 태그 <span className="font-normal text-muted-foreground">업무 캘린더만</span></p>
+            <div className="flex flex-wrap gap-1">
+              {(Object.keys(WORK_TYPE_LABEL) as WorkType[]).map((w) => (
+                <Button
+                  key={w}
+                  type="button"
+                  size="xs"
+                  variant={workType === w ? "default" : "outline"}
+                  onClick={() => setWorkType(workType === w ? "" : w)}
+                >
+                  {WORK_TYPE_LABEL[w]}
+                </Button>
+              ))}
+            </div>
+            <NativeToggle
+              checked={busy}
+              onChange={setBusy}
+              label="비공개(바쁨만)"
+            />
+          </div>
+
+          <div className="space-y-1 rounded-lg border p-2">
+            <NativeToggle
+              checked={kyeDay}
+              onChange={setKyeDay}
+              label="곗날 하이라이트"
+            />
+            <p className="text-[11px] text-muted-foreground">계모임만 단독 선택했을 때 적용됩니다.</p>
+          </div>
+
+          <div className="rounded-lg border p-2">
+            <p className="text-xs font-medium">사전 알림</p>
+            <div className="mt-1.5 flex flex-wrap gap-1">
               {REMINDER_OPTIONS.map((option) => {
                 const checked = reminderOffsets.includes(option.value);
                 return (
@@ -658,9 +663,9 @@ export function EventModal({
             </div>
           </div>
 
-          <div className="rounded-lg border p-2.5">
-            <p className="text-sm font-medium">🔁 양력 반복 일정</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="rounded-lg border p-2">
+            <p className="text-xs font-medium">양력 반복</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {(
                 [
                   ["NONE", "반복 안 함"],
@@ -827,7 +832,7 @@ export function EventModal({
             </p>
           </div>
 
-          <div className="rounded-lg border p-2.5">
+          <div className="rounded-lg border p-2">
             <div className="flex items-center gap-2">
               <Switch
                 checked={lunarRecur}
@@ -838,7 +843,7 @@ export function EventModal({
                 }}
                 id="lunar"
               />
-              <Label htmlFor="lunar">🌙 음력 기준 반복</Label>
+              <Label htmlFor="lunar" className="text-xs">음력 반복</Label>
             </div>
             {lunarRecur ? (
               <div className="mt-2 flex flex-wrap gap-3 text-xs">
@@ -875,16 +880,18 @@ export function EventModal({
           </div>
 
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
+            </div>
+          </div>
         </div>
 
         <AppPopupFooter>
           <div className="flex gap-1.5">
-            <Button type="button" variant="outline" className="h-10 flex-1" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" className="h-9 flex-1" onClick={() => onOpenChange(false)}>
               취소
             </Button>
             <Button
               type="button"
-              className="h-10 min-w-0 flex-1 bg-[#1677FF] text-white hover:bg-[#1677FF]/90"
+              className="h-9 min-w-0 flex-1 bg-[#1677FF] text-white hover:bg-[#1677FF]/90"
               disabled={saving}
               onClick={() => void submit()}
             >
@@ -966,7 +973,7 @@ function NativeToggle({
       type="button"
       onClick={() => onChange(!checked)}
       className={cn(
-        "flex h-9 w-full touch-manipulation items-center justify-between rounded-lg border px-2.5 text-left text-sm font-semibold",
+        "flex h-8 w-full touch-manipulation items-center justify-between rounded-md border px-2 text-left text-xs font-semibold",
         checked
           ? "border-blue-400 bg-blue-50 text-blue-800"
           : "border-input bg-white text-muted-foreground",

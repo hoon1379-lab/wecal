@@ -143,6 +143,7 @@ export function bulkCreate(
         allowWaitlist: Boolean(merged.allow_waitlist),
         allowGuest: Boolean(merged.allow_guest),
         isKyeDay: Boolean(merged.is_kye_day),
+        showDday: Boolean(merged.show_dday),
         bulkGroupId,
         crossPostGroupId,
         createdBy: actorId,
@@ -320,11 +321,12 @@ export function upcomingHorizon(fromDateKey: string) {
   return { start, end: addDays(start, 6) };
 }
 
-/** 오늘부터의 다가오는 일정을 시각·제목 기준으로 묶어 디데이 목록에 씁니다. */
+/** 디데이를 켠 일정만 오늘부터 묶어 다가오는 일정 오른쪽 목록에 씁니다. */
 export function upcomingFromToday(events: CalendarEvent[], today: string, limit = 6) {
   const seen = new Set<string>();
   const list: CalendarEvent[] = [];
   for (const event of [...events].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
+    if (!event.showDday) continue;
     const day = eventDateKey(event.startTime);
     if (day < today) continue;
     const stamp = `${day}|${event.title.trim()}|${event.startTime.slice(0, 16)}`;

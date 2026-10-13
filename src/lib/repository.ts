@@ -229,6 +229,7 @@ export async function getAppState(): Promise<AppState> {
     allowWaitlist: row.allow_waitlist,
     allowGuest: row.allow_guest,
     isKyeDay: row.is_kye_day,
+    showDday: Boolean(row.show_dday),
     bulkGroupId: row.bulk_group_id ?? undefined,
     crossPostGroupId: row.cross_post_group_id ?? undefined,
     createdBy: row.created_by,
@@ -343,6 +344,7 @@ function eventRow(event: CalendarEvent, workspaceId: string) {
     allow_waitlist: event.allowWaitlist ?? false,
     allow_guest: event.allowGuest ?? false,
     is_kye_day: event.isKyeDay ?? false,
+    show_dday: event.showDday ?? false,
     bulk_group_id: event.bulkGroupId ?? null,
     cross_post_group_id: event.crossPostGroupId ?? null,
     created_by: event.createdBy,
@@ -472,6 +474,7 @@ export async function updateEventApp(eventId: string, input: UpdateEventInput) {
         allowGuest: Boolean(input.hasPoll && input.allowGuest),
         workType: input.workType,
         visibility: input.visibility,
+        showDday: Boolean(input.showDday),
         updatedAt: now,
       },
       scope,
@@ -500,6 +503,7 @@ export async function updateEventApp(eventId: string, input: UpdateEventInput) {
         allow_guest: hasPoll && Boolean(input.allowGuest),
         work_type: calendar.type === "WORK" ? (input.workType ?? null) : null,
         visibility: input.visibility ?? target.visibility,
+        show_dday: Boolean(input.showDday),
         updated_at: now,
       })
       .eq("id", target.id);

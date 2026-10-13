@@ -207,11 +207,13 @@ export function EventDetail({
             <h2 id="event-detail-title" className="min-w-0 text-[15px] leading-snug font-semibold">
               {event.title}
             </h2>
-            <span
-              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${ddayTone(ddayLabel(eventDateKey(event.startTime)), true)}`}
-            >
-              {ddayLabel(eventDateKey(event.startTime))}
-            </span>
+            {event.showDday ? (
+              <span
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${ddayTone(ddayLabel(eventDateKey(event.startTime)), true)}`}
+              >
+                {ddayLabel(eventDateKey(event.startTime))}
+              </span>
+            ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
             {calendar.name} · {formatKoreanDate(eventDateKey(event.startTime))} · {eventTimeLabel(event)}
@@ -514,6 +516,7 @@ function EventEditForm({
   const [end, setEnd] = useState(event.endTime.slice(11, 16));
   const [isAllDay, setIsAllDay] = useState(event.isAllDay);
   const [hasPoll, setHasPoll] = useState(event.hasPoll);
+  const [showDday, setShowDday] = useState(Boolean(event.showDday));
   const [capacity, setCapacity] = useState(event.capacityLimit ?? 8);
   const [waitlist, setWaitlist] = useState(Boolean(event.allowWaitlist));
   const [guest, setGuest] = useState(Boolean(event.allowGuest));
@@ -529,6 +532,7 @@ function EventEditForm({
     setEnd(next.endTime.slice(11, 16));
     setIsAllDay(next.isAllDay);
     setHasPoll(next.hasPoll);
+    setShowDday(Boolean(next.showDday));
     setCapacity(next.capacityLimit ?? 8);
     setWaitlist(Boolean(next.allowWaitlist));
     setGuest(Boolean(next.allowGuest));
@@ -565,6 +569,7 @@ function EventEditForm({
       capacityLimit: showPoll && hasPoll ? capacity : null,
       allowWaitlist: showPoll && hasPoll && waitlist,
       allowGuest: showPoll && hasPoll && guest,
+      showDday,
       workType: event.workType ?? null,
       visibility: event.visibility,
       updatedAt: event.updatedAt,
@@ -644,11 +649,18 @@ function EventEditForm({
           onChange={(event) => setDate(event.target.value)}
         />
       </Field>
-      <ToggleChip
-        label="종일"
-        checked={isAllDay}
-        onChange={setIsAllDay}
-      />
+      <div className="grid grid-cols-2 gap-2">
+        <ToggleChip
+          label="종일"
+          checked={isAllDay}
+          onChange={setIsAllDay}
+        />
+        <ToggleChip
+          label="디데이"
+          checked={showDday}
+          onChange={setShowDday}
+        />
+      </div>
       {isAllDay ? null : (
         <div className="grid grid-cols-2 gap-2">
           <Field label="시작">

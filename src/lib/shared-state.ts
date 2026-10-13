@@ -10,6 +10,7 @@ export function eventSignature(event: CalendarEvent) {
     event.location ?? "",
     event.isAllDay ? "1" : "0",
     event.hasPoll ? "1" : "0",
+    event.showDday ? "1" : "0",
     event.updatedAt ?? "",
   ].join("|");
 }

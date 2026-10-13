@@ -16,7 +16,7 @@ export function AppPopup({
   children: ReactNode;
   labelledBy?: string;
   className?: string;
-  size?: "compact" | "wide";
+  size?: "compact" | "wide" | "form";
 }) {
   useEffect(() => {
     if (!open) return;
@@ -49,10 +49,11 @@ export function AppPopup({
         className={cn(
           "absolute flex flex-col overflow-hidden bg-white shadow-2xl",
           "inset-x-0 bottom-0 max-h-[min(92dvh,44rem)] rounded-t-2xl",
-          "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[min(88vh,40rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl",
-          size === "wide"
-            ? "sm:w-[min(100%-1.5rem,36rem)]"
-            : "sm:w-[min(100%-1.5rem,24rem)]",
+          "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl",
+          size === "form" &&
+            "sm:w-[min(100%-1.5rem,54rem)] sm:max-h-[min(86vh,40rem)]",
+          size === "wide" && "sm:w-[min(100%-1.5rem,36rem)] sm:max-h-[min(88vh,40rem)]",
+          size === "compact" && "sm:w-[min(100%-1.5rem,24rem)] sm:max-h-[min(88vh,40rem)]",
           className,
         )}
       >

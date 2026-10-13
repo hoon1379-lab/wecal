@@ -148,6 +148,7 @@ function seed(): AppState {
       workType: null,
       visibility: "PUBLIC",
       hasPoll: false,
+      showDday: true,
       createdBy: ME,
     },
     {
@@ -234,6 +235,7 @@ function seed(): AppState {
       hasPoll: true,
       pollId: "poll_kye_15",
       isKyeDay: true,
+      showDday: true,
       createdBy: ME,
     },
     {
@@ -288,6 +290,7 @@ function seed(): AppState {
       workType: null,
       visibility: "PUBLIC",
       hasPoll: false,
+      showDday: true,
       createdBy: ME,
     },
     {
@@ -646,6 +649,7 @@ export function updateEvent(
         capacityLimit: patch.capacityLimit ?? item.capacityLimit,
         allowWaitlist: patch.allowWaitlist ?? item.allowWaitlist,
         allowGuest: patch.allowGuest ?? item.allowGuest,
+        showDday: patch.showDday ?? item.showDday,
         workType: patch.workType ?? item.workType,
         visibility: patch.visibility ?? item.visibility,
         updatedAt: now,
