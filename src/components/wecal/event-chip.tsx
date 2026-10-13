@@ -74,24 +74,21 @@ export function EventChip({
       <span className="min-w-0">
         <span className={compact && !emphasize ? "block truncate" : "block font-medium"}>
           {conflict ? "⚠️ " : ""}
-          {emphasize && !primary.isAllDay ? `${eventTimeLabel(primary).slice(0, 5)} ` : ""}
           {displayTitle(primary, state.currentUserId, calendars[0].type)}
           {seats ? ` ${seats}` : ""}
+        </span>
+        <span
+          className={
+            compact || emphasize
+              ? "flex min-w-0 items-baseline gap-1 truncate text-[8px] leading-3 font-normal"
+              : "flex min-w-0 items-baseline gap-1 text-[10px] leading-4 font-normal"
+          }
+        >
+          <span className="shrink-0 opacity-90">{eventTimeLabel(primary)}</span>
           {author ? (
-            <span
-              className={
-                compact || emphasize
-                  ? "ml-0.5 font-normal opacity-75"
-                  : "ml-1 text-[9px] font-normal opacity-80"
-              }
-            >
-              · {author}
-            </span>
+            <span className="min-w-0 truncate font-normal text-zinc-300">{author}</span>
           ) : null}
         </span>
-        {compact || emphasize ? null : (
-          <span className="block opacity-90">{eventTimeLabel(primary)}</span>
-        )}
       </span>
     </button>
   );
