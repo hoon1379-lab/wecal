@@ -88,7 +88,6 @@ export function WecalApp({
   const selectedCalendarIds = new Set(calendarPrefs.visibleIds);
   const orderedCalendars = sortByCalendarOrder(state.calendars, calendarPrefs.order);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteName, setInviteName] = useState("박민수");
   const [inviteCalendarId, setInviteCalendarId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTarget, setSettingsTarget] = useState(ALL_ID);
@@ -194,33 +193,6 @@ export function WecalApp({
     setInviteOpen(true);
   }
 
-  async function invite() {
-    const calendarId = inviteCalendarId || activeCal?.id;
-    if (!calendarId || !inviteName.trim()) return;
-    const res = await fetch(`/api/v1/calendars/${calendarId}/invite`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: inviteName.trim() }),
-    });
-    const json = await res.json();
-    if (json.state) setState(json.state);
-    if (json.needsConvert) {
-      setConvertId(calendarId);
-      setConvertOpen(true);
-      setInviteOpen(false);
-      return;
-    }
-    if (json.needsBilling) {
-      setInviteOpen(false);
-      toast.message("이 캘린더 인원에 맞는 이용권을 먼저 선택해 주세요.");
-      router.push(`/billing?calendar=${calendarId}`);
-      return;
-    }
-    if (json.error) toast.error(json.error);
-    else toast.success(`${json.member.name}님을 초대했습니다.`);
-    setInviteOpen(false);
-  }
-
   async function convert() {
     if (!convertId) return;
     const res = await fetch(`/api/v1/calendars/${convertId}/convert`, { method: "POST" });
@@ -228,17 +200,6 @@ export function WecalApp({
     if (json.state) setState(json.state);
     toast.success("동호회 모드로 무료 전환되었습니다. 이제 5명 이상 초대할 수 있습니다.");
     setConvertOpen(false);
-    if (inviteName) {
-      await fetch(`/api/v1/calendars/${convertId}/invite`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: inviteName }),
-      })
-        .then((r) => r.json())
-        .then((j) => {
-          if (j.state) setState(j.state);
-        });
-    }
   }
 
   const workToday = state.events.filter(
@@ -901,12 +862,8 @@ export function WecalApp({
         open={inviteOpen}
         calendars={inviteTargets}
         calendarId={inviteCalendarId}
-        inviteName={inviteName}
-        kakao={state.kakao}
         onCalendarId={setInviteCalendarId}
-        onInviteName={setInviteName}
         onClose={() => setInviteOpen(false)}
-        onInviteByName={invite}
       />
     </div>
   );

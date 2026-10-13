@@ -358,7 +358,7 @@ function SingleCalendarSettings({
         {tab === "status" ? <AttendanceOverview state={state} calendarId={calendar.id} /> : null}
       </div>
       <div className="space-y-3 p-4">
-        <InviteLinkBox calendar={calendar} kakao={state.kakao} />
+        <InviteLinkBox calendar={calendar} />
         <Button
           className="w-full"
           variant="outline"

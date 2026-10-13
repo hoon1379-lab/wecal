@@ -68,8 +68,7 @@ export function KakaoAuthScreen({
         />
         <h1 className="mt-2 text-2xl font-black">카카오 계정 인증</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          카카오톡으로 캘린더를 초대하려면 카카오 로그인을 먼저 완료해야 합니다. 인증 후 친구에게
-          초대 카드를 보냅니다.
+          카카오 계정으로 WeCal에 연결합니다. 멤버 초대는 캘린더 링크를 복사해 보내면 됩니다.
         </p>
         {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
         {!jsConfigured && !restConfigured ? (

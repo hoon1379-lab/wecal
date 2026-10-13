@@ -55,7 +55,7 @@ export default function PrivacyPage() {
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>결제 대행: {SITE.paymentProvider} (카드 등록, 빌링키 발급, 정기 결제)</li>
           <li>클라우드 호스팅·데이터베이스: 서비스 인프라 운영</li>
-          <li>선택) 카카오: 카카오 로그인 및 초대 메시지 발송</li>
+          <li>선택) 카카오: 카카오 로그인</li>
         </ul>
       </section>
 
