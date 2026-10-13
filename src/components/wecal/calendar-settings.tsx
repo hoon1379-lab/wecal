@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BellRing } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,6 +45,7 @@ import { eventDateKey, eventTimeLabel } from "@/lib/format";
 import { memberRoleOn } from "@/lib/member-roles";
 import {
   canEditCalendarEvents,
+  canSeePhoneOnCalendar,
   isOfficerRole,
   ROLE_LABEL,
   TYPE_LABEL,
@@ -583,6 +585,28 @@ function CalendarMemberDetails({
     return map;
   }, [state.dues, calendar.id]);
 
+  const officer = isOfficerRole(calendar.role);
+  const sharedCalendar =
+    calendar.type !== "PERSONAL" && calendar.type !== "ICAL" && !calendar.isIcal;
+
+  async function setSharePhones(share: boolean) {
+    try {
+      const response = await fetch(`/api/v1/calendars/${calendar.id}/phones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ share }),
+      });
+      const result = (await response.json()) as { error?: string; state?: AppState };
+      if (!response.ok || result.error) {
+        toast.error(result.error ?? "전화번호 공개를 바꾸지 못했습니다.");
+        return;
+      }
+      if (result.state) onState(result.state);
+    } catch {
+      toast.error("네트워크 오류로 전화번호 공개를 바꾸지 못했습니다.");
+    }
+  }
+
   if (members.length === 0) {
     return (
       <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
@@ -593,12 +617,33 @@ function CalendarMemberDetails({
 
   return (
     <div className="space-y-2">
+      {officer && sharedCalendar ? (
+        <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+          <div>
+            <p className="text-xs font-semibold">멤버 전화번호 공개</p>
+            <p className="text-[11px] text-muted-foreground">
+              켜면 이 캘린더 멤버가 서로의 번호를 봅니다. 방장과 부관리자는 항상 봅니다.
+            </p>
+          </div>
+          <Switch
+            checked={Boolean(calendar.shareMemberPhones)}
+            onCheckedChange={(value) => void setSharePhones(Boolean(value))}
+          />
+        </div>
+      ) : sharedCalendar ? (
+        <p className="text-[11px] text-muted-foreground">
+          {calendar.shareMemberPhones
+            ? "멤버 전화번호가 이 캘린더에서 공개되어 있습니다."
+            : "멤버 전화번호는 방장·부관리자만 봅니다."}
+        </p>
+      ) : null}
       <RoleAssignBox calendar={calendar} state={state} members={members} onState={onState} />
       {members.map((member) => {
         const mine = member.id === state.currentUserId;
         const role = memberRoleOn(calendar, member.id, state.currentUserId);
         const tally = tallies.get(member.id);
         const dues = duesByUser.get(member.id);
+        const showPhone = canSeePhoneOnCalendar(calendar, state.currentUserId, member.id);
         return (
           <div key={member.id} className="rounded-lg border px-3 py-2">
             <div className="flex items-center gap-3">
@@ -618,6 +663,12 @@ function CalendarMemberDetails({
                   {member.provider ? ` · ${PROVIDER_LABEL[member.provider]} 가입` : ""}
                   {member.kakaoAuthenticated ? " · 카카오 인증" : ""}
                 </p>
+                {showPhone ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    {member.phone ?? "번호 없음"}
+                    {mine && !officer && !calendar.shareMemberPhones ? " · 나만 보임" : ""}
+                  </p>
+                ) : null}
               </div>
             </div>
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">

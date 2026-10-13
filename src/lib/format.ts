@@ -1,4 +1,4 @@
-import { eventDateKey } from "./korean-calendar";
+import { dateKeyDiffDays, eventDateKey, todayKey } from "./korean-calendar";
 import type { CalendarEvent } from "./types";
 
 export function timeLabel(iso: string) {
@@ -31,3 +31,20 @@ export function formatKstLong(iso: string) {
 }
 
 export { eventDateKey };
+
+export function ddayLabel(eventDate: string, today = todayKey()) {
+  const diff = dateKeyDiffDays(today, eventDate);
+  if (diff === 0) return "D-Day";
+  if (diff > 0) return `D-${diff}`;
+  return `D+${Math.abs(diff)}`;
+}
+
+export function ddayTone(label: string, onLight = false) {
+  if (label === "D-Day") return "bg-[#FF4D4F] text-white";
+  if (onLight) {
+    return label.startsWith("D-")
+      ? "bg-blue-50 text-[#1677FF]"
+      : "bg-zinc-100 text-muted-foreground";
+  }
+  return label.startsWith("D-") ? "bg-white/25 text-white" : "bg-black/20 text-white/80";
+}

@@ -1,8 +1,10 @@
 "use client";
 
 import { confirmedSeats, displayTitle } from "@/lib/events";
-import { eventTimeLabel } from "@/lib/format";
+import { ddayLabel, ddayTone, eventDateKey, eventTimeLabel } from "@/lib/format";
+import { todayKey } from "@/lib/korean-calendar";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export function EventChip({
   group,
@@ -33,6 +35,7 @@ export function EventChip({
       : null;
   const merged = calendars.length > 1;
   const background = merged ? "#111111" : calendars[0].color;
+  const dday = ddayLabel(eventDateKey(primary.startTime), todayKey());
 
   return (
     <button
@@ -43,14 +46,22 @@ export function EventChip({
       }}
       className={
         emphasize
-          ? "flex w-full items-center gap-0.5 rounded px-1 py-0.5 text-left text-[10px] leading-4 font-semibold text-white"
+          ? "relative flex w-full items-start gap-0.5 rounded px-1 py-0.5 pr-8 text-left text-[10px] leading-4 font-semibold text-white"
           : compact
-            ? "flex w-full items-center gap-0.5 truncate rounded px-1 py-px text-left text-[9px] leading-3 text-white"
-            : "w-full rounded px-1.5 py-1 text-left text-[11px] text-white"
+            ? "relative flex w-full items-start gap-0.5 truncate rounded px-1 py-px pr-7 text-left text-[9px] leading-3 text-white"
+            : "relative w-full rounded px-1.5 py-1 pr-10 text-left text-[11px] text-white"
       }
       style={{ background }}
-      title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${eventTimeLabel(primary)}`}
+      title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${eventTimeLabel(primary)} · ${dday}`}
     >
+      <span
+        className={cn(
+          "absolute top-0.5 right-0.5 rounded px-1 text-[8px] font-bold leading-3",
+          ddayTone(dday),
+        )}
+      >
+        {dday}
+      </span>
       {merged ? null : (
         <span className="flex shrink-0 items-center">
           <span
@@ -59,7 +70,7 @@ export function EventChip({
           />
         </span>
       )}
-      <span className={compact && !emphasize ? "truncate" : "font-medium"}>
+      <span className={compact && !emphasize ? "min-w-0 truncate" : "min-w-0 font-medium"}>
         {conflict ? "⚠️ " : ""}
         {emphasize && !primary.isAllDay ? `${eventTimeLabel(primary).slice(0, 5)} ` : ""}
         {displayTitle(primary, state.currentUserId, calendars[0].type)}

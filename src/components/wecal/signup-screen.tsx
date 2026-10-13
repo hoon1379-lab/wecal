@@ -1,28 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
-import { AUTH_PROVIDERS, PROVIDER_LABEL } from "@/lib/auth-providers";
-import type { AuthProvider } from "@/lib/types";
 
 export function SignupScreen({ returnTo }: { returnTo?: string }) {
   const router = useRouter();
-  const [provider, setProvider] = useState<AuthProvider | null>(null);
+  const [mode, setMode] = useState<"pick" | "signup" | "login">("pick");
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
-  const selected = AUTH_PROVIDERS.find((item) => item.id === provider);
 
-  async function submit() {
-    if (!provider) return;
+  function goAfter(nameValue: string, kind: "가입" | "로그인") {
+    toast.success(`${nameValue}님, ${kind}했습니다.`);
+    if (returnTo?.startsWith("/") && !returnTo.startsWith("//")) router.push(returnTo);
+    else router.refresh();
+  }
+
+  async function submitSignup() {
     setSaving(true);
     const res = await fetch("/api/v1/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provider, name }),
+      body: JSON.stringify({ name, email, password, passwordConfirm, phone }),
     });
     const json = (await res.json()) as { error?: string; name?: string };
     setSaving(false);
@@ -30,9 +37,23 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
       toast.error(json.error ?? "가입에 실패했습니다.");
       return;
     }
-    toast.success(`${json.name}님, ${PROVIDER_LABEL[provider]} 계정으로 들어왔습니다.`);
-    if (returnTo?.startsWith("/") && !returnTo.startsWith("//")) router.push(returnTo);
-    else router.refresh();
+    goAfter(json.name ?? name, "가입");
+  }
+
+  async function submitLogin() {
+    setSaving(true);
+    const res = await fetch("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const json = (await res.json()) as { error?: string; name?: string };
+    setSaving(false);
+    if (!res.ok) {
+      toast.error(json.error ?? "로그인에 실패했습니다.");
+      return;
+    }
+    goAfter(json.name ?? email, "로그인");
   }
 
   return (
@@ -43,75 +64,133 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
           className="text-xs font-semibold tracking-wide text-[#1677FF]"
           iconClassName="size-4"
         />
-        <h1 className="mt-2 text-2xl font-black">가입하고 캘린더를 여세요</h1>
+        <h1 className="mt-2 text-2xl font-black">
+          {mode === "login" ? "로그인" : mode === "signup" ? "회원가입" : "WeCal에 들어오세요"}
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          공유 캘린더는 가입한 사람만 볼 수 있습니다. 카카오, Google, 네이버, Apple 계정으로 시작하세요.
+          {mode === "pick"
+            ? "초대받은 캘린더를 보려면 가입하거나 로그인해 주세요."
+            : mode === "signup"
+              ? "이메일을 아이디로 쓰고, 비밀번호와 휴대폰 번호를 넣습니다."
+              : "가입할 때 넣은 이메일과 비밀번호로 들어옵니다."}
         </p>
 
-        {selected ? (
-          <div className="mt-6 space-y-3">
-            <p className="text-sm font-semibold">
-              {PROVIDER_LABEL[selected.id]} 계정으로 가입
-              {selected.recommended ? (
-                <span className="ml-2 rounded-full bg-[#FEE500] px-2 py-0.5 text-[11px] text-[#191919]">
-                  추천
-                </span>
-              ) : null}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {PROVIDER_LABEL[selected.id]} 프로필에 보일 이름을 입력하면 이 워크스페이스 멤버로 등록됩니다.
-            </p>
-            <Input
-              autoFocus
-              placeholder={`${PROVIDER_LABEL[selected.id]} 프로필 이름`}
-              value={name}
-              maxLength={20}
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void submit();
-              }}
-            />
-            <Button className="w-full bg-[#1677FF]" disabled={saving || !name.trim()} onClick={submit}>
+        {mode === "pick" ? (
+          <div className="mt-6 space-y-2">
+            <Button className="w-full bg-[#1677FF]" onClick={() => setMode("signup")}>
+              회원가입
+            </Button>
+            <Button variant="outline" className="w-full" onClick={() => setMode("login")}>
+              로그인
+            </Button>
+          </div>
+        ) : mode === "signup" ? (
+          <form
+            className="mt-6 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitSignup();
+            }}
+          >
+            <Field label="이름">
+              <Input
+                value={name}
+                maxLength={20}
+                placeholder="캘린더에 보일 이름"
+                onChange={(event) => setName(event.target.value)}
+              />
+            </Field>
+            <Field label="아이디 (이메일)">
+              <Input
+                type="email"
+                autoComplete="email"
+                value={email}
+                placeholder="you@example.com"
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </Field>
+            <Field label="비밀번호">
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                placeholder="8자 이상"
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </Field>
+            <Field label="비밀번호 확인">
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={passwordConfirm}
+                placeholder="비밀번호를 다시 입력"
+                onChange={(event) => setPasswordConfirm(event.target.value)}
+              />
+            </Field>
+            <Field label="휴대폰 번호">
+              <Input
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                value={phone}
+                placeholder="010-1234-5678"
+                onChange={(event) => setPhone(event.target.value)}
+              />
+            </Field>
+            <Button
+              type="submit"
+              className="w-full bg-[#1677FF]"
+              disabled={saving || !name.trim() || !email.trim() || !password || !passwordConfirm || !phone.trim()}
+            >
               {saving ? "가입 중..." : "가입하고 들어가기"}
             </Button>
-            <Button variant="ghost" className="w-full" onClick={() => setProvider(null)}>
-              다른 방법으로
+            <Button type="button" variant="ghost" className="w-full" onClick={() => setMode("pick")}>
+              뒤로
             </Button>
-          </div>
+          </form>
         ) : (
-          <div className="mt-6 space-y-2">
-            {AUTH_PROVIDERS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (item.id === "kakao") {
-                    window.location.href = "/api/v1/auth/kakao/start";
-                    return;
-                  }
-                  setProvider(item.id);
-                }}
-                className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-semibold"
-                style={{
-                  background: item.background,
-                  color: item.color,
-                  border: item.border ? `1px solid ${item.border}` : undefined,
-                }}
-              >
-                <span>
-                  {item.label}
-                  <span className="mt-0.5 block text-[11px] font-normal opacity-70">{item.hint}</span>
-                </span>
-                {item.recommended ? (
-                  <span className="rounded-full bg-[#191919] px-2 py-0.5 text-[11px] font-bold text-[#FEE500]">
-                    추천
-                  </span>
-                ) : null}
-              </button>
-            ))}
-          </div>
+          <form
+            className="mt-6 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitLogin();
+            }}
+          >
+            <Field label="아이디 (이메일)">
+              <Input
+                type="email"
+                autoComplete="email"
+                value={email}
+                placeholder="you@example.com"
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </Field>
+            <Field label="비밀번호">
+              <Input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </Field>
+            <Button type="submit" className="w-full bg-[#1677FF]" disabled={saving || !email.trim() || !password}>
+              {saving ? "로그인 중..." : "로그인"}
+            </Button>
+            <Button type="button" variant="ghost" className="w-full" onClick={() => setMode("pick")}>
+              뒤로
+            </Button>
+          </form>
         )}
       </section>
     </main>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <Label className="mb-1 block">{label}</Label>
+      {children}
+    </label>
   );
 }

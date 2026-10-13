@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { confirmedSeats, nextUpcomingPoll } from "@/lib/events";
-import { eventTimeLabel } from "@/lib/format";
+import { ddayLabel, ddayTone, eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import type { AppState, CalendarEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,14 @@ export function UpcomingPollBanner({
     <div className="rounded-xl border bg-white px-3 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold tracking-wide text-[#1677FF]">다가오는 일정</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold tracking-wide text-[#1677FF]">다가오는 일정</p>
+            <span
+              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${ddayTone(ddayLabel(eventDateKey(current.startTime), today), true)}`}
+            >
+              {ddayLabel(eventDateKey(current.startTime), today)}
+            </span>
+          </div>
           <button type="button" className="mt-1 text-left" onClick={() => onOpen(current)}>
             <p className="font-semibold" data-upcoming-title="">
               {current.title}

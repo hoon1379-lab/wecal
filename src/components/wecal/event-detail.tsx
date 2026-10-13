@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { toast } from "sonner";
 import { AppPopup, AppPopupFooter } from "@/components/wecal/app-popup";
 import { confirmedSeats, sameSlotSiblings, scopedSeriesEvents, seriesEvents } from "@/lib/events";
-import { eventTimeLabel } from "@/lib/format";
+import { ddayLabel, ddayTone, eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import type {
   AppState,
@@ -199,9 +199,16 @@ export function EventDetail({
       }}
     >
         <div className="shrink-0 border-b px-3 py-2.5 pr-10">
-          <h2 id="event-detail-title" className="text-[15px] leading-snug font-semibold">
-            {event.title}
-          </h2>
+          <div className="flex items-start justify-between gap-2">
+            <h2 id="event-detail-title" className="min-w-0 text-[15px] leading-snug font-semibold">
+              {event.title}
+            </h2>
+            <span
+              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${ddayTone(ddayLabel(eventDateKey(event.startTime)), true)}`}
+            >
+              {ddayLabel(eventDateKey(event.startTime))}
+            </span>
+          </div>
           <p className="text-xs text-muted-foreground">
             {calendar.name} · {formatKoreanDate(eventDateKey(event.startTime))} · {eventTimeLabel(event)}
             {event.location ? ` · ${event.location}` : ""}

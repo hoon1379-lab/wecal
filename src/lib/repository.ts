@@ -13,6 +13,7 @@ import {
   canEditCalendarEvents,
   eventEditDeniedMessage,
   isOfficerRole,
+  visibleMemberPhone,
   type AppState,
   type AttendanceStatus,
   type AuthProvider,
@@ -99,7 +100,7 @@ export async function getAppState(): Promise<AppState> {
   ] = await Promise.all([
     supabase
       .from("members")
-      .select("id,name,is_me")
+      .select("id,name,is_me,phone")
       .eq("workspace_id", workspaceId)
       .order("created_at"),
     supabase
@@ -171,6 +172,7 @@ export async function getAppState(): Promise<AppState> {
     isMe: row.id === viewerId,
     provider: providerByMember.get(row.id),
     kakaoAuthenticated: kakaoByMember.has(row.id),
+    phone: (row.phone as string | null) ?? undefined,
   }));
   const links = calendarMembersResult.data ?? [];
   const calendars: Calendar[] = (calendarsResult.data ?? []).map((row) => {
@@ -195,6 +197,7 @@ export async function getAppState(): Promise<AppState> {
       kyeDay: row.kye_day ?? undefined,
       icalUrl: row.ical_url ?? undefined,
       shareDuesHistory: Boolean(row.share_dues_history),
+      shareMemberPhones: Boolean(row.share_member_phones),
       billingPlan: parseBillingPlan(row.billing_plan),
       billingCardLabel: row.billing_card_label ?? undefined,
       billingNextChargeAt: row.billing_next_charge_at ?? undefined,
@@ -270,7 +273,10 @@ export async function getAppState(): Promise<AppState> {
 
   return {
     currentUserId: viewerId,
-    members,
+    members: members.map((member) => ({
+      ...member,
+      phone: visibleMemberPhone(viewerId, member, calendars),
+    })),
     kakao: {
       jsConfigured: isKakaoJsConfigured(),
       restConfigured: isKakaoRestConfigured(),
@@ -1042,6 +1048,24 @@ export async function setShareDuesHistoryApp(calendarId: string, share: boolean)
     .update({ share_dues_history: share })
     .eq("id", calendarId);
   assertNoError(error, "회비 공개 설정 저장 실패");
+  return { ok: true as const, state: await getAppState() };
+}
+
+export async function setShareMemberPhonesApp(calendarId: string, share: boolean) {
+  if (!isSupabaseConfigured()) return memory.setShareMemberPhones(calendarId, share);
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar || calendar.type === "PERSONAL" || calendar.type === "ICAL" || calendar.isIcal) {
+    return { error: "이 캘린더에서는 전화번호 공개를 바꿀 수 없습니다", state };
+  }
+  if (!duesOfficer(calendar.role)) {
+    return { error: "방장과 부관리자만 전화번호 공개를 바꿀 수 있습니다", state };
+  }
+  const { error } = await getSupabase()
+    .from("calendars")
+    .update({ share_member_phones: share })
+    .eq("id", calendarId);
+  assertNoError(error, "전화번호 공개 설정 저장 실패");
   return { ok: true as const, state: await getAppState() };
 }
 

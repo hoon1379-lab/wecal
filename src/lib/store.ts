@@ -7,6 +7,7 @@ import {
   canDeleteCalendarEvents,
   canEditCalendarEvents,
   eventEditDeniedMessage,
+  visibleMemberPhone,
   type AppState,
   type AttendanceStatus,
   type BillingPlanId,
@@ -434,6 +435,10 @@ const globalForMemory = globalThis as typeof globalThis & {
   __wecalMeta?: {
     departures: Record<string, true>;
     push: Record<string, { memberId: string; endpoint: string; p256dh: string; auth: string }>;
+    emails: Record<
+      string,
+      { memberId: string; name: string; phone: string; passwordHash: string; token: string }
+    >;
   };
 };
 const box = (globalForMemory.__wecalMemory ??= { current: seed() });
@@ -442,7 +447,8 @@ const billingBox = (globalForMemory.__wecalBilling ??= {
   checkouts: {},
   usedAuthKeys: {},
 });
-const metaBox = (globalForMemory.__wecalMeta ??= { departures: {}, push: {} });
+const metaBox = (globalForMemory.__wecalMeta ??= { departures: {}, push: {}, emails: {} });
+metaBox.emails ??= {};
 
 function departureKey(calendarId: string, memberId: string) {
   return `${calendarId}:${memberId}`;
@@ -467,6 +473,10 @@ export function getState(): AppState {
   state.calendars = withPublicBilling(state.calendars).filter((calendar) =>
     calendar.memberIds.includes(state.currentUserId),
   );
+  state.members = state.members.map((member) => ({
+    ...member,
+    phone: visibleMemberPhone(state.currentUserId, member, state.calendars),
+  }));
   return state;
 }
 
@@ -934,6 +944,96 @@ export function setMemberRole(calendarId: string, memberId: string, role: Role) 
     calendars: box.current.calendars.map((item) => (item.id === calendarId ? result.calendar : item)),
   };
   return { ok: true as const, state: getState() };
+}
+
+export function setShareMemberPhones(calendarId: string, share: boolean) {
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
+  const role =
+    calendar?.memberRoles?.[box.current.currentUserId] ??
+    (calendar?.memberIds.includes(box.current.currentUserId) ? calendar.role : "VIEWER");
+  if (!calendar || calendar.type === "PERSONAL" || calendar.type === "ICAL" || calendar.isIcal) {
+    return { error: "이 캘린더에서는 전화번호 공개를 바꿀 수 없습니다" };
+  }
+  if (role !== "OWNER" && role !== "ADMIN") {
+    return { error: "방장과 부관리자만 전화번호 공개를 바꿀 수 있습니다" };
+  }
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) =>
+      item.id === calendarId ? { ...item, shareMemberPhones: share } : item,
+    ),
+  };
+  return { ok: true as const, state: getState() };
+}
+
+export function findAccountByToken(token: string) {
+  const row = Object.values(metaBox.emails).find((item) => item.token === token);
+  if (!row) return null;
+  return {
+    memberId: row.memberId,
+    name: row.name,
+    provider: "email" as const,
+    kakaoAuthenticated: false,
+  };
+}
+
+function joinSharedCalendarsMemory(memberId: string) {
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((calendar) => {
+      if (calendar.type === "PERSONAL" || calendar.isIcal) return calendar;
+      if (calendar.memberIds.includes(memberId)) return calendar;
+      if (metaBox.departures[departureKey(calendar.id, memberId)]) return calendar;
+      return {
+        ...calendar,
+        memberIds: [...calendar.memberIds, memberId],
+        memberRoles: { ...calendar.memberRoles, [memberId]: "MEMBER" as const },
+      };
+    }),
+  };
+}
+
+export function signUpWithEmail(input: {
+  name: string;
+  email: string;
+  passwordHash: string;
+  phone: string;
+}) {
+  if (metaBox.emails[input.email]) return { error: "이미 가입된 이메일입니다." };
+  const memberId = nid("user");
+  const token = crypto.randomUUID();
+  metaBox.emails[input.email] = {
+    memberId,
+    name: input.name,
+    phone: input.phone,
+    passwordHash: input.passwordHash,
+    token,
+  };
+  box.current = {
+    ...box.current,
+    currentUserId: memberId,
+    members: [
+      ...box.current.members,
+      { id: memberId, name: input.name, isMe: true, provider: "email" as const, phone: input.phone },
+    ].map((member) => ({ ...member, isMe: member.id === memberId })),
+  };
+  joinSharedCalendarsMemory(memberId);
+  return { token, memberId, name: input.name, provider: "email" as const };
+}
+
+export function loginWithEmail(email: string, passwordHashMatch: boolean, stored?: { memberId: string; name: string; token: string }) {
+  if (!stored || !passwordHashMatch) return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
+  box.current = {
+    ...box.current,
+    currentUserId: stored.memberId,
+    members: box.current.members.map((member) => ({ ...member, isMe: member.id === stored.memberId })),
+  };
+  joinSharedCalendarsMemory(stored.memberId);
+  return { token: stored.token, memberId: stored.memberId, name: stored.name, provider: "email" as const };
+}
+
+export function emailAccount(email: string) {
+  return metaBox.emails[email];
 }
 
 export function setShareDuesHistory(calendarId: string, share: boolean) {

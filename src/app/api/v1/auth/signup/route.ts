@@ -1,9 +1,21 @@
-import { signUpAccount } from "@/lib/accounts";
+import { signUpWithEmail } from "@/lib/accounts";
 import { writeSessionToken } from "@/lib/session";
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as { provider?: string; name?: string };
-  const result = await signUpAccount(body.provider ?? "", body.name ?? "");
+  const body = (await request.json()) as {
+    name?: string;
+    email?: string;
+    password?: string;
+    passwordConfirm?: string;
+    phone?: string;
+  };
+  const result = await signUpWithEmail({
+    name: body.name ?? "",
+    email: body.email ?? "",
+    password: body.password ?? "",
+    passwordConfirm: body.passwordConfirm ?? "",
+    phone: body.phone ?? "",
+  });
   if ("error" in result) {
     return Response.json({ error: result.error }, { status: 400 });
   }

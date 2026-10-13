@@ -12,7 +12,7 @@ export type AttendanceStatus = "CONFIRMED" | "WAITLIST" | "DECLINED";
 export type Role = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
 export type ReminderOffset = 10080 | 2880 | 1440 | 720 | 240 | 120 | 60 | 30 | 10;
 
-export type AuthProvider = "kakao" | "google" | "naver" | "apple";
+export type AuthProvider = "kakao" | "google" | "naver" | "apple" | "email";
 export type BillingPlanId = "seat4" | "seat14" | "seat100";
 
 export interface Member {
@@ -21,6 +21,7 @@ export interface Member {
   isMe?: boolean;
   provider?: AuthProvider;
   kakaoAuthenticated?: boolean;
+  phone?: string;
 }
 
 export interface KakaoAuthState {
@@ -44,6 +45,7 @@ export interface Calendar {
   kyeDay?: number;
   icalUrl?: string;
   shareDuesHistory?: boolean;
+  shareMemberPhones?: boolean;
   memberRoles?: Record<string, Role>;
   billingPlan?: BillingPlanId | null;
   billingCardLabel?: string;
@@ -267,6 +269,24 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export function isOfficerRole(role: Role) {
   return role === "OWNER" || role === "ADMIN";
+}
+
+export function canSeePhoneOnCalendar(calendar: Calendar, viewerId: string, memberId: string) {
+  if (memberId === viewerId) return true;
+  if (isOfficerRole(calendar.role)) return true;
+  return Boolean(calendar.shareMemberPhones);
+}
+
+export function visibleMemberPhone(viewerId: string, member: Member, calendars: Calendar[]) {
+  if (!member.phone) return undefined;
+  if (member.id === viewerId) return member.phone;
+  const allowed = calendars.some(
+    (calendar) =>
+      calendar.memberIds.includes(viewerId) &&
+      calendar.memberIds.includes(member.id) &&
+      canSeePhoneOnCalendar(calendar, viewerId, member.id),
+  );
+  return allowed ? member.phone : undefined;
 }
 
 /** 13명 이하 일반 캘린더는 멤버도 일정을 수정한다. 14명부터는 운영진만 수정한다. */

@@ -46,4 +46,5 @@ export const PROVIDER_LABEL: Record<AuthProvider, string> = {
   google: "Google",
   naver: "네이버",
   apple: "Apple",
+  email: "이메일",
 };

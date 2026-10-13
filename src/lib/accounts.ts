@@ -1,8 +1,10 @@
 import { nid } from "./events";
+import { hashPassword, isEmail, normalizeEmail, normalizePhone, verifyPassword } from "./passwords";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
+import * as memory from "./store";
 import type { AuthProvider } from "./types";
 
-const AUTH_PROVIDERS: AuthProvider[] = ["kakao", "google", "naver", "apple"];
+const AUTH_PROVIDERS: AuthProvider[] = ["kakao", "google", "naver", "apple", "email"];
 
 async function getWorkspaceId() {
   const { data, error } = await getSupabase()
@@ -19,7 +21,8 @@ function assertNoError(error: { message: string } | null, context: string) {
 }
 
 export async function findAccountByToken(token: string) {
-  if (!token || !isSupabaseConfigured()) return null;
+  if (!token) return null;
+  if (!isSupabaseConfigured()) return memory.findAccountByToken(token);
   const { data, error } = await getSupabase()
     .from("accounts")
     .select("member_id,display_name,provider,kakao_id")
@@ -70,6 +73,101 @@ export async function joinSharedCalendars(memberId: string) {
   if (rows.length === 0) return;
   const { error: insertError } = await supabase.from("calendar_members").insert(rows);
   assertNoError(insertError, "공유 캘린더 참여 실패");
+}
+
+export async function signUpWithEmail(input: {
+  name: string;
+  email: string;
+  password: string;
+  passwordConfirm: string;
+  phone: string;
+}) {
+  const name = input.name.trim();
+  const email = normalizeEmail(input.email);
+  const phone = normalizePhone(input.phone);
+  if (name.length < 1 || name.length > 20) {
+    return { error: "이름은 1자에서 20자까지 입력해 주세요." };
+  }
+  if (!isEmail(email)) return { error: "아이디는 이메일 형태로 입력해 주세요." };
+  if (input.password.length < 8) return { error: "비밀번호는 8자 이상이어야 합니다." };
+  if (input.password !== input.passwordConfirm) {
+    return { error: "비밀번호 확인이 같지 않습니다." };
+  }
+  if (!phone) return { error: "휴대폰 번호를 올바르게 입력해 주세요." };
+
+  if (!isSupabaseConfigured()) {
+    return memory.signUpWithEmail({
+      name,
+      email,
+      phone,
+      passwordHash: hashPassword(input.password),
+    });
+  }
+
+  const supabase = getSupabase();
+  const workspaceId = await getWorkspaceId();
+  const { data: existing, error: findError } = await supabase
+    .from("accounts")
+    .select("id")
+    .eq("workspace_id", workspaceId)
+    .eq("email", email)
+    .maybeSingle();
+  assertNoError(findError, "계정 조회 실패");
+  if (existing) return { error: "이미 가입된 이메일입니다." };
+
+  const memberId = nid("user");
+  const { error: memberError } = await supabase.from("members").insert({
+    id: memberId,
+    workspace_id: workspaceId,
+    name,
+    is_me: false,
+    phone,
+  });
+  assertNoError(memberError, "멤버 저장 실패");
+  const token = crypto.randomUUID();
+  const { error } = await supabase.from("accounts").insert({
+    id: nid("acct"),
+    workspace_id: workspaceId,
+    member_id: memberId,
+    provider: "email",
+    display_name: name,
+    email,
+    password_hash: hashPassword(input.password),
+    session_token: token,
+  });
+  assertNoError(error, "계정 저장 실패");
+  await joinSharedCalendars(memberId);
+  return { token, memberId, name, provider: "email" as const };
+}
+
+export async function loginWithEmail(rawEmail: string, password: string) {
+  const email = normalizeEmail(rawEmail);
+  if (!isEmail(email) || !password) {
+    return { error: "이메일과 비밀번호를 입력해 주세요." };
+  }
+  if (!isSupabaseConfigured()) {
+    const stored = memory.emailAccount(email);
+    return memory.loginWithEmail(email, Boolean(stored && verifyPassword(password, stored.passwordHash)), stored);
+  }
+  const supabase = getSupabase();
+  const workspaceId = await getWorkspaceId();
+  const { data, error } = await supabase
+    .from("accounts")
+    .select("member_id,display_name,session_token,password_hash,provider")
+    .eq("workspace_id", workspaceId)
+    .eq("email", email)
+    .maybeSingle();
+  assertNoError(error, "로그인 조회 실패");
+  if (!data?.password_hash || !verifyPassword(password, data.password_hash as string)) {
+    return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
+  }
+  await joinSharedCalendars(data.member_id as string);
+  return {
+    token: data.session_token as string,
+    memberId: data.member_id as string,
+    name: data.display_name as string,
+    provider: (data.provider as AuthProvider) ?? "email",
+  };
 }
 
 export async function signUpAccount(provider: string, rawName: string) {
