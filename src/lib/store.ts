@@ -10,6 +10,7 @@ import {
   canCreateCalendarEvents,
   canDeleteCalendarEvents,
   canEditCalendarEvents,
+  canRenameCalendar,
   coupleFullMessage,
   eventEditDeniedMessage,
   isOfficerRole,
@@ -869,6 +870,22 @@ export function createCalendar(input: {
   };
   box.current = { ...box.current, calendars: [...box.current.calendars, calendar] };
   return { calendar, state: getState() };
+}
+
+export function renameCalendar(calendarId: string, name: string) {
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다" as const };
+  const view = getState().calendars.find((item) => item.id === calendarId);
+  if (!view || !canRenameCalendar(view)) {
+    return { error: "방장과 부관리자만 캘린더 이름을 바꿀 수 있습니다" as const };
+  }
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) =>
+      item.id === calendarId ? { ...item, name } : item,
+    ),
+  };
+  return { ok: true as const, state: getState() };
 }
 
 export function convertToClub(calendarId: string) {

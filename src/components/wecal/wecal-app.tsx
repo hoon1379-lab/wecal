@@ -24,6 +24,7 @@ import { DuesPanel } from "./dues-panel";
 import { EventDetail } from "./event-detail";
 import { WidgetGallery } from "./widgets";
 import { CreateCalendarDialog } from "./create-calendar-dialog";
+import { RenameCalendarButton } from "./rename-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
@@ -615,6 +616,7 @@ export function WecalApp({
                       hint={TYPE_LABEL[calendar.type]}
                     />
                   </div>
+                  <RenameCalendarButton calendar={calendar} onRenamed={setState} />
                   <button
                     type="button"
                     aria-label={`${calendar.name} 설정`}
@@ -663,8 +665,11 @@ export function WecalApp({
         <main className="min-w-0 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold">
-                {active === ALL_ID ? "전체 요약" : activeCal?.name}
+              <h2 className="flex items-center gap-1 text-xl font-bold">
+                <span className="min-w-0 truncate">
+                  {active === ALL_ID ? "전체 요약" : activeCal?.name}
+                </span>
+                {activeCal ? <RenameCalendarButton calendar={activeCal} onRenamed={setState} /> : null}
               </h2>
               <p className="text-xs text-muted-foreground">{briefing}</p>
             </div>

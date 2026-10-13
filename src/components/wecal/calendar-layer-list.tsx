@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, type DragEvent } from "react";
-import type { Calendar } from "@/lib/types";
+import { RenameCalendarButton } from "@/components/wecal/rename-calendar-dialog";
+import type { AppState, Calendar } from "@/lib/types";
 import { TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +14,7 @@ export function CalendarLayerList({
   onOpen,
   onToggle,
   onReorder,
+  onRenamed,
 }: {
   calendars: Calendar[];
   visibleIds: Set<string>;
@@ -21,6 +23,7 @@ export function CalendarLayerList({
   onOpen?: (id: string) => void;
   onToggle: (id: string, visible: boolean) => void;
   onReorder: (fromId: string, toId: string) => void;
+  onRenamed?: (state: AppState) => void;
 }) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -166,6 +169,7 @@ export function CalendarLayerList({
                 {TYPE_LABEL[calendar.type]}
               </span>
             </button>
+            {onRenamed ? <RenameCalendarButton calendar={calendar} onRenamed={onRenamed} /> : null}
           </div>
         );
       })}

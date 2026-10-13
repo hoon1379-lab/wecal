@@ -46,6 +46,7 @@ import { confirmedSeats } from "@/lib/events";
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
 import { memberRoleOn } from "@/lib/member-roles";
 import { formatBankLine } from "@/lib/split-bill";
+import { RenameCalendarButton } from "@/components/wecal/rename-calendar-dialog";
 import {
   canEditCalendarEvents,
   canSeePhoneOnCalendar,
@@ -181,6 +182,7 @@ function AllSummarySettings({
           onOpen={onSelectCalendar}
           onToggle={onToggleVisible}
           onReorder={onReorder}
+          onRenamed={onState}
         />
         {visibleIds.size === 0 ? (
           <p className="mt-3 text-xs text-muted-foreground">
@@ -257,7 +259,10 @@ function SingleCalendarSettings({
   return (
     <>
       <SheetHeader className="pr-8">
-        <SheetTitle>{calendar.name} 설정</SheetTitle>
+        <SheetTitle className="flex items-center gap-1">
+          <span className="min-w-0 truncate">{calendar.name} 설정</span>
+          <RenameCalendarButton calendar={calendar} onRenamed={onState} />
+        </SheetTitle>
         <SheetDescription>
           {TYPE_LABEL[calendar.type]} · 멤버 {members.length}명
         </SheetDescription>

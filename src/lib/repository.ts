@@ -14,6 +14,7 @@ import {
   canCreateCalendarEvents,
   canDeleteCalendarEvents,
   canEditCalendarEvents,
+  canRenameCalendar,
   coupleFullMessage,
   eventEditDeniedMessage,
   isOfficerRole,
@@ -852,6 +853,26 @@ export async function createCalendarApp(input: CreateCalendarInput) {
     calendar: state.calendars.find((calendar) => calendar.id === calendarId),
     state,
   };
+}
+
+export async function renameCalendarApp(calendarId: string, rawName: string) {
+  const name = rawName.trim();
+  if (!name) return { error: "캘린더 이름을 입력해 주세요" };
+  if (name.length > 40) return { error: "캘린더 이름은 40자까지 입력할 수 있습니다" };
+
+  if (!isSupabaseConfigured()) {
+    return memory.renameCalendar(calendarId, name);
+  }
+
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "캘린더를 찾을 수 없습니다" };
+  if (!canRenameCalendar(calendar)) {
+    return { error: "방장과 부관리자만 캘린더 이름을 바꿀 수 있습니다" };
+  }
+  const { error } = await getSupabase().from("calendars").update({ name }).eq("id", calendarId);
+  assertNoError(error, "캘린더 이름 저장 실패");
+  return { ok: true as const, state: await getAppState() };
 }
 
 export async function convertToClubApp(calendarId: string) {

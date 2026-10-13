@@ -283,6 +283,10 @@ export function isOfficerRole(role: Role) {
   return role === "OWNER" || role === "ADMIN";
 }
 
+export function canRenameCalendar(calendar: Calendar) {
+  return isOfficerRole(calendar.role);
+}
+
 export function canSeePhoneOnCalendar(calendar: Calendar, viewerId: string, memberId: string) {
   if (memberId === viewerId) return true;
   if (isOfficerRole(calendar.role)) return true;
