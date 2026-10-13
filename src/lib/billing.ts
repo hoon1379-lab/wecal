@@ -1,4 +1,10 @@
 import {
+  billingKeyAlreadyTried,
+  claimTrialBillingKey,
+  hasUsedTrial,
+  markTrialUsed,
+} from "./accounts";
+import {
   billingPlanById,
   canManageCalendarBilling,
   isBillableCalendar,
@@ -290,7 +296,9 @@ export async function startBillingCheckout(input: {
   const me = state.members.find((member) => member.id === state.currentUserId);
   const customerName = me?.name ?? "WeCal";
   const existing = await loadSecret(calendar.id);
-  const trialOpen = Boolean(existing?.billingKey && !existing.lapsedAt && !existing.lastChargedAt);
+  const trialOpen = Boolean(
+    existing?.billingKey && existing.trialStartedAt && !existing.lapsedAt && !existing.lastChargedAt,
+  );
   const trialDay =
     existing?.trialStartedAt && trialOpen ? trialElapsedDay(existing.trialStartedAt) : 0;
   if (
@@ -428,6 +436,41 @@ export async function confirmBillingAuth(input: { authKey: string; customerKey: 
   if (!calendar) return { error: "캘린더를 찾지 못했습니다." };
   const issued = await issueBillingKey(input.authKey, input.customerKey);
   if ("error" in issued) return { error: issued.error };
+  const payerId = checkout.memberId || state.currentUserId;
+  const me = state.members.find((member) => member.id === payerId);
+  const skipTrial =
+    (await hasUsedTrial(payerId)) || (await billingKeyAlreadyTried(issued.data.billingKey));
+
+  if (skipTrial) {
+    const charged = await chargeAndActivate({
+      secret: {
+        calendarId: calendar.id,
+        plan: plan.id,
+        customerKey: issued.data.customerKey,
+        billingKey: issued.data.billingKey,
+        cardLabel: cardLabel(issued.data.card),
+        payerId,
+      },
+      amount: plan.price,
+      orderName: `WeCal ${plan.name} · ${calendar.name}`,
+      customerName: me?.name ?? "WeCal",
+    });
+    if ("error" in charged && charged.error) return { error: charged.error };
+    await markTrialUsed(payerId);
+    await claimTrialBillingKey(issued.data.billingKey, payerId);
+    await markCheckoutDone(input.customerKey);
+    if (!isSupabaseConfigured()) {
+      memory.rememberAuthKey(input.authKey, { calendarId: calendar.id, plan: plan.id });
+    }
+    return {
+      ok: true as const,
+      trial: false as const,
+      calendarId: calendar.id,
+      plan: plan.id,
+      state: await getAppState(),
+    };
+  }
+
   const now = new Date().toISOString();
   const secret: CalendarBillingSecret = {
     calendarId: calendar.id,
@@ -435,13 +478,15 @@ export async function confirmBillingAuth(input: { authKey: string; customerKey: 
     customerKey: issued.data.customerKey,
     billingKey: issued.data.billingKey,
     cardLabel: cardLabel(issued.data.card),
-    payerId: checkout.memberId || state.currentUserId,
+    payerId,
     trialStartedAt: now,
     lastChargedAt: "",
     lastPaymentKey: "",
     nextChargeAt: trialChargeAt(now),
   };
   await saveSecret(secret);
+  await markTrialUsed(payerId);
+  await claimTrialBillingKey(issued.data.billingKey, payerId);
   await markCheckoutDone(input.customerKey);
   if (!isSupabaseConfigured()) {
     memory.rememberAuthKey(input.authKey, { calendarId: calendar.id, plan: plan.id });

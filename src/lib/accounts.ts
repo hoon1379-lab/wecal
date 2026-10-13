@@ -1,4 +1,10 @@
 import { nid } from "./events";
+import {
+  EXISTING_ACCOUNT_MESSAGE,
+  hashBillingKey,
+  isDuplicateIdentity,
+  parseBirthDate,
+} from "./identity";
 import { hashPassword, isEmail, normalizeEmail, normalizePhone, verifyPassword } from "./passwords";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
@@ -81,10 +87,12 @@ export async function signUpWithEmail(input: {
   password: string;
   passwordConfirm: string;
   phone: string;
+  birthDate: string;
 }) {
   const name = input.name.trim();
   const email = normalizeEmail(input.email);
   const phone = normalizePhone(input.phone);
+  const birthDate = parseBirthDate(input.birthDate);
   if (name.length < 1 || name.length > 20) {
     return { error: "이름은 1자에서 20자까지 입력해 주세요." };
   }
@@ -94,12 +102,14 @@ export async function signUpWithEmail(input: {
     return { error: "비밀번호 확인이 같지 않습니다." };
   }
   if (!phone) return { error: "휴대폰 번호를 올바르게 입력해 주세요." };
+  if (!birthDate) return { error: "생년월일을 올바르게 입력해 주세요." };
 
   if (!isSupabaseConfigured()) {
     return memory.signUpWithEmail({
       name,
       email,
       phone,
+      birthDate,
       passwordHash: hashPassword(input.password),
     });
   }
@@ -115,6 +125,24 @@ export async function signUpWithEmail(input: {
   assertNoError(findError, "계정 조회 실패");
   if (existing) return { error: "이미 가입된 이메일입니다." };
 
+  const { data: people, error: peopleError } = await supabase
+    .from("members")
+    .select("name,phone,birth_date")
+    .eq("workspace_id", workspaceId);
+  assertNoError(peopleError, "회원 조회 실패");
+  if (
+    isDuplicateIdentity(
+      { name, birthDate, phone },
+      (people ?? []).map((row) => ({
+        name: (row.name as string) ?? "",
+        phone: normalizePhone((row.phone as string) ?? "") || ((row.phone as string) ?? ""),
+        birthDate: row.birth_date ? String(row.birth_date).slice(0, 10) : "",
+      })),
+    )
+  ) {
+    return { error: EXISTING_ACCOUNT_MESSAGE };
+  }
+
   const memberId = nid("user");
   const { error: memberError } = await supabase.from("members").insert({
     id: memberId,
@@ -122,6 +150,7 @@ export async function signUpWithEmail(input: {
     name,
     is_me: false,
     phone,
+    birth_date: birthDate,
   });
   assertNoError(memberError, "멤버 저장 실패");
   const token = crypto.randomUUID();
@@ -330,4 +359,58 @@ export async function linkKakaoAccount(input: {
     .eq("session_token", created.token);
   assertNoError(error, "카카오 계정 저장 실패");
   return created;
+}
+
+export async function hasUsedTrial(memberId: string) {
+  if (!memberId) return false;
+  if (!isSupabaseConfigured()) return memory.hasUsedTrial(memberId);
+  const { data, error } = await getSupabase()
+    .from("accounts")
+    .select("trial_used_at")
+    .eq("member_id", memberId)
+    .maybeSingle();
+  assertNoError(error, "체험 이력 조회 실패");
+  return Boolean(data?.trial_used_at);
+}
+
+export async function markTrialUsed(memberId: string) {
+  if (!memberId) return;
+  if (!isSupabaseConfigured()) {
+    memory.markTrialUsed(memberId);
+    return;
+  }
+  const { error } = await getSupabase()
+    .from("accounts")
+    .update({ trial_used_at: new Date().toISOString() })
+    .eq("member_id", memberId)
+    .is("trial_used_at", null);
+  assertNoError(error, "체험 이력 저장 실패");
+}
+
+export async function billingKeyAlreadyTried(billingKey: string) {
+  if (!billingKey) return false;
+  if (!isSupabaseConfigured()) return memory.hasTrialBillingClaim(billingKey);
+  const { data, error } = await getSupabase()
+    .from("billing_trial_claims")
+    .select("member_id")
+    .eq("billing_key_hash", hashBillingKey(billingKey))
+    .maybeSingle();
+  assertNoError(error, "카드 체험 이력 조회 실패");
+  return Boolean(data);
+}
+
+export async function claimTrialBillingKey(billingKey: string, memberId: string) {
+  if (!billingKey || !memberId) return;
+  if (!isSupabaseConfigured()) {
+    memory.claimTrialBillingKey(billingKey, memberId);
+    return;
+  }
+  const { error } = await getSupabase().from("billing_trial_claims").upsert(
+    {
+      billing_key_hash: hashBillingKey(billingKey),
+      member_id: memberId,
+    },
+    { onConflict: "billing_key_hash", ignoreDuplicates: true },
+  );
+  assertNoError(error, "카드 체험 이력 저장 실패");
 }

@@ -18,7 +18,7 @@ export default function PrivacyPage() {
       <section>
         <h2 className="text-lg font-bold">1. 수집하는 개인정보</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>회원가입: 이름, 이메일, 비밀번호(암호화 저장), 휴대폰 번호</li>
+          <li>회원가입: 이름, 생년월일, 이메일, 비밀번호(암호화 저장), 휴대폰 번호</li>
           <li>서비스 이용: 캘린더·일정·투표·회비·계좌(은행명·계좌번호·예금주), 권한, 알림 수신 정보</li>
           <li>결제: 결제 고객키, 카드 표시명(브랜드·끝자리). 카드번호 원문은 회사가 저장하지 않으며 {SITE.paymentProvider}가 처리합니다.</li>
           <li>고객지원: 문의자 이름, 이메일, 연락처, 문의 내용</li>
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
           <li>회원 식별, 로그인, 캘린더 멤버십 운영</li>
           <li>일정·투표·회비·엔빵·콕콕·사전 알림 제공</li>
           <li>이용권 결제·정기 청구·환불·고객 응대</li>
-          <li>서비스 장애 대응, 부정 이용 방지, 약관 변경 안내</li>
+          <li>서비스 장애 대응, 중복 가입·무료 체험 남용 방지, 약관 변경 안내</li>
         </ul>
       </section>
 

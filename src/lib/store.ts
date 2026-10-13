@@ -1,4 +1,5 @@
 import { billingGate, paidFeatureDenied } from "./billing-plans";
+import { EXISTING_ACCOUNT_MESSAGE, hashBillingKey, isDuplicateIdentity } from "./identity";
 import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-records";
 import { applyCalendarRoleChange } from "./member-roles";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
@@ -444,6 +445,7 @@ function seed(): AppState {
       },
     ],
     improvements: [],
+    trialUsed: false,
     settings: { showLunar: true, billingPlan: null },
     kakao: {
       jsConfigured: false,
@@ -470,8 +472,17 @@ const globalForMemory = globalThis as typeof globalThis & {
     push: Record<string, { memberId: string; endpoint: string; p256dh: string; auth: string }>;
     emails: Record<
       string,
-      { memberId: string; name: string; phone: string; passwordHash: string; token: string }
+      {
+        memberId: string;
+        name: string;
+        phone: string;
+        birthDate: string;
+        passwordHash: string;
+        token: string;
+        trialUsedAt?: string;
+      }
     >;
+    trialClaims: Record<string, string>;
   };
 };
 const box = (globalForMemory.__wecalMemory ??= { current: seed() });
@@ -480,8 +491,14 @@ const billingBox = (globalForMemory.__wecalBilling ??= {
   checkouts: {},
   usedAuthKeys: {},
 });
-const metaBox = (globalForMemory.__wecalMeta ??= { departures: {}, push: {}, emails: {} });
+const metaBox = (globalForMemory.__wecalMeta ??= {
+  departures: {},
+  push: {},
+  emails: {},
+  trialClaims: {},
+});
 metaBox.emails ??= {};
+metaBox.trialClaims ??= {};
 
 function departureKey(calendarId: string, memberId: string) {
   return `${calendarId}:${memberId}`;
@@ -519,6 +536,9 @@ export function getState(): AppState {
   const state = structuredClone(box.current);
   state.calendars = withPublicBilling(state.calendars).filter((calendar) =>
     calendar.memberIds.includes(state.currentUserId),
+  );
+  state.trialUsed = Object.values(metaBox.emails).some(
+    (item) => item.memberId === state.currentUserId && Boolean(item.trialUsedAt),
   );
   state.members = state.members.map((member) => ({
     ...member,
@@ -1192,14 +1212,24 @@ export function signUpWithEmail(input: {
   email: string;
   passwordHash: string;
   phone: string;
+  birthDate: string;
 }) {
   if (metaBox.emails[input.email]) return { error: "이미 가입된 이메일입니다." };
+  if (
+    isDuplicateIdentity(
+      { name: input.name, birthDate: input.birthDate, phone: input.phone },
+      Object.values(metaBox.emails),
+    )
+  ) {
+    return { error: EXISTING_ACCOUNT_MESSAGE };
+  }
   const memberId = nid("user");
   const token = crypto.randomUUID();
   metaBox.emails[input.email] = {
     memberId,
     name: input.name,
     phone: input.phone,
+    birthDate: input.birthDate,
     passwordHash: input.passwordHash,
     token,
   };
@@ -1228,6 +1258,27 @@ export function loginWithEmail(email: string, passwordHashMatch: boolean, stored
 
 export function emailAccount(email: string) {
   return metaBox.emails[email];
+}
+
+export function hasUsedTrial(memberId: string) {
+  return Object.values(metaBox.emails).some((item) => item.memberId === memberId && Boolean(item.trialUsedAt));
+}
+
+export function markTrialUsed(memberId: string) {
+  for (const row of Object.values(metaBox.emails)) {
+    if (row.memberId === memberId) row.trialUsedAt = new Date().toISOString();
+  }
+}
+
+export function hasTrialBillingClaim(billingKey: string) {
+  return Boolean(metaBox.trialClaims[hashBillingKey(billingKey)]);
+}
+
+export function claimTrialBillingKey(billingKey: string, memberId: string) {
+  const hash = hashBillingKey(billingKey);
+  if (metaBox.trialClaims[hash] && metaBox.trialClaims[hash] !== memberId) return false;
+  metaBox.trialClaims[hash] = memberId;
+  return true;
 }
 
 export function setShareDuesHistory(calendarId: string, share: boolean) {

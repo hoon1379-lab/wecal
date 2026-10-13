@@ -203,6 +203,7 @@ export function BillingScreen({
               (calendar) => calendars.find((item) => item.id === calendar.id) ?? calendar,
             )}
             skipped={skipped}
+            trialUsed={state.trialUsed}
             focusCalendarId={focusCalendarId}
             onChoose={choose}
             busyId={busyId}
@@ -215,7 +216,7 @@ export function BillingScreen({
             calendar={target}
             plan={selected}
             error={error}
-            trialFlow={isBillingTrial(target)}
+            trialFlow={offersTrial(target, state.trialUsed)}
           />
         ) : null}
         {step === "done" && target ? (
@@ -270,7 +271,7 @@ export function BillingScreen({
                 {target?.name} · {selected.name}
               </p>
               <p className="text-lg">
-                {target && !target.billingLastChargedAt && !isBillingWriteLocked(target)
+                {target && offersTrial(target, state.trialUsed)
                   ? `지금은 0원 · 11일차에 진행 여부 결정`
                   : `${formatWon(selected.price)} / 월`}
               </p>
@@ -296,7 +297,9 @@ export function BillingScreen({
                     ? `${formatWon(selected.price)} 지금 결제하기`
                     : target && hasPaidBenefits(target) && !isBillingTrial(target)
                       ? `${formatWon(selected.price)} 결제하기`
-                      : "카드 등록하고 10일 무료 체험"}
+                      : state.trialUsed
+                        ? `${formatWon(selected.price)} 카드 등록하고 결제`
+                        : "카드 등록하고 10일 무료 체험"}
               </button>
             </div>
           </div>
@@ -306,9 +309,16 @@ export function BillingScreen({
   );
 }
 
+function offersTrial(calendar: Calendar, trialUsed: boolean) {
+  if (isBillingTrial(calendar)) return true;
+  if (trialUsed || calendar.billingLastChargedAt || isBillingWriteLocked(calendar)) return false;
+  return true;
+}
+
 function PickStep({
   calendars,
   skipped,
+  trialUsed,
   focusCalendarId,
   onChoose,
   busyId,
@@ -317,6 +327,7 @@ function PickStep({
 }: {
   calendars: Calendar[];
   skipped: Calendar[];
+  trialUsed: boolean;
   focusCalendarId?: string;
   onChoose: (calendar: Calendar, planId: BillingPlanId) => void;
   busyId: string;
@@ -325,11 +336,11 @@ function PickStep({
 }) {
   return (
     <section>
-      <TrialEventBanner />
+      <TrialEventBanner trialUsed={trialUsed} />
       <CompareTable />
       <p className="mt-2 text-center text-sm text-[#5f6368]">
-        13명까지는 무료입니다. 카톡 콕콕이 필요하면 10일 무료 체험으로 먼저 켭니다. 멤버는 내지
-        않습니다.
+        13명까지는 무료입니다. 카톡 콕콕이 필요하면 계정당 1회, 10일 무료 체험으로 먼저 켭니다. 이미
+        쓴 계정은 카드 등록 후 바로 결제됩니다. 멤버는 내지 않습니다.
       </p>
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -600,8 +611,8 @@ function ReviewStep({
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
         {trialFlow
-          ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 진행 여부를 결정하고, 결제하지 않으면 권한이 회수됩니다.`
-          : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 등록 카드로 ${formatWon(plan.price)}이 결제됩니다.`}
+          ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 체험은 계정당 1회입니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 진행 여부를 결정하고, 결제하지 않으면 권한이 회수됩니다.`
+          : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 등록 카드로 ${formatWon(plan.price)}이 결제됩니다. 무료 체험은 계정당 1회라서 이미 쓴 계정은 바로 청구됩니다.`}
         {plan.id === "seat4" ? " 14명부터는 방장 콕콕권이 필요합니다." : ""}
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -746,15 +757,17 @@ function DoneStep({
   );
 }
 
-function TrialEventBanner() {
+function TrialEventBanner({ trialUsed }: { trialUsed: boolean }) {
   return (
     <div className="mb-5 rounded-2xl border border-[#1a73e8] bg-[#e8f0fe] px-4 py-4">
       <p className="text-xs font-semibold tracking-wide text-[#1967d2]">이벤트</p>
-      <h2 className="mt-1 text-xl font-medium">10일간 무료 체험</h2>
+      <h2 className="mt-1 text-xl font-medium">
+        {trialUsed ? "무료 체험은 이미 사용했습니다" : "10일간 무료 체험 · 계정당 1회"}
+      </h2>
       <p className="mt-2 text-sm leading-6 text-[#3c4043]">
-        카드를 미리 등록하면 {BILLING_TRIAL_DAYS}일 동안 이용권을 무료로 씁니다. 9일차·10일차에
-        사전 알림을 보내고, 11일차에는 자동 결제 대신 진행 여부를 결정합니다. 반응이 없으면
-        권한이 회수되고, 13명을 넘는 모임은 보기만 할 수 있습니다.
+        {trialUsed
+          ? "이 계정은 무료 체험을 이미 썼습니다. 카드를 등록하면 이번 달 이용권이 바로 결제됩니다. 같은 카드로 다른 계정을 만들어도 체험은 다시 열리지 않습니다."
+          : `카드를 미리 등록하면 ${BILLING_TRIAL_DAYS}일 동안 이용권을 무료로 씁니다. 체험은 계정당 1회이며, 같은 카드로는 두 번 받을 수 없습니다. 9일차·10일차에 사전 알림을 보내고, 11일차에는 자동 결제 대신 진행 여부를 결정합니다. 반응이 없으면 권한이 회수되고, 13명을 넘는 모임은 보기만 할 수 있습니다.`}
       </p>
       <p className="mt-2 text-sm font-medium text-[#c5221f]">{REFUND_NOTICE}</p>
     </div>

@@ -95,7 +95,11 @@ const FAQS = [
   },
   {
     q: "결제는 어떻게 이루어지나요?",
-    a: `${SITE.paymentProvider} 자동결제(빌링)입니다. 카드를 미리 등록하면 10일 무료 체험이 시작되고, 9일차·10일차에 사전 알림을 보낸 뒤 11일차에 진행 여부를 결정합니다. 자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다. 13명을 넘는 모임은 결제하지 않으면 보기만 할 수 있습니다. 결제 후에는 같은 카드로 매월 자동 청구되며, 해지하면 이달 만료일까지는 그대로 쓸 수 있습니다. 해당 월은 환불이 불가능합니다.`,
+    a: `${SITE.paymentProvider} 자동결제(빌링)입니다. 카드를 미리 등록하면 계정당 1회, 10일 무료 체험이 시작되고, 9일차·10일차에 사전 알림을 보낸 뒤 11일차에 진행 여부를 결정합니다. 이미 체험한 계정이나 같은 카드는 바로 결제됩니다. 자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다. 13명을 넘는 모임은 결제하지 않으면 보기만 할 수 있습니다. 결제 후에는 같은 카드로 매월 자동 청구되며, 해지하면 이달 만료일까지는 그대로 쓸 수 있습니다. 해당 월은 환불이 불가능합니다.`,
+  },
+  {
+    q: "무료 체험을 여러 번 받을 수 있나요?",
+    a: "없습니다. 10일 무료 체험은 계정당 1회입니다. 이름·생년월일·전화번호 중 두 가지 이상이 기존 회원과 같으면 새 계정으로 가입되지 않으며, 이미 체험에 쓴 카드로는 다른 계정에서도 체험이 다시 열리지 않습니다.",
   },
   {
     q: "토스페이먼츠 라이브 전환에 이 페이지가 필요한가요?",
@@ -336,8 +340,9 @@ export function LandingPage({ stats }: { stats: PublicSiteStats }) {
           <h2 className="text-3xl font-black tracking-tight">이용권</h2>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-600">
             캘린더마다 따로 고릅니다. 운영진만 결제하고, 결제는 {SITE.paymentProvider} 자동결제입니다.
-            카드를 등록하면 10일 무료 체험이 시작되고 11일차에 진행 여부를 결정합니다. 결제 후 해당
-            월은 환불이 불가능하며, 해지하면 이달 만료일까지는 그대로 쓸 수 있습니다.
+            카드를 등록하면 계정당 1회 10일 무료 체험이 시작되고 11일차에 진행 여부를 결정합니다. 이미
+            쓴 계정은 바로 결제됩니다. 결제 후 해당 월은 환불이 불가능하며, 해지하면 이달 만료일까지는
+            그대로 쓸 수 있습니다.
           </p>
           <div className="mt-10 grid gap-4 lg:grid-cols-4">
             <article className="rounded-2xl border bg-white p-5 shadow-sm">
@@ -362,7 +367,7 @@ export function LandingPage({ stats }: { stats: PublicSiteStats }) {
                 >
                   <div className="mb-2 flex flex-wrap gap-1">
                     <p className="inline-flex rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[11px] font-semibold text-[#1677FF]">
-                      10일 무료 체험
+                      10일 무료 체험 · 1회
                     </p>
                     {highlight ? (
                       <p className="inline-flex rounded-full bg-[#1677FF] px-2 py-0.5 text-[11px] font-semibold text-white">
@@ -411,7 +416,7 @@ export function LandingPage({ stats }: { stats: PublicSiteStats }) {
             <div>
               <h2 className="text-2xl font-black tracking-tight">지금 모임을 캘린더에 올려 보세요</h2>
               <p className="mt-2 text-sm text-white/85">
-                가입은 이메일과 비밀번호면 됩니다. 초대 링크로 들어온 멤버도 바로 일정을 봅니다.
+                가입은 이름·생년월일·이메일·비밀번호·전화번호입니다. 초대 링크로 들어온 멤버도 바로 일정을 봅니다.
               </p>
             </div>
             <Link

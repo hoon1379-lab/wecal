@@ -18,6 +18,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [phone, setPhone] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [autoLogin, setAutoLogin] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -38,7 +39,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
     const res = await fetch("/api/v1/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password, passwordConfirm, phone, autoLogin }),
+      body: JSON.stringify({ name, email, password, passwordConfirm, phone, birthDate, autoLogin }),
     });
     const json = (await res.json()) as { error?: string; name?: string };
     setSaving(false);
@@ -80,7 +81,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
           {mode === "pick"
             ? "초대받은 캘린더를 보려면 가입하거나 로그인해 주세요."
             : mode === "signup"
-              ? "이메일을 아이디로 쓰고, 비밀번호와 휴대폰 번호를 넣습니다."
+              ? "이름, 생년월일, 아이디, 비밀번호, 전화번호를 넣습니다. 이미 있는 사람과 두 가지 이상이 겹치면 가입되지 않습니다."
               : "가입할 때 넣은 이메일과 비밀번호로 들어옵니다."}
         </p>
 
@@ -107,6 +108,14 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
                 maxLength={20}
                 placeholder="캘린더에 보일 이름"
                 onChange={(event) => setName(event.target.value)}
+              />
+            </Field>
+            <Field label="생년월일">
+              <Input
+                type="date"
+                autoComplete="bday"
+                value={birthDate}
+                onChange={(event) => setBirthDate(event.target.value)}
               />
             </Field>
             <Field label="아이디 (이메일)">
@@ -150,7 +159,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
             <Button
               type="submit"
               className="w-full bg-[#1677FF]"
-              disabled={saving || !name.trim() || !email.trim() || !password || !passwordConfirm || !phone.trim()}
+              disabled={saving || !name.trim() || !birthDate || !email.trim() || !password || !passwordConfirm || !phone.trim()}
             >
               {saving ? "가입 중..." : "가입하고 들어가기"}
             </Button>

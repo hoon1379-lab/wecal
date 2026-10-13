@@ -54,7 +54,8 @@ function Confirming() {
     <>
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">카드 등록 확인 중</h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        카드를 등록하고 10일 무료 체험을 시작합니다. 지금은 결제되지 않습니다. 창을 닫지 마세요.
+        카드 등록을 확인하고 있습니다. 첫 체험이면 지금은 결제되지 않고, 이미 쓴 계정이면 바로
+        청구됩니다. 창을 닫지 마세요.
       </p>
     </>
   );

@@ -134,7 +134,7 @@ export async function getAppState(): Promise<AppState> {
       .single(),
     supabase
       .from("accounts")
-      .select("member_id,provider,session_token,kakao_id,calendar_prefs"),
+      .select("member_id,provider,session_token,kakao_id,calendar_prefs,trial_used_at"),
     supabase.from("dues_expenses").select("*").order("spent_on", { ascending: false }),
     supabase
       .from("improvements")
@@ -297,6 +297,9 @@ export async function getAppState(): Promise<AppState> {
     dues,
     expenses,
     improvements,
+    trialUsed: Boolean(
+      accounts.find((account) => account.member_id === viewerId)?.trial_used_at,
+    ),
     notifications: (notificationsResult.data ?? []).map((row) => ({
       id: row.id,
       channel: row.channel,

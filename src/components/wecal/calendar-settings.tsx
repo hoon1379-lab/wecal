@@ -301,7 +301,7 @@ function SingleCalendarSettings({
                   ? ` · 투표·회비 콕콕 사용 중${isBillingTrial(calendar) ? " · 10일 무료 체험" : ""}${calendar.billingNextChargeAt ? ` · 다음 결제 ${calendar.billingNextChargeAt.slice(0, 10)}` : ""}`
                   : isBillingWriteLocked(calendar)
                     ? ""
-                    : " · 13명까지는 무료 · 카톡 콕콕은 10일 무료 체험으로 먼저 켬"}
+                    : " · 13명까지는 무료 · 카톡 콕콕은 계정당 1회 10일 무료 체험으로 먼저 켬"}
               {isOfficerRole(calendar.role) ? (
                 <>
                   {" "}

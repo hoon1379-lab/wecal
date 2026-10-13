@@ -171,6 +171,7 @@ export interface Improvement {
 export interface AppState {
   currentUserId: string;
   members: Member[];
+  trialUsed: boolean;
   kakao: KakaoAuthState;
   calendars: Calendar[];
   events: CalendarEvent[];
