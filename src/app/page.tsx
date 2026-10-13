@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { LandingPage } from "@/components/site/landing";
 import { appCalendarPath } from "@/lib/site";
+import { loadPublicSiteStats } from "@/lib/site-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -11,5 +12,6 @@ export default async function Page({
 }) {
   const { calendar } = await searchParams;
   if (calendar) redirect(appCalendarPath(calendar));
-  return <LandingPage />;
+  const stats = await loadPublicSiteStats();
+  return <LandingPage stats={stats} />;
 }

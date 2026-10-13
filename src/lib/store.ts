@@ -504,6 +504,17 @@ function withPublicBilling(calendars: Calendar[]): Calendar[] {
   });
 }
 
+export function publicUsageStats() {
+  const calendars = box.current.calendars.filter((calendar) => !calendar.isIcal && calendar.type !== "ICAL");
+  return {
+    members: box.current.members.length,
+    calendars: calendars.length,
+    clubs: calendars.filter((calendar) => calendar.type === "CLUB").length,
+    smallGroups: calendars.filter((calendar) => calendar.type === "SMALL").length,
+    companies: calendars.filter((calendar) => calendar.type === "WORK").length,
+  };
+}
+
 export function getState(): AppState {
   const state = structuredClone(box.current);
   state.calendars = withPublicBilling(state.calendars).filter((calendar) =>

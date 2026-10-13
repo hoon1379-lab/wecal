@@ -3,6 +3,8 @@ import { WeCalMark } from "@/components/wecal/wecal-mark";
 import { APP_PATH, operatorLines, SITE } from "@/lib/site";
 
 const NAV = [
+  { href: "/#usage", label: "이용 현황" },
+  { href: "/#compare", label: "비교" },
   { href: "/#features", label: "기능" },
   { href: "/#pricing", label: "이용권" },
   { href: "/support", label: "고객지원" },
