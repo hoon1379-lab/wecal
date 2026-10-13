@@ -6,6 +6,7 @@ import { AppPopup, AppPopupFooter } from "@/components/wecal/app-popup";
 import { SplitBillBox } from "@/components/wecal/split-bill";
 import { confirmedSeats, sameSlotSiblings, scopedSeriesEvents, seriesEvents } from "@/lib/events";
 import { ddayLabel, ddayTone, eventTimeLabel } from "@/lib/format";
+import { KoreanDateSelect } from "@/components/wecal/korean-date-select";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import type {
   AppState,
@@ -643,11 +644,7 @@ function EventEditForm({
         />
       </Field>
       <Field label="날짜">
-        <NativeInput
-          type="date"
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-        />
+        <KoreanDateSelect idPrefix="event-edit" value={date} onChange={setDate} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <ToggleChip
