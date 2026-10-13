@@ -55,11 +55,13 @@ export function WeCalMark({
         href={href}
         onClick={onClick}
         aria-label={href === "/" ? "WeCal 홈" : "전체 캘린더로"}
-        className={cn("inline-flex flex-col items-start", className)}
+        className={cn("inline-flex min-w-0 flex-col items-start", className)}
       >
         {mark}
         {subtitle ? (
-          <span className="mt-0.5 text-[11px] font-normal text-muted-foreground">{subtitle}</span>
+          <span className="mt-0.5 max-w-full truncate text-[11px] font-normal text-muted-foreground">
+            {subtitle}
+          </span>
         ) : null}
       </Link>
     );

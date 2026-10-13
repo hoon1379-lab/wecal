@@ -436,7 +436,7 @@ export function WecalApp({
       <div className="lg:hidden">
         <header className="sticky top-0 z-20 space-y-2 border-b bg-white px-3 py-3">
           <div className="flex items-center justify-between">
-            <div>
+            <div className="min-w-0">
               <WeCalMark
                 href="/app"
                 onClick={goHome}
@@ -451,13 +451,19 @@ export function WecalApp({
             <div className="flex items-center gap-1">
               <div className="flex rounded-lg bg-zinc-100 p-0.5 text-xs">
                 <button
-                  className={cn("rounded-md px-2 py-1", view === "month" && "bg-white shadow")}
+                  className={cn(
+                    "whitespace-nowrap rounded-md px-2 py-1",
+                    view === "month" && "bg-white shadow",
+                  )}
                   onClick={() => setView("month")}
                 >
                   월간
                 </button>
                 <button
-                  className={cn("rounded-md px-2 py-1", view === "week" && "bg-white shadow")}
+                  className={cn(
+                    "whitespace-nowrap rounded-md px-2 py-1",
+                    view === "week" && "bg-white shadow",
+                  )}
                   onClick={() => setView("week")}
                 >
                   주간
