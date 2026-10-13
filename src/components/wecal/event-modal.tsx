@@ -25,6 +25,7 @@ import {
   isoOnDate,
   monthGrid,
   parseDateKey,
+  todayKey,
   WEEKDAYS,
   weekdayIndex,
   type DayScheme,
@@ -46,6 +47,30 @@ import { MEETING_TYPES, NO_POLL_TYPES, writableCalendars } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
 const ALL_ID = "__all__";
+const PICKER_YEAR_MIN = 1920;
+const PICKER_YEAR_MAX = Number(todayKey().slice(0, 4)) + 10;
+const PICKER_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PICKER_SELECT_CLASS =
+  "h-8 rounded-md border border-input bg-background px-1.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function pickerYears(current: number) {
+  const years: number[] = [];
+  for (let year = PICKER_YEAR_MAX; year >= PICKER_YEAR_MIN; year--) years.push(year);
+  if (!years.includes(current)) {
+    years.push(current);
+    years.sort((a, b) => b - a);
+  }
+  return years;
+}
+
+function shiftPickerMonth(year: number, month: number, delta: number) {
+  const next = new Date(Date.UTC(year, month - 1 + delta, 1));
+  const nextYear = next.getUTCFullYear();
+  const nextMonth = next.getUTCMonth() + 1;
+  if (nextYear < PICKER_YEAR_MIN) return { year: PICKER_YEAR_MIN, month: 1 };
+  if (nextYear > PICKER_YEAR_MAX) return { year: PICKER_YEAR_MAX, month: 12 };
+  return { year: nextYear, month: nextMonth };
+}
 
 function defaultSelectedIds(
   writable: Calendar[],
@@ -70,7 +95,7 @@ export function EventModal({
   state,
   activeCalendarId,
   overlayCalendarIds = [],
-  initialDate = "2026-10-16",
+  initialDate = todayKey(),
   onCreated,
 }: {
   open: boolean;
@@ -105,7 +130,7 @@ export function EventModal({
   const [endH, setEndH] = useState("21:00");
   const [allDay, setAllDay] = useState(false);
   const [dateTimes, setDateTimes] = useState<Record<string, { start: string; end: string }>>({});
-  const [miniYear] = useState(Number(initialDate.slice(0, 4)));
+  const [miniYear, setMiniYear] = useState(Number(initialDate.slice(0, 4)));
   const [miniMonth, setMiniMonth] = useState(Number(initialDate.slice(5, 7)));
   const [hasPoll, setHasPoll] = useState(true);
   const [capacity, setCapacity] = useState(8);
@@ -134,6 +159,9 @@ export function EventModal({
   useEffect(() => {
     if (!open) return;
     setSelected(defaultSelectedIds(writable, activeCalendarId, overlayCalendarIds));
+    const parsed = parseDateKey(initialDate);
+    setMiniYear(parsed.year);
+    setMiniMonth(parsed.month);
   }, [open]);
 
   const selectedCals = writable.filter((c) => selected.includes(c.id));
@@ -150,6 +178,9 @@ export function EventModal({
     setLocation("");
     setMultiDate(false);
     setDates([initialDate]);
+    const parsed = parseDateKey(initialDate);
+    setMiniYear(parsed.year);
+    setMiniMonth(parsed.month);
     setStartH("19:00");
     setEndH("21:00");
     setAllDay(false);
@@ -187,6 +218,28 @@ export function EventModal({
     setDates((prev) =>
       prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key].sort(),
     );
+  }
+
+  function showMonth(year: number, month: number) {
+    setMiniYear(year);
+    setMiniMonth(month);
+  }
+
+  function shiftMonth(delta: number) {
+    const next = shiftPickerMonth(miniYear, miniMonth, delta);
+    showMonth(next.year, next.month);
+  }
+
+  function jumpToDateKey(key: string) {
+    if (!PICKER_DATE_RE.test(key)) return;
+    const parsed = parseDateKey(key);
+    showMonth(parsed.year, parsed.month);
+    if (solarRecurrence === "FIVE" || solarRecurrence === "TEN") return;
+    if (!multiDate) {
+      setDates([key]);
+      return;
+    }
+    setDates((prev) => (prev.includes(key) ? prev : [...prev, key].sort()));
   }
 
   useEffect(() => {
@@ -453,19 +506,16 @@ export function EventModal({
           ) : null}
 
           <div>
-            <div className="mb-1 flex items-center justify-between">
-              <p className="text-xs font-medium">
-                {miniYear}년 {miniMonth}월
-              </p>
-              <div className="flex gap-1">
-                <Button type="button" size="xs" variant="outline" onClick={() => setMiniMonth((m) => Math.max(1, m - 1))}>
-                  이전
-                </Button>
-                <Button type="button" size="xs" variant="outline" onClick={() => setMiniMonth((m) => Math.min(12, m + 1))}>
-                  다음
-                </Button>
-              </div>
-            </div>
+            <MiniCalendarNav
+              year={miniYear}
+              month={miniMonth}
+              jumpDate={dates[0] ?? ""}
+              onYear={(year) => showMonth(year, miniMonth)}
+              onMonth={(month) => showMonth(miniYear, month)}
+              onShift={shiftMonth}
+              onToday={() => jumpToDateKey(todayKey())}
+              onJump={jumpToDateKey}
+            />
             <div className="grid grid-cols-7 gap-px text-center text-[10px]">
               {WEEKDAYS.map((d, i) => (
                 <div
@@ -512,7 +562,7 @@ export function EventModal({
               <div className="mt-1.5 space-y-1">
                 {dates.map((d) => (
                   <div key={d} className="flex items-center gap-2 text-[11px]">
-                    <span className="w-24">{chipDateLabel(d)}</span>
+                    <span className="w-[9.5rem] shrink-0">{chipDateLabel(d)}</span>
                     <Input
                       type="time"
                       className="h-7"
@@ -900,6 +950,84 @@ export function EventModal({
           </div>
         </AppPopupFooter>
     </AppPopup>
+  );
+}
+
+function MiniCalendarNav({
+  year,
+  month,
+  jumpDate,
+  onYear,
+  onMonth,
+  onShift,
+  onToday,
+  onJump,
+}: {
+  year: number;
+  month: number;
+  jumpDate: string;
+  onYear: (year: number) => void;
+  onMonth: (month: number) => void;
+  onShift: (delta: number) => void;
+  onToday: () => void;
+  onJump: (key: string) => void;
+}) {
+  return (
+    <div className="mb-1 space-y-1">
+      <div className="flex flex-wrap items-center gap-1">
+        <select
+          id="event-year"
+          aria-label="연"
+          className={cn(PICKER_SELECT_CLASS, "min-w-[5.5rem]")}
+          value={year}
+          onChange={(event) => onYear(Number(event.target.value))}
+        >
+          {pickerYears(year).map((item) => (
+            <option key={item} value={item}>
+              {item}년
+            </option>
+          ))}
+        </select>
+        <select
+          id="event-month"
+          aria-label="월"
+          className={cn(PICKER_SELECT_CLASS, "min-w-[4.25rem]")}
+          value={month}
+          onChange={(event) => onMonth(Number(event.target.value))}
+        >
+          {Array.from({ length: 12 }, (_, index) => index + 1).map((item) => (
+            <option key={item} value={item}>
+              {item}월
+            </option>
+          ))}
+        </select>
+        <Button type="button" size="xs" variant="outline" onClick={onToday}>
+          오늘
+        </Button>
+        <div className="ml-auto flex gap-1">
+          <Button type="button" size="xs" variant="outline" onClick={() => onShift(-1)}>
+            이전
+          </Button>
+          <Button type="button" size="xs" variant="outline" onClick={() => onShift(1)}>
+            다음
+          </Button>
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor="event-jump-date" className="shrink-0 text-xs">
+          바로 이동
+        </Label>
+        <Input
+          id="event-jump-date"
+          type="date"
+          className="h-8"
+          min={`${PICKER_YEAR_MIN}-01-01`}
+          max={`${PICKER_YEAR_MAX}-12-31`}
+          value={jumpDate}
+          onChange={(event) => onJump(event.target.value)}
+        />
+      </div>
+    </div>
   );
 }
 

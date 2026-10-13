@@ -395,7 +395,7 @@ export function WecalApp({
         overlayCalendarIds={orderedCalendars
           .filter((calendar) => selectedCalendarIds.has(calendar.id) && canCreateCalendarEvents(calendar))
           .map((calendar) => calendar.id)}
-        initialDate={modalDate ?? "2026-10-16"}
+        initialDate={modalDate ?? today}
         onCreated={(next) => {
           setState((prev) => ({
             ...next,

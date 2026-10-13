@@ -401,8 +401,8 @@ export function formatKoreanDate(dateKey: string) {
 }
 
 export function chipDateLabel(dateKey: string) {
-  const { month, day } = parseDateKey(dateKey);
-  return `${month}월 ${day}일(${weekdayName(dateKey)})`;
+  const { year, month, day } = parseDateKey(dateKey);
+  return `${year}년 ${month}월 ${day}일(${weekdayName(dateKey)})`;
 }
 
 export function lunarToSolar(
