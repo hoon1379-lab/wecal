@@ -138,7 +138,7 @@ export function isBillableCalendar(calendar: Calendar) {
 
 /** 소모임·방장·회장 콕콕권을 켠 공유 캘린더는 콕콕·매칭·연간 왕 현황을 씁니다. */
 export function hasPaidBenefits(calendar: Calendar | null | undefined) {
-  if (!calendar || !isBillableCalendar(calendar)) return false;
+  if (!calendar || !isBillableCalendar(calendar) || calendar.billingWriteLocked) return false;
   return parseBillingPlan(calendar.billingPlan) !== null;
 }
 

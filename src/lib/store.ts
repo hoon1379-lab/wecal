@@ -493,11 +493,13 @@ function withPublicBilling(calendars: Calendar[]): Calendar[] {
     if (!secret) return calendar;
     return {
       ...calendar,
-      billingPlan: secret.plan,
+      billingPlan: secret.lapsedAt ? null : secret.plan,
       billingCardLabel: secret.cardLabel,
       billingNextChargeAt: secret.nextChargeAt,
       billingLastChargedAt: secret.lastChargedAt || undefined,
       billingTrialStartedAt: secret.trialStartedAt || undefined,
+      billingCancelAt: secret.cancelAt || undefined,
+      billingWriteLocked: secret.writeLocked || undefined,
     };
   });
 }
@@ -877,11 +879,13 @@ export function activateCalendarSubscription(secret: CalendarBillingSecret) {
       item.id === secret.calendarId
         ? {
             ...item,
-            billingPlan: secret.plan,
+            billingPlan: secret.lapsedAt ? null : secret.plan,
             billingCardLabel: secret.cardLabel,
             billingNextChargeAt: secret.nextChargeAt,
             billingLastChargedAt: secret.lastChargedAt || undefined,
             billingTrialStartedAt: secret.trialStartedAt || undefined,
+            billingCancelAt: secret.cancelAt || undefined,
+            billingWriteLocked: secret.writeLocked || undefined,
           }
         : item,
     ),
@@ -889,13 +893,25 @@ export function activateCalendarSubscription(secret: CalendarBillingSecret) {
 }
 
 export function listDueBillingSecrets(nowIso = new Date().toISOString()) {
-  return Object.values(billingBox.secrets).filter((item) => item.nextChargeAt <= nowIso);
+  return Object.values(billingBox.secrets).filter(
+    (item) => !item.lapsedAt && item.nextChargeAt <= nowIso,
+  );
 }
 
 export function listTrialBillingSecrets() {
   return Object.values(billingBox.secrets).filter(
-    (item) => item.trialStartedAt && !item.lastChargedAt,
+    (item) => item.trialStartedAt && !item.lastChargedAt && !item.lapsedAt,
   );
+}
+
+export function listAllBillingSecrets() {
+  return Object.values(billingBox.secrets);
+}
+
+export function calendarSeatCount(calendarId: string) {
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return 0;
+  return calendar.memberIds.filter((id) => calendar.memberRoles?.[id] !== "VIEWER").length;
 }
 
 export function billingNoticeMemberIds(calendarId: string, payerId = "") {
@@ -919,6 +935,9 @@ export function ensureInviteLink(calendarId: string, origin: string) {
   if (calendar.role === "VIEWER") {
     return { error: "이 캘린더의 멤버만 초대 링크를 만들 수 있습니다." };
   }
+  if (calendar.billingWriteLocked) {
+    return { error: "이용권이 없어 보기만 할 수 있습니다. 초대는 방장이 이용권을 결제하면 다시 열립니다." };
+  }
   let token = [...inviteTokens.entries()].find(([, id]) => id === calendarId)?.[0];
   if (!token) {
     token = crypto.randomUUID();
@@ -933,6 +952,9 @@ export function acceptInvite(token: string) {
   if (!calendar) return { error: "초대 링크가 유효하지 않습니다." };
   if (calendar.memberIds.includes(box.current.currentUserId)) {
     return { ok: true as const, calendarId: calendar.id, already: true };
+  }
+  if (calendar.billingWriteLocked) {
+    return { error: "이용권이 없어 보기만 할 수 있습니다. 초대는 방장이 이용권을 결제하면 다시 열립니다." };
   }
   delete metaBox.departures[departureKey(calendar.id, box.current.currentUserId)];
   const coupleFull = coupleFullMessage(calendar);

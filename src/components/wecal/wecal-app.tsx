@@ -27,6 +27,7 @@ import { CreateCalendarDialog } from "./create-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
+import { WriteLockBanner } from "./paid-gate";
 import { ReminderAlert } from "./reminder-alert";
 import { useSharedCalendar } from "./use-shared-calendar";
 import { WeCalMark } from "./wecal-mark";
@@ -528,6 +529,12 @@ export function WecalApp({
               onState={setState}
               onOpen={(event) => setSelectedEventId(event.id)}
             />
+            {activeCal ? <WriteLockBanner calendar={activeCal} /> : null}
+            {active === ALL_ID
+              ? orderedCalendars
+                  .filter((calendar) => calendar.billingWriteLocked)
+                  .map((calendar) => <WriteLockBanner key={calendar.id} calendar={calendar} />)
+              : null}
             <p className="text-[11px] text-muted-foreground">{briefing}</p>
             {active === ALL_ID ? (
               <div className="space-y-1.5">
@@ -709,7 +716,7 @@ export function WecalApp({
             </div>
           </div>
 
-          <div className="mt-3">
+          <div className="mt-3 space-y-2">
             <UpcomingPollBanner
               state={state}
               events={visibleEvents}
@@ -717,6 +724,12 @@ export function WecalApp({
               onState={setState}
               onOpen={(event) => setSelectedEventId(event.id)}
             />
+            {activeCal ? <WriteLockBanner calendar={activeCal} /> : null}
+            {active === ALL_ID
+              ? orderedCalendars
+                  .filter((calendar) => calendar.billingWriteLocked)
+                  .map((calendar) => <WriteLockBanner key={calendar.id} calendar={calendar} />)
+              : null}
           </div>
 
           {active === ALL_ID ? (

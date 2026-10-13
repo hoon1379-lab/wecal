@@ -2,7 +2,7 @@ import {
   canSeeTrialNotice,
   dueTrialNoticeKinds,
   isBillingTrial,
-  TRIAL_NOTICES,
+  noticeCopy,
 } from "./billing-trial";
 import { formatKstLong, eventDateKey, eventTimeLabel } from "./format";
 import { formatKoreanDate } from "./korean-calendar";
@@ -18,6 +18,7 @@ export interface ReminderAlert {
   offsetLabels: string[];
   reminderKeys: string[];
   kind?: "event" | "billing";
+  href?: string;
 }
 
 const STORAGE_PREFIX = "wecal_reminder_acks:";
@@ -100,16 +101,22 @@ export function dueTrialBillingAlerts(
     for (const kind of dueTrialNoticeKinds(calendar.billingTrialStartedAt, current)) {
       const key = `trial:${calendar.id}:${kind}`;
       if (acked.has(key)) continue;
-      const copy = kind === "2d" ? TRIAL_NOTICES.twoDay : TRIAL_NOTICES.oneDay;
+      const copy = noticeCopy(kind);
       alerts.push({
         eventId: key,
         calendarId: calendar.id,
         title: copy.title,
         calendarName: calendar.name,
-        when: chargeWhen ? `결제 예정 ${chargeWhen}` : "11일차 결제",
+        when:
+          kind === "pay"
+            ? "11일차 결정"
+            : chargeWhen
+              ? `결정일 ${chargeWhen}`
+              : "11일차 결정",
         offsetLabels: [copy.body],
         reminderKeys: [key],
         kind: "billing",
+        href: `/billing?calendar=${encodeURIComponent(calendar.id)}`,
       });
     }
   }

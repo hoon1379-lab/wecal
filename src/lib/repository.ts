@@ -204,11 +204,13 @@ export async function getAppState(): Promise<AppState> {
       bankName: row.bank_name ?? undefined,
       bankAccount: row.bank_account ?? undefined,
       bankHolder: row.bank_holder ?? undefined,
-      billingPlan: parseBillingPlan(row.billing_plan),
+      billingPlan: row.billing_lapsed_at ? null : parseBillingPlan(row.billing_plan),
       billingCardLabel: row.billing_card_label ?? undefined,
       billingNextChargeAt: row.billing_next_charge_at ?? undefined,
       billingLastChargedAt: row.billing_last_charged_at ?? undefined,
       billingTrialStartedAt: row.billing_trial_started_at ?? undefined,
+      billingCancelAt: row.billing_cancel_at ?? undefined,
+      billingWriteLocked: Boolean(row.billing_write_locked),
     };
   }).filter((calendar) => calendar.memberIds.includes(viewerId));
   const events: CalendarEvent[] = (eventsResult.data ?? []).map((row) => ({
@@ -1210,6 +1212,9 @@ export async function ensureInviteLinkApp(calendarId: string, origin: string) {
   if (!calendar.memberIds.includes(state.currentUserId) || calendar.role === "VIEWER") {
     return { error: "이 캘린더의 멤버만 초대 링크를 만들 수 있습니다." };
   }
+  if (calendar.billingWriteLocked) {
+    return { error: "이용권이 없어 보기만 할 수 있습니다. 초대는 방장이 이용권을 결제하면 다시 열립니다." };
+  }
 
   const supabase = getSupabase();
   const existing = await supabase
@@ -1256,6 +1261,9 @@ export async function acceptInviteApp(token: string) {
   if (!calendar) return { error: "초대 링크가 유효하지 않습니다." };
   if (calendar.memberIds.includes(state.currentUserId)) {
     return { ok: true as const, calendarId: calendar.id, already: true };
+  }
+  if (calendar.billingWriteLocked) {
+    return { error: "이용권이 없어 보기만 할 수 있습니다. 초대는 방장이 이용권을 결제하면 다시 열립니다." };
   }
   await getSupabase()
     .from("calendar_departures")

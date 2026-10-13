@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Lock, Sparkles } from "lucide-react";
+import { isOfficerRole, type Calendar } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function PaidGate({
@@ -39,6 +40,25 @@ export function PaidGate({
         <Sparkles className="size-3.5" />
         이용권 보기
       </Link>
+    </div>
+  );
+}
+
+export function WriteLockBanner({ calendar }: { calendar: Calendar }) {
+  if (!calendar.billingWriteLocked) return null;
+  return (
+    <div className="rounded-xl border border-[#fce8e6] bg-[#fce8e6] px-3 py-2 text-sm leading-5 text-[#c5221f]">
+      13명을 넘는 모임은 이용권이 없어 방장·부관리자·멤버 모두 보기만 할 수 있습니다.
+      {isOfficerRole(calendar.role) ? (
+        <>
+          {" "}
+          <Link href={`/billing?calendar=${encodeURIComponent(calendar.id)}`} className="font-medium underline">
+            이용권 결제
+          </Link>
+        </>
+      ) : (
+        " 방장이 이용권을 결제하면 이후 일정 권한이 다시 열립니다."
+      )}
     </div>
   );
 }

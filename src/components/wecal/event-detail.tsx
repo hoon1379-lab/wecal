@@ -19,6 +19,7 @@ import { POLL_TYPES } from "@/lib/events";
 import {
   canDeleteCalendarEvents,
   canEditCalendarEvents,
+  canVoteOnCalendar,
   eventAuthorName,
   REMINDER_OPTIONS,
   WORK_TYPE_LABEL,
@@ -42,7 +43,7 @@ export function EventDetail({
 }) {
   const canEdit = canEditCalendarEvents(calendar);
   const canDelete = canDeleteCalendarEvents(calendar);
-  const canVote = event.hasPoll && calendar.role !== "VIEWER" && !calendar.isIcal;
+  const canVote = event.hasPoll && canVoteOnCalendar(calendar);
   const author = eventAuthorName(state.members, event.createdBy);
   const [editing, setEditing] = useState(false);
   const [revoting, setRevoting] = useState(false);

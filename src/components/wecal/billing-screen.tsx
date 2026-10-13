@@ -6,6 +6,16 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Minus, Sparkles, Ban, Lock } from "lucide-react";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   BILLING_PLANS,
   FREE_PLAN,
   PLAN_COMPARE_ROWS,
@@ -20,9 +30,12 @@ import {
 } from "@/lib/billing-plans";
 import {
   BILLING_TRIAL_DAYS,
+  isBillingCanceling,
   isBillingTrial,
+  isBillingWriteLocked,
   REFUND_NOTICE,
   trialElapsedDay,
+  trialNeedsDecision,
 } from "@/lib/billing-trial";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import { formatKstLong } from "@/lib/format";
@@ -68,9 +81,59 @@ export function BillingScreen({
   const [step, setStep] = useState<"pick" | "review" | "done">(paid || trial ? "done" : "pick");
   const [calendars, setCalendars] = useState(state.calendars);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState("");
+  const [cancelAsk, setCancelAsk] = useState<Calendar | null>(null);
   const [error, setError] = useState("");
   const selected = billingPlanById(selectedId) ?? BILLING_PLANS[0];
   const target = calendars.find((calendar) => calendar.id === calendarId) ?? focused;
+
+  function applyState(next?: AppState) {
+    if (next) setCalendars(next.calendars);
+    router.refresh();
+  }
+
+  async function payNow(calendar: Calendar) {
+    setBusyId(calendar.id);
+    setError("");
+    const response = await fetch("/api/v1/billing/charge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendarId: calendar.id }),
+    });
+    const json = (await response.json()) as { error?: string; state?: AppState };
+    setBusyId("");
+    if (!response.ok) {
+      const message = json.error ?? "결제를 진행하지 못했습니다.";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    applyState(json.state);
+    setCalendarId(calendar.id);
+    setStep("done");
+    toast.success("이용권이 결제되었습니다.");
+  }
+
+  async function cancelPlan(calendar: Calendar) {
+    setBusyId(calendar.id);
+    setError("");
+    const response = await fetch("/api/v1/billing/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendarId: calendar.id }),
+    });
+    const json = (await response.json()) as { error?: string; state?: AppState };
+    setBusyId("");
+    setCancelAsk(null);
+    if (!response.ok) {
+      const message = json.error ?? "이용권을 해지하지 못했습니다.";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    applyState(json.state);
+    toast.success("이용권 해지를 예약했습니다. 이달 만료일까지는 그대로 쓸 수 있습니다.");
+  }
 
   function choose(calendar: Calendar, planId: BillingPlanId) {
     setCalendarId(calendar.id);
@@ -142,6 +205,9 @@ export function BillingScreen({
             skipped={skipped}
             focusCalendarId={focusCalendarId}
             onChoose={choose}
+            busyId={busyId}
+            onPayNow={payNow}
+            onAskCancel={setCancelAsk}
           />
         ) : null}
         {step === "review" && target ? (
@@ -149,13 +215,41 @@ export function BillingScreen({
             calendar={target}
             plan={selected}
             error={error}
-            trialFlow={!target.billingLastChargedAt}
+            trialFlow={isBillingTrial(target)}
           />
         ) : null}
         {step === "done" && target ? (
-          <DoneStep calendar={target} plan={selected} startedTrial={trial || isBillingTrial(target)} />
+          <DoneStep
+            calendar={target}
+            plan={selected}
+            startedTrial={trial || isBillingTrial(target)}
+            busy={busyId === target.id}
+            onPayNow={payNow}
+            onAskCancel={setCancelAsk}
+          />
         ) : null}
       </div>
+
+      <AlertDialog open={Boolean(cancelAsk)} onOpenChange={(open) => !open && setCancelAsk(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>이용권을 해지할까요?</AlertDialogTitle>
+            <AlertDialogDescription>
+              취소해도 이달 만료일까지는 그대로 쓸 수 있습니다. 다음 결제일 이후에는 권한이
+              회수되고, 13명을 넘는 모임은 방장·부관리자·멤버 모두 보기만 할 수 있습니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>닫기</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-[#d93025] hover:bg-[#d93025]/90"
+              onClick={() => cancelAsk && void cancelPlan(cancelAsk)}
+            >
+              이용권 취소
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {step === "done" ? (
         <div className="border-t border-[#dadce0] px-5 py-4">
@@ -176,8 +270,8 @@ export function BillingScreen({
                 {target?.name} · {selected.name}
               </p>
               <p className="text-lg">
-                {target && !target.billingLastChargedAt
-                  ? `지금은 0원 · 11일차 ${formatWon(selected.price)}`
+                {target && !target.billingLastChargedAt && !isBillingWriteLocked(target)
+                  ? `지금은 0원 · 11일차에 진행 여부 결정`
                   : `${formatWon(selected.price)} / 월`}
               </p>
               {error ? <p className="mt-1 text-sm text-[#d93025]">{error}</p> : null}
@@ -198,9 +292,11 @@ export function BillingScreen({
               >
                 {saving
                   ? "카드 등록창 여는 중..."
-                  : target && hasPaidBenefits(target) && !isBillingTrial(target)
-                    ? `${formatWon(selected.price)} 결제하기`
-                    : "카드 등록하고 10일 무료 체험"}
+                  : target && (isBillingWriteLocked(target) || trialNeedsDecision(target))
+                    ? `${formatWon(selected.price)} 지금 결제하기`
+                    : target && hasPaidBenefits(target) && !isBillingTrial(target)
+                      ? `${formatWon(selected.price)} 결제하기`
+                      : "카드 등록하고 10일 무료 체험"}
               </button>
             </div>
           </div>
@@ -215,11 +311,17 @@ function PickStep({
   skipped,
   focusCalendarId,
   onChoose,
+  busyId,
+  onPayNow,
+  onAskCancel,
 }: {
   calendars: Calendar[];
   skipped: Calendar[];
   focusCalendarId?: string;
   onChoose: (calendar: Calendar, planId: BillingPlanId) => void;
+  busyId: string;
+  onPayNow: (calendar: Calendar) => void;
+  onAskCancel: (calendar: Calendar) => void;
 }) {
   return (
     <section>
@@ -313,6 +415,9 @@ function PickStep({
               calendar={calendar}
               focused={calendar.id === focusCalendarId}
               onChoose={onChoose}
+              busy={busyId === calendar.id}
+              onPayNow={onPayNow}
+              onAskCancel={onAskCancel}
             />
           ))
         )}
@@ -331,16 +436,29 @@ function CalendarBillingCard({
   calendar,
   focused,
   onChoose,
+  busy,
+  onPayNow,
+  onAskCancel,
 }: {
   calendar: Calendar;
   focused?: boolean;
   onChoose: (calendar: Calendar, planId: BillingPlanId) => void;
+  busy: boolean;
+  onPayNow: (calendar: Calendar) => void;
+  onAskCancel: (calendar: Calendar) => void;
 }) {
   const status = calendarPlanStatus(calendar);
   const officer = canManageCalendarBilling(calendar);
   const current = billingPlanById(status.current);
   const need = billingPlanById(status.need);
   const seats = status.seats || billableMemberCount(calendar);
+  const locked = isBillingWriteLocked(calendar);
+  const canceling = isBillingCanceling(calendar);
+  const trial = isBillingTrial(calendar);
+  const decide = trialNeedsDecision(calendar);
+  const paid = hasPaidBenefits(calendar) && !trial;
+  const canPaySaved = officer && Boolean(calendar.billingCardLabel) && (trial || locked);
+  const canCancel = officer && paid && !canceling;
 
   return (
     <article
@@ -362,24 +480,49 @@ function CalendarBillingCard({
         <span
           className={cn(
             "max-w-[11rem] shrink-0 rounded-full px-2.5 py-1 text-center text-xs leading-snug font-medium",
-            isBillingTrial(calendar)
-              ? "bg-[#fff3e0] text-[#b06000]"
-              : hasPaidBenefits(calendar)
-                ? "bg-[#e8f0fe] text-[#1967d2]"
-                : status.need
-                  ? "bg-[#fce8e6] text-[#c5221f]"
-                  : "bg-[#e6f4ea] text-[#137333]",
+            locked
+              ? "bg-[#fce8e6] text-[#c5221f]"
+              : canceling
+                ? "bg-[#fff3e0] text-[#b06000]"
+                : trial
+                  ? "bg-[#fff3e0] text-[#b06000]"
+                  : paid
+                    ? "bg-[#e8f0fe] text-[#1967d2]"
+                    : status.need
+                      ? "bg-[#fce8e6] text-[#c5221f]"
+                      : "bg-[#e6f4ea] text-[#137333]",
           )}
         >
-          {isBillingTrial(calendar)
-            ? `${current?.name} 체험 ${trialElapsedDay(calendar.billingTrialStartedAt ?? "")}일차`
-            : hasPaidBenefits(calendar)
-              ? `${current?.name} 이용 중`
-              : status.need
-                ? `${need?.name} 필요`
-                : "무료"}
+          {locked
+            ? "보기만 가능"
+            : canceling
+              ? `${current?.name ?? "이용권"} 해지 예약`
+              : trial
+                ? `${current?.name} 체험 ${trialElapsedDay(calendar.billingTrialStartedAt ?? "")}일차`
+                : paid
+                  ? `${current?.name} 이용 중`
+                  : status.need
+                    ? `${need?.name} 필요`
+                    : "무료"}
         </span>
       </div>
+      {locked ? (
+        <p className="mt-2 text-xs leading-5 text-[#c5221f]">
+          13명을 넘는 모임은 이용권이 없어 방장·부관리자·멤버 모두 보기만 할 수 있습니다. 이후
+          일정 권한은 결제하면 다시 열립니다.
+        </p>
+      ) : null}
+      {canceling && calendar.billingNextChargeAt ? (
+        <p className="mt-2 text-xs leading-5 text-[#b06000]">
+          이달 만료일 {formatKstLong(calendar.billingNextChargeAt)}까지는 그대로 쓸 수 있습니다.
+          다음 결제일 이후에는 권한이 회수됩니다.
+        </p>
+      ) : null}
+      {decide ? (
+        <p className="mt-2 text-xs leading-5 text-[#b06000]">
+          11일차입니다. 지금 결제하면 이용권이 이어지고, 반응이 없으면 권한이 회수됩니다.
+        </p>
+      ) : null}
       {officer ? (
         <>
           <div className="mt-3 grid grid-cols-3 gap-2">
@@ -404,6 +547,30 @@ function CalendarBillingCard({
               </button>
             ))}
           </div>
+          {canPaySaved || canCancel ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {canPaySaved ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onPayNow(calendar)}
+                  className="h-10 rounded-full bg-[#1a73e8] px-4 text-sm font-medium text-white disabled:opacity-60"
+                >
+                  {busy ? "결제 중..." : "지금 결제하기"}
+                </button>
+              ) : null}
+              {canCancel ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onAskCancel(calendar)}
+                  className="h-10 rounded-full border border-[#d93025] px-4 text-sm font-medium text-[#d93025] disabled:opacity-60"
+                >
+                  이용권 취소
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </>
       ) : (
         <p className="mt-3 text-sm text-[#5f6368]">
@@ -433,7 +600,7 @@ function ReviewStep({
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
         {trialFlow
-          ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 등록 카드로 ${formatWon(plan.price)}이 결제됩니다.`
+          ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 진행 여부를 결정하고, 결제하지 않으면 권한이 회수됩니다.`
           : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 등록 카드로 ${formatWon(plan.price)}이 결제됩니다.`}
         {plan.id === "seat4" ? " 14명부터는 방장 콕콕권이 필요합니다." : ""}
       </p>
@@ -458,14 +625,14 @@ function ReviewStep({
           <>
             <Row label="체험" value={`${BILLING_TRIAL_DAYS}일 무료`} />
             <Row
-              label="첫 결제일"
+              label="결정일"
               value={
                 calendar.billingNextChargeAt
                   ? formatKstLong(calendar.billingNextChargeAt)
                   : "카드 등록일로부터 10일 뒤 (11일차)"
               }
             />
-            <Row label="금액" value={`지금은 0원 · 11일차부터 ${formatWon(plan.price)} / 월`} />
+            <Row label="금액" value={`지금은 0원 · 11일차에 ${formatWon(plan.price)} 결제 여부 결정`} />
           </>
         ) : (
           <>
@@ -492,8 +659,8 @@ function ReviewStep({
       </div>
       <p className="mt-8 text-xs leading-5 text-[#5f6368]">
         {trialFlow
-          ? "카드를 등록하면 토스페이먼츠 카드 등록창이 열립니다. 지금은 돈이 빠지지 않습니다. 9일차에 「유료화 2일 전입니다」, 10일차에 「하루 전입니다」 사전 알림을 보내고, 11일차에 등록 카드로 결제합니다. 테스트 키에서는 실제 돈이 빠지지 않으며, 카드번호는 앞 6자리만 맞으면 됩니다."
-          : "결제하기를 누르면 등록된 카드로 이번 달 이용권이 청구됩니다. 결제 후 해당 월은 환불이 불가능합니다."}
+          ? "카드를 등록하면 토스페이먼츠 카드 등록창이 열립니다. 지금은 돈이 빠지지 않습니다. 9일차·10일차에 사전 알림을 보내고, 11일차에 진행 여부를 결정합니다. 자동 결제되지 않으며, 반응이 없으면 권한이 회수됩니다. 테스트 키에서는 실제 돈이 빠지지 않으며, 카드번호는 앞 6자리만 맞으면 됩니다."
+          : "결제하기를 누르면 등록된 카드로 이번 달 이용권이 청구됩니다. 결제 후 해당 월은 환불이 불가능합니다. 해지하면 이달 만료일까지는 그대로 쓸 수 있습니다."}
       </p>
       {error ? <p className="mt-3 text-sm text-[#d93025]">{error}</p> : null}
     </section>
@@ -504,32 +671,73 @@ function DoneStep({
   calendar,
   plan,
   startedTrial,
+  busy,
+  onPayNow,
+  onAskCancel,
 }: {
   calendar: Calendar;
   plan: BillingPlan;
   startedTrial?: boolean;
+  busy: boolean;
+  onPayNow: (calendar: Calendar) => void;
+  onAskCancel: (calendar: Calendar) => void;
 }) {
   const trial = startedTrial || isBillingTrial(calendar);
+  const locked = isBillingWriteLocked(calendar);
+  const canceling = isBillingCanceling(calendar);
+  const paid = hasPaidBenefits(calendar) && !trial;
   return (
     <section className="pt-4">
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">
-        {trial
-          ? `${calendar.name} 10일 무료 체험이 시작됐습니다`
-          : `${calendar.name}에 ${plan.name}을 적용했습니다`}
+        {locked
+          ? `${calendar.name}은 보기만 할 수 있습니다`
+          : trial
+            ? `${calendar.name} 10일 무료 체험이 시작됐습니다`
+            : `${calendar.name}에 ${plan.name}을 적용했습니다`}
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
-        {trial
-          ? `투표 콕콕과 회비 콕콕을 지금 바로 쓸 수 있습니다. 9일차·10일차에 사전 알림을 보내고, 11일차에 ${formatWon(plan.price)}이 결제됩니다.`
-          : `투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다. ${formatWon(plan.price)} / 월`}
-        {plan.id === "seat4" ? " · 14명부터는 방장 콕콕권" : ""}
+        {locked
+          ? "13명을 넘는 모임은 이용권이 없어 방장·부관리자·멤버 모두 보기만 할 수 있습니다. 지금 결제하면 이후 일정 권한이 다시 열립니다."
+          : trial
+            ? `투표 콕콕과 회비 콕콕을 지금 바로 쓸 수 있습니다. 9일차·10일차에 사전 알림을 보내고, 11일차에 진행 여부를 결정합니다. 자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다.`
+            : `투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다. ${formatWon(plan.price)} / 월`}
+        {plan.id === "seat4" && !locked ? " · 14명부터는 방장 콕콕권" : ""}
       </p>
       {calendar.billingCardLabel ? (
         <p className="mt-4 text-sm text-[#5f6368]">등록 카드 {calendar.billingCardLabel}</p>
       ) : null}
       {calendar.billingNextChargeAt ? (
         <p className="mt-1 text-sm text-[#5f6368]">
-          {trial ? "결제 예정일" : "다음 결제일"} {formatKstLong(calendar.billingNextChargeAt)}
+          {canceling
+            ? `이달 만료일 ${formatKstLong(calendar.billingNextChargeAt)}`
+            : trial
+              ? `결정일 ${formatKstLong(calendar.billingNextChargeAt)}`
+              : `다음 결제일 ${formatKstLong(calendar.billingNextChargeAt)}`}
         </p>
+      ) : null}
+      {canManageCalendarBilling(calendar) && (trial || locked || (paid && !canceling)) ? (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {trial || locked ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onPayNow(calendar)}
+              className="h-11 rounded-full bg-[#1a73e8] px-5 text-sm font-medium text-white disabled:opacity-60"
+            >
+              {busy ? "결제 중..." : "지금 결제하기"}
+            </button>
+          ) : null}
+          {paid && !canceling ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAskCancel(calendar)}
+              className="h-11 rounded-full border border-[#d93025] px-5 text-sm font-medium text-[#d93025] disabled:opacity-60"
+            >
+              이용권 취소
+            </button>
+          ) : null}
+        </div>
       ) : null}
       <div className="mt-6">
         <RefundNote />
@@ -544,9 +752,9 @@ function TrialEventBanner() {
       <p className="text-xs font-semibold tracking-wide text-[#1967d2]">이벤트</p>
       <h2 className="mt-1 text-xl font-medium">10일간 무료 체험</h2>
       <p className="mt-2 text-sm leading-6 text-[#3c4043]">
-        카드를 미리 등록하면 {BILLING_TRIAL_DAYS}일 동안 이용권을 무료로 씁니다. 11일차에 등록
-        카드로 결제가 진행됩니다. 9일차에 「유료화 2일 전입니다」, 10일차에 「하루 전입니다」
-        알림을 보냅니다.
+        카드를 미리 등록하면 {BILLING_TRIAL_DAYS}일 동안 이용권을 무료로 씁니다. 9일차·10일차에
+        사전 알림을 보내고, 11일차에는 자동 결제 대신 진행 여부를 결정합니다. 반응이 없으면
+        권한이 회수되고, 13명을 넘는 모임은 보기만 할 수 있습니다.
       </p>
       <p className="mt-2 text-sm font-medium text-[#c5221f]">{REFUND_NOTICE}</p>
     </div>

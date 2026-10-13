@@ -199,6 +199,13 @@ export function applyRsvp(
   const event = state.events.find((e) => e.id === eventId);
   if (!event) return { state, error: "일정을 찾을 수 없습니다" };
   if (!event.hasPoll || !event.pollId) return { state, error: "투표가 없는 일정입니다" };
+  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  if (calendar?.billingWriteLocked) {
+    return {
+      state,
+      error: "이용권이 없어 보기만 할 수 있습니다. 이후 일정 권한은 방장이 이용권을 결제하면 다시 열립니다.",
+    };
+  }
 
   const others = state.responses.filter((r) => !(r.eventId === eventId && r.userId === userId));
   let nextStatus = status;

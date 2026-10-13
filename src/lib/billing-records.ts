@@ -13,6 +13,10 @@ export interface CalendarBillingSecret {
   trialStartedAt?: string;
   trialNotice2dAt?: string;
   trialNotice1dAt?: string;
+  decisionNoticeAt?: string;
+  cancelAt?: string;
+  writeLocked?: boolean;
+  lapsedAt?: string;
 }
 
 export interface BillingCheckoutRecord {

@@ -32,7 +32,7 @@ import { PushSettings } from "@/components/wecal/push-settings";
 import { AttendanceOverview } from "@/components/wecal/insights-menu";
 import { InviteLinkBox } from "@/components/wecal/invite-dialog";
 import { ALL_ID } from "@/components/wecal/event-modal";
-import { PaidGate } from "@/components/wecal/paid-gate";
+import { PaidGate, WriteLockBanner } from "@/components/wecal/paid-gate";
 import { memberTallies } from "@/lib/attendance";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
 import {
@@ -41,6 +41,7 @@ import {
   hasPaidBenefits,
   isBillableCalendar,
 } from "@/lib/billing-plans";
+import { isBillingCanceling, isBillingTrial, isBillingWriteLocked } from "@/lib/billing-trial";
 import { confirmedSeats } from "@/lib/events";
 import { eventDateKey, eventTimeLabel } from "@/lib/format";
 import { memberRoleOn } from "@/lib/member-roles";
@@ -286,25 +287,34 @@ function SingleCalendarSettings({
           </p>
         ) : null}
         {isBillableCalendar(calendar) ? (
-          <p className="text-xs text-muted-foreground">
-            이용권{" "}
-            {billingPlanById(calendarPlanStatus(calendar).current)?.name ??
-              (calendarPlanStatus(calendar).need ? "필요" : "무료")}
-            {hasPaidBenefits(calendar)
-              ? ` · 투표·회비 콕콕 사용 중${calendar.billingTrialStartedAt && !calendar.billingLastChargedAt ? " · 10일 무료 체험" : ""}${calendar.billingNextChargeAt ? ` · 다음 결제 ${calendar.billingNextChargeAt.slice(0, 10)}` : ""}`
-              : " · 13명까지는 무료 · 카톡 콕콕은 10일 무료 체험으로 먼저 켬"}
-            {isOfficerRole(calendar.role) ? (
-              <>
-                {" "}
-                ·{" "}
-                <Link href={`/billing?calendar=${calendar.id}`} className="text-[#1677FF]">
-                  이 캘린더 이용권
-                </Link>
-              </>
-            ) : (
-              " · 방장·부관리자가 이 캘린더만 결제"
-            )}
-          </p>
+          <div className="space-y-2">
+            <WriteLockBanner calendar={calendar} />
+            <p className="text-xs text-muted-foreground">
+              이용권{" "}
+              {isBillingWriteLocked(calendar)
+                ? "없음 · 보기만 가능"
+                : billingPlanById(calendarPlanStatus(calendar).current)?.name ??
+                  (calendarPlanStatus(calendar).need ? "필요" : "무료")}
+              {isBillingCanceling(calendar)
+                ? ` · 해지 예약${calendar.billingNextChargeAt ? ` · ${calendar.billingNextChargeAt.slice(0, 10)}까지 사용` : ""}`
+                : hasPaidBenefits(calendar)
+                  ? ` · 투표·회비 콕콕 사용 중${isBillingTrial(calendar) ? " · 10일 무료 체험" : ""}${calendar.billingNextChargeAt ? ` · 다음 결제 ${calendar.billingNextChargeAt.slice(0, 10)}` : ""}`
+                  : isBillingWriteLocked(calendar)
+                    ? ""
+                    : " · 13명까지는 무료 · 카톡 콕콕은 10일 무료 체험으로 먼저 켬"}
+              {isOfficerRole(calendar.role) ? (
+                <>
+                  {" "}
+                  ·{" "}
+                  <Link href={`/billing?calendar=${calendar.id}`} className="text-[#1677FF]">
+                    이 캘린더 이용권
+                  </Link>
+                </>
+              ) : (
+                " · 방장·부관리자가 이 캘린더만 결제"
+              )}
+            </p>
+          </div>
         ) : (
           <p className="text-xs text-muted-foreground">개인·커플·구독 캘린더는 이용권 대상이 아닙니다.</p>
         )}

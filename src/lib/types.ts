@@ -55,6 +55,8 @@ export interface Calendar {
   billingNextChargeAt?: string;
   billingLastChargedAt?: string;
   billingTrialStartedAt?: string;
+  billingCancelAt?: string;
+  billingWriteLocked?: boolean;
 }
 
 export type SeriesScope = "this" | "future" | "all";
@@ -305,6 +307,7 @@ export function isOpenCreateType(type: CalendarType) {
 }
 
 function isWritableMember(calendar: Calendar) {
+  if (calendar.billingWriteLocked) return false;
   return !calendar.isIcal && calendar.type !== "ICAL" && calendar.role !== "VIEWER";
 }
 
@@ -313,7 +316,12 @@ export function canCreateCalendarEvents(calendar: Calendar) {
 }
 
 export function canInviteToCalendar(calendar: Calendar) {
+  if (calendar.billingWriteLocked) return false;
   return !calendar.isIcal && calendar.type !== "ICAL" && calendar.role !== "VIEWER";
+}
+
+export function canVoteOnCalendar(calendar: Calendar) {
+  return calendar.role !== "VIEWER" && !calendar.isIcal && !calendar.billingWriteLocked;
 }
 
 export function canEditCalendarEvents(calendar: Calendar) {
@@ -331,6 +339,9 @@ export function canDeleteCalendarEvents(calendar: Calendar) {
 export function eventEditDeniedMessage(calendar: Calendar | undefined) {
   if (!calendar || calendar.isIcal || calendar.type === "ICAL" || calendar.role === "VIEWER") {
     return "보기 권한과 구독 캘린더에서는 일정을 수정할 수 없습니다.";
+  }
+  if (calendar.billingWriteLocked) {
+    return "이용권이 없어 보기만 할 수 있습니다. 이후 일정 권한은 방장이 이용권을 결제하면 다시 열립니다.";
   }
   if (!isOpenCreateType(calendar.type) && calendar.memberIds.length > OPEN_EVENT_EDIT_LIMIT) {
     return "14명 이상 캘린더는 방장과 부관리자만 일정을 수정할 수 있습니다.";
