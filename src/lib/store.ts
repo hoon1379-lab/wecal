@@ -10,7 +10,6 @@ import {
   canCreateCalendarEvents,
   canDeleteCalendarEvents,
   canEditCalendarEvents,
-  canRenameCalendar,
   coupleFullMessage,
   eventEditDeniedMessage,
   isOfficerRole,
@@ -576,11 +575,12 @@ export function publicUsageStats() {
 
 export function getState(): AppState {
   const state = structuredClone(box.current);
+  const me = state.currentUserId;
   state.calendars = withPublicBilling(state.calendars)
-    .filter((calendar) => calendar.memberIds.includes(state.currentUserId))
+    .filter((calendar) => calendar.memberIds.includes(me))
     .map((calendar) => ({
       ...calendar,
-      role: calendar.memberRoles?.[state.currentUserId] ?? calendar.role,
+      role: calendar.memberRoles?.[me] ?? "MEMBER",
     }));
   state.trialUsed = Object.values(metaBox.emails).some(
     (item) => item.memberId === state.currentUserId && Boolean(item.trialUsedAt),
@@ -875,8 +875,9 @@ export function createCalendar(input: {
 export function renameCalendar(calendarId: string, name: string) {
   const calendar = box.current.calendars.find((item) => item.id === calendarId);
   if (!calendar) return { error: "캘린더를 찾을 수 없습니다" as const };
-  const view = getState().calendars.find((item) => item.id === calendarId);
-  if (!view || !canRenameCalendar(view)) {
+  const me = box.current.currentUserId;
+  const role = calendar.memberRoles?.[me] ?? "VIEWER";
+  if (!isOfficerRole(role)) {
     return { error: "방장과 부관리자만 캘린더 이름을 바꿀 수 있습니다" as const };
   }
   box.current = {

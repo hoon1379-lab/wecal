@@ -69,6 +69,21 @@ export function bulkCreate(
   ];
   const occurrences = req.occurrences ?? [];
   const failures: PartialFailure[] = [];
+  const title = req.common_payload?.title?.trim() ?? "";
+  if (!title) {
+    return {
+      state,
+      status: 400,
+      response: {
+        success: false,
+        created_count: 0,
+        cross_post_group_id: null,
+        bulk_group_id: null,
+        partial_failures: [{ calendar_id: "", reason: "제목을 입력해 주세요" }],
+        events: [],
+      },
+    };
+  }
 
   if (calendarIds.length === 0) {
     return {
@@ -121,7 +136,7 @@ export function bulkCreate(
     }
     const merged = applyTypeRules(
       calendar,
-      mergePayload(req.common_payload, req.type_overrides?.[calendarId]),
+      mergePayload({ ...req.common_payload, title }, req.type_overrides?.[calendarId]),
     );
     for (const occ of occurrences) {
       const eventId = nid("evt");
@@ -130,7 +145,7 @@ export function bulkCreate(
       created.push({
         id: eventId,
         calendarId,
-        title: merged.title,
+        title,
         startTime: occ.start_time,
         endTime: occ.end_time,
         isAllDay: Boolean(merged.is_all_day),
