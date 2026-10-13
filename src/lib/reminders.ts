@@ -8,9 +8,15 @@ function reminderLabel(offsetMinutes: number) {
   return REMINDER_OPTIONS.find((option) => option.value === offsetMinutes)?.label ?? "사전 알림";
 }
 
-async function deliver(memberIds: string[], title: string, body: string, url: string) {
+async function deliver(
+  memberIds: string[],
+  title: string,
+  body: string,
+  url: string,
+  tag?: string,
+) {
   try {
-    await sendPushToMembers(memberIds, { title, body, url });
+    await sendPushToMembers(memberIds, { title, body, url, tag });
   } catch {
     // 발송 표시는 남기고 푸시 실패는 무시한다.
   }
@@ -23,9 +29,10 @@ export async function dispatchDueReminders(now = new Date()) {
     for (const item of due) {
       await deliver(
         item.memberIds,
-        item.title,
-        `${reminderLabel(item.offsetMinutes)} · ${item.title}`,
+        `사전 알림 · ${item.title}`,
+        `${reminderLabel(item.offsetMinutes)}입니다. 지금 일정을 확인해 주세요.`,
         `/app?calendar=${item.calendarId}`,
+        `wecal-reminder:${item.eventId}:${item.offsetMinutes}`,
       );
     }
     return { sent: due.length + trial.sent, trial: trial.sent };
@@ -70,9 +77,10 @@ export async function dispatchDueReminders(now = new Date()) {
     const title = (event.title as string) || "일정";
     await deliver(
       membersByCalendar.get(event.calendar_id as string) ?? [],
-      title,
-      `${reminderLabel(Number(row.offset_minutes))} · ${title}`,
+      `사전 알림 · ${title}`,
+      `${reminderLabel(Number(row.offset_minutes))}입니다. 지금 일정을 확인해 주세요.`,
       `/app?calendar=${event.calendar_id}`,
+      `wecal-reminder:${event.id}:${row.offset_minutes}`,
     );
     const { error: updateError } = await supabase
       .from("event_reminders")

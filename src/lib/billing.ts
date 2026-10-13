@@ -746,6 +746,7 @@ export async function dispatchTrialNotices(now = new Date()) {
           title: copy.title,
           body: copy.body,
           url: `/billing?calendar=${encodeURIComponent(secret.calendarId)}`,
+          tag: `wecal-trial:${secret.calendarId}:${kind}`,
         });
       } catch {
         // 알림 표시는 남기고 푸시 실패는 무시한다.

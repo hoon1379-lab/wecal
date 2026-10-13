@@ -6,6 +6,7 @@ export type PushPayload = {
   title: string;
   body: string;
   url?: string;
+  tag?: string;
 };
 
 type StoredSub = {
@@ -98,6 +99,7 @@ export async function sendPushToMembers(memberIds: string[], payload: PushPayloa
             body: payload.body,
             icon: "/wecal-icon.png",
             url: payload.url ?? "/app",
+            tag: payload.tag ?? "wecal",
           }),
         );
         sent += 1;

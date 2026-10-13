@@ -22,6 +22,7 @@ export async function POST(request: Request) {
   const body = (await request.json()) as {
     endpoint?: string;
     keys?: { p256dh?: string; auth?: string };
+    welcome?: boolean;
   };
   if (!body.endpoint || !body.keys?.p256dh || !body.keys?.auth) {
     return Response.json({ error: "구독 정보가 부족합니다." }, { status: 400 });
@@ -32,11 +33,14 @@ export async function POST(request: Request) {
     p256dh: body.keys.p256dh,
     auth: body.keys.auth,
   });
-  await sendPushToMembers([state.currentUserId], {
-    title: "WeCal 앱 푸시가 켜졌어요",
-    body: "투표·회비 콕콕이 이 기기로 옵니다.",
-    url: "/app",
-  });
+  if (body.welcome) {
+    await sendPushToMembers([state.currentUserId], {
+      title: "WeCal 푸시 알림이 켜졌어요",
+      body: "일정 사전 알림과 투표·회비 콕콕이 이 휴대폰으로 옵니다.",
+      url: "/app",
+      tag: "wecal-push-on",
+    });
+  }
   return Response.json({ ok: true, subscribed: true });
 }
 

@@ -29,8 +29,10 @@ import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
 import { WriteLockBanner } from "./paid-gate";
 import { ReminderAlert } from "./reminder-alert";
+import { PushEnableBanner } from "./push-enable-banner";
 import { useSharedCalendar } from "./use-shared-calendar";
 import { WeCalMark } from "./wecal-mark";
+import { flushDueReminderPushes, showDeviceNotification } from "@/lib/web-push-client";
 import {
   dueReminderAlerts,
   dueTrialBillingAlerts,
@@ -369,6 +371,27 @@ export function WecalApp({
     void navigator.serviceWorker.register("/sw.js");
   }, []);
 
+  const reminderNotifyKey = reminderAlert
+    ? `${reminderAlert.eventId}:${reminderAlert.reminderKeys.join("|")}`
+    : "";
+  const reminderAlertRef = useRef(reminderAlert);
+  reminderAlertRef.current = reminderAlert;
+
+  useEffect(() => {
+    const alert = reminderAlertRef.current;
+    if (!alert || !reminderNotifyKey) return;
+    const body = [alert.calendarName, alert.when, alert.offsetLabels.join(" · ")]
+      .filter(Boolean)
+      .join(" · ");
+    void showDeviceNotification({
+      title: alert.kind === "billing" ? alert.title : `사전 알림 · ${alert.title}`,
+      body,
+      url: alert.href ?? `/app?calendar=${encodeURIComponent(alert.calendarId)}`,
+      tag: `wecal:${reminderNotifyKey}`,
+    });
+    void flushDueReminderPushes();
+  }, [reminderNotifyKey]);
+
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
       <CalendarSettings
@@ -522,6 +545,7 @@ export function WecalApp({
           </div>
         </header>
         <div className="space-y-3 p-3 pb-8 text-[12px]">
+            <PushEnableBanner />
             <UpcomingPollBanner
               state={state}
               events={visibleEvents}
@@ -641,6 +665,9 @@ export function WecalApp({
               ))}
             </div>
             <CreateCalendarDialog onCreated={handleCalendarCreated} />
+            <div className="pt-3">
+              <PushEnableBanner />
+            </div>
             <div className="pt-3">
               <Link
                 href="/billing"
