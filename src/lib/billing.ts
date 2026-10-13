@@ -27,7 +27,7 @@ export async function selectCalendarBillingPlan(calendarId: string, planId: stri
   const calendar = state.calendars.find((item) => item.id === calendarId);
   if (!calendar) return { error: "캘린더를 찾지 못했습니다." };
   if (!isBillableCalendar(calendar)) {
-    return { error: "개인 캘린더와 구독 캘린더는 이용권 대상이 아닙니다." };
+    return { error: "개인·커플·구독 캘린더는 이용권 대상이 아닙니다." };
   }
   if (!canManageCalendarBilling(calendar)) {
     return { error: "이 캘린더의 방장과 부관리자만 이용권을 바꿀 수 있습니다." };
@@ -238,7 +238,7 @@ export async function startBillingCheckout(input: {
   const calendar = state.calendars.find((item) => item.id === input.calendarId);
   if (!calendar) return { error: "캘린더를 찾지 못했습니다." };
   if (!isBillableCalendar(calendar)) {
-    return { error: "개인 캘린더와 구독 캘린더는 이용권 대상이 아닙니다." };
+    return { error: "개인·커플·구독 캘린더는 이용권 대상이 아닙니다." };
   }
   if (!canManageCalendarBilling(calendar)) {
     return { error: "이 캘린더의 방장과 부관리자만 이용권을 바꿀 수 있습니다." };

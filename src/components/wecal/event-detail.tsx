@@ -18,6 +18,7 @@ import { POLL_TYPES } from "@/lib/events";
 import {
   canDeleteCalendarEvents,
   canEditCalendarEvents,
+  eventAuthorName,
   REMINDER_OPTIONS,
   WORK_TYPE_LABEL,
 } from "@/lib/types";
@@ -41,6 +42,7 @@ export function EventDetail({
   const canEdit = canEditCalendarEvents(calendar);
   const canDelete = canDeleteCalendarEvents(calendar);
   const canVote = event.hasPoll && calendar.role !== "VIEWER" && !calendar.isIcal;
+  const author = eventAuthorName(state.members, event.createdBy);
   const [editing, setEditing] = useState(false);
   const [revoting, setRevoting] = useState(false);
   const [deleteAsk, setDeleteAsk] = useState(false);
@@ -213,6 +215,9 @@ export function EventDetail({
             {calendar.name} · {formatKoreanDate(eventDateKey(event.startTime))} · {eventTimeLabel(event)}
             {event.location ? ` · ${event.location}` : ""}
           </p>
+          {author ? (
+            <p className="text-[11px] text-muted-foreground">작성 {author}</p>
+          ) : null}
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">

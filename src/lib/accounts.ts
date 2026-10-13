@@ -48,7 +48,7 @@ export async function joinSharedCalendars(memberId: string) {
     .eq("workspace_id", workspaceId);
   assertNoError(error, "공유 캘린더 조회 실패");
   const shared = (calendars ?? []).filter(
-    (calendar) => calendar.type !== "PERSONAL" && !calendar.is_ical,
+    (calendar) => calendar.type !== "PERSONAL" && calendar.type !== "COUPLE" && !calendar.is_ical,
   );
   if (shared.length === 0) return;
   const { data: existing, error: existingError } = await supabase

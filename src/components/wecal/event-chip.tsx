@@ -3,7 +3,7 @@
 import { confirmedSeats, displayTitle } from "@/lib/events";
 import { ddayLabel, ddayTone, eventDateKey, eventTimeLabel } from "@/lib/format";
 import { todayKey } from "@/lib/korean-calendar";
-import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
+import { eventAuthorName, type AppState, type Calendar, type CalendarEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function EventChip({
@@ -36,6 +36,7 @@ export function EventChip({
   const merged = calendars.length > 1;
   const background = merged ? "#111111" : calendars[0].color;
   const dday = ddayLabel(eventDateKey(primary.startTime), todayKey());
+  const author = eventAuthorName(state.members, primary.createdBy);
 
   return (
     <button
@@ -52,7 +53,7 @@ export function EventChip({
             : "relative w-full rounded px-1.5 py-1 pr-10 text-left text-[11px] text-white"
       }
       style={{ background }}
-      title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${eventTimeLabel(primary)} · ${dday}`}
+      title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${eventTimeLabel(primary)}${author ? ` · ${author}` : ""} · ${dday}`}
     >
       <span
         className={cn(
@@ -70,13 +71,28 @@ export function EventChip({
           />
         </span>
       )}
-      <span className={compact && !emphasize ? "min-w-0 truncate" : "min-w-0 font-medium"}>
-        {conflict ? "⚠️ " : ""}
-        {emphasize && !primary.isAllDay ? `${eventTimeLabel(primary).slice(0, 5)} ` : ""}
-        {displayTitle(primary, state.currentUserId, calendars[0].type)}
-        {seats ? ` ${seats}` : ""}
+      <span className="min-w-0">
+        <span className={compact && !emphasize ? "block truncate" : "block font-medium"}>
+          {conflict ? "⚠️ " : ""}
+          {emphasize && !primary.isAllDay ? `${eventTimeLabel(primary).slice(0, 5)} ` : ""}
+          {displayTitle(primary, state.currentUserId, calendars[0].type)}
+          {seats ? ` ${seats}` : ""}
+          {author ? (
+            <span
+              className={
+                compact || emphasize
+                  ? "ml-0.5 font-normal opacity-75"
+                  : "ml-1 text-[9px] font-normal opacity-80"
+              }
+            >
+              · {author}
+            </span>
+          ) : null}
+        </span>
+        {compact || emphasize ? null : (
+          <span className="block opacity-90">{eventTimeLabel(primary)}</span>
+        )}
       </span>
-      {compact || emphasize ? null : <span className="block opacity-90">{eventTimeLabel(primary)}</span>}
     </button>
   );
 }

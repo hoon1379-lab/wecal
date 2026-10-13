@@ -11,6 +11,7 @@ import { sendPushToMembers } from "./push";
 import {
   canDeleteCalendarEvents,
   canEditCalendarEvents,
+  coupleFullMessage,
   eventEditDeniedMessage,
   isOfficerRole,
   visibleMemberPhone,
@@ -761,6 +762,8 @@ export async function inviteMemberApp(calendarId: string, name: string) {
   const state = await getAppState();
   const calendar = state.calendars.find((item) => item.id === calendarId);
   if (!calendar) return { error: "캘린더 없음", state };
+  const coupleFull = coupleFullMessage(calendar);
+  if (coupleFull) return { error: coupleFull, state };
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
     return { needsConvert: true as const, calendarId, state };
   }
@@ -1129,6 +1132,8 @@ export async function acceptInviteApp(token: string) {
     .delete()
     .eq("calendar_id", calendar.id)
     .eq("member_id", state.currentUserId);
+  const coupleFull = coupleFullMessage(calendar);
+  if (coupleFull) return { error: coupleFull };
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
     return {
       error: "소모임은 4명까지입니다. 방장에게 동호회 전환을 요청한 뒤 다시 열어 주세요.",

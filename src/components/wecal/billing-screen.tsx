@@ -279,7 +279,7 @@ function PickStep({
       <div className="mt-3 space-y-2.5">
         {calendars.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-[#dadce0] p-3 text-sm text-[#5f6368]">
-            이용권 대상 캘린더가 없습니다. 개인·구독 캘린더는 결제하지 않습니다.
+            이용권 대상 캘린더가 없습니다. 개인·커플·구독 캘린더는 결제하지 않습니다.
           </p>
         ) : (
           calendars.map((calendar) => (

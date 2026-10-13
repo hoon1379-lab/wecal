@@ -139,7 +139,7 @@ export function EventModal({
   const selectedTypes = new Set(selectedCals.map((c) => c.type));
   const mixed =
     [...selectedTypes].some((t) => MEETING_TYPES.includes(t)) &&
-    [...selectedTypes].some((t) => t === "WORK" || t === "PERSONAL");
+    [...selectedTypes].some((t) => t === "WORK" || t === "PERSONAL" || t === "COUPLE");
 
   const holidayNote = holidayWarningForDates(dates);
 
@@ -393,7 +393,7 @@ export function EventModal({
 
           {mixed ? (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              투표·정원은 동호회/소모임에만, 업무 태그는 업무 캘린더에만 적용됩니다. 개인 캘린더에는 투표를 넣지 않습니다.
+              투표·정원은 동호회/소모임에만, 업무 태그는 업무 캘린더에만 적용됩니다. 개인·커플 캘린더에는 투표를 넣지 않습니다.
             </p>
           ) : null}
 
@@ -430,7 +430,7 @@ export function EventModal({
               label="참석 여부 투표 받기"
             />
             <p className="text-xs text-muted-foreground">
-              동호회·소모임·계모임에 저장됩니다. 업무·개인 캘린더에는 넣지 않습니다.
+              동호회·소모임·계모임에 저장됩니다. 업무·개인·커플 캘린더에는 넣지 않습니다.
             </p>
             {hasPoll ? (
               <div className="space-y-2">

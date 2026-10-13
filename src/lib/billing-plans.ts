@@ -128,7 +128,12 @@ export function billingPlanById(id: string | null | undefined) {
 }
 
 export function isBillableCalendar(calendar: Calendar) {
-  return calendar.type !== "PERSONAL" && calendar.type !== "ICAL" && !calendar.isIcal;
+  return (
+    calendar.type !== "PERSONAL" &&
+    calendar.type !== "COUPLE" &&
+    calendar.type !== "ICAL" &&
+    !calendar.isIcal
+  );
 }
 
 /** 소모임·방장·회장 콕콕권을 켠 공유 캘린더는 콕콕·매칭·연간 왕 현황을 씁니다. */
@@ -142,7 +147,7 @@ export function paidFeatureDenied(calendar: Calendar | null | undefined) {
   return PAID_FEATURE_ERROR;
 }
 
-/** 개인·구독·보기 권한은 유료 정원에서 빼 본다. */
+/** 개인·커플·구독·보기 권한은 유료 정원에서 빼 본다. */
 export function billableMemberCount(calendar: Calendar) {
   if (!isBillableCalendar(calendar)) return 0;
   return calendar.memberIds.filter((id) => calendar.memberRoles?.[id] !== "VIEWER").length;

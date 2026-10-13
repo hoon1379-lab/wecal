@@ -281,7 +281,7 @@ function SingleCalendarSettings({
         </div>
         {canEditCalendarEvents(calendar) && !isOfficerRole(calendar.role) ? (
           <p className="text-xs text-muted-foreground">
-            업무 캘린더와 13명 이하 모임은 멤버도 일정을 등록하고 수정할 수 있습니다.
+            개인·업무·커플 캘린더와 13명 이하 모임은 멤버도 일정을 등록하고 수정할 수 있습니다.
           </p>
         ) : null}
         {isBillableCalendar(calendar) ? (
@@ -305,7 +305,7 @@ function SingleCalendarSettings({
             )}
           </p>
         ) : (
-          <p className="text-xs text-muted-foreground">개인·구독 캘린더는 이용권 대상이 아닙니다.</p>
+          <p className="text-xs text-muted-foreground">개인·커플·구독 캘린더는 이용권 대상이 아닙니다.</p>
         )}
       </div>
       <div className="grid grid-cols-4 gap-1 px-4">
@@ -411,7 +411,12 @@ function CalendarPolls({
     .filter((event) => event.calendarId === calendar.id && event.hasPoll)
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
 
-  if (calendar.type === "WORK" || calendar.type === "PERSONAL" || calendar.type === "ICAL") {
+  if (
+    calendar.type === "WORK" ||
+    calendar.type === "PERSONAL" ||
+    calendar.type === "COUPLE" ||
+    calendar.type === "ICAL"
+  ) {
     return (
       <p className="rounded-lg border border-dashed p-4 text-xs text-muted-foreground">
         이 캘린더는 참석 여부 투표를 쓰지 않습니다.

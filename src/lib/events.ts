@@ -353,7 +353,7 @@ export function groupSameTimeEvents(events: CalendarEvent[]) {
 
 export const MEETING_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];
 export const POLL_TYPES: CalendarType[] = ["KYE", "CLUB", "SMALL"];
-export const NO_POLL_TYPES: CalendarType[] = ["WORK", "PERSONAL", "ICAL"];
+export const NO_POLL_TYPES: CalendarType[] = ["WORK", "PERSONAL", "COUPLE", "ICAL"];
 
 export function seriesEvents(state: AppState, event: CalendarEvent) {
   if (!event.bulkGroupId && !event.recurrenceNote) return [event];

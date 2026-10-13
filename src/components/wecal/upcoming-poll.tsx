@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { confirmedSeats, nextUpcomingPoll } from "@/lib/events";
 import { ddayLabel, ddayTone, eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
-import type { AppState, CalendarEvent } from "@/lib/types";
+import { eventAuthorName, type AppState, type CalendarEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function UpcomingPollBanner({
@@ -43,6 +43,7 @@ export function UpcomingPollBanner({
     (item) => item.eventId === current.id && item.status === "WAITLIST",
   ).length;
   const date = formatKoreanDate(eventDateKey(current.startTime));
+  const author = eventAuthorName(state.members, current.createdBy);
 
   return (
     <div className="rounded-xl border bg-white px-3 py-3">
@@ -63,6 +64,9 @@ export function UpcomingPollBanner({
             <p className="text-xs text-muted-foreground">
               {calendar?.name} · {date} · {eventTimeLabel(current)}
             </p>
+            {author ? (
+              <p className="text-[11px] text-muted-foreground">작성 {author}</p>
+            ) : null}
           </button>
           <p className="mt-1 text-sm">
             참석 {current.capacityLimit ? `${confirmed}/${current.capacityLimit}` : confirmed} · 불참{" "}

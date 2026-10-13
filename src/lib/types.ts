@@ -1,4 +1,4 @@
-export type CalendarType = "KYE" | "CLUB" | "SMALL" | "WORK" | "PERSONAL" | "ICAL";
+export type CalendarType = "KYE" | "CLUB" | "SMALL" | "WORK" | "PERSONAL" | "COUPLE" | "ICAL";
 
 export type WorkType =
   | "FIELD"
@@ -258,6 +258,7 @@ export const TYPE_DOT: Record<Exclude<CalendarType, "ICAL">, string> = {
   SMALL: "#f97316",
   WORK: "#8b5cf6",
   PERSONAL: "#0891b2",
+  COUPLE: "#db2777",
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -292,6 +293,13 @@ export function visibleMemberPhone(viewerId: string, member: Member, calendars: 
 /** 13명 이하 일반 캘린더는 멤버도 일정을 수정한다. 14명부터는 운영진만 수정한다. */
 export const OPEN_EVENT_EDIT_LIMIT = 13;
 
+/** 개인·업무·커플은 멤버면 누구나 일정을 등록·수정한다. */
+export const OPEN_CREATE_TYPES: CalendarType[] = ["PERSONAL", "WORK", "COUPLE"];
+
+export function isOpenCreateType(type: CalendarType) {
+  return OPEN_CREATE_TYPES.includes(type);
+}
+
 function isWritableMember(calendar: Calendar) {
   return !calendar.isIcal && calendar.type !== "ICAL" && calendar.role !== "VIEWER";
 }
@@ -306,7 +314,7 @@ export function canInviteToCalendar(calendar: Calendar) {
 
 export function canEditCalendarEvents(calendar: Calendar) {
   if (!isWritableMember(calendar)) return false;
-  if (isOfficerRole(calendar.role) || calendar.type === "WORK" || calendar.type === "PERSONAL") {
+  if (isOfficerRole(calendar.role) || isOpenCreateType(calendar.type)) {
     return true;
   }
   return calendar.memberIds.length <= OPEN_EVENT_EDIT_LIMIT;
@@ -320,14 +328,24 @@ export function eventEditDeniedMessage(calendar: Calendar | undefined) {
   if (!calendar || calendar.isIcal || calendar.type === "ICAL" || calendar.role === "VIEWER") {
     return "보기 권한과 구독 캘린더에서는 일정을 수정할 수 없습니다.";
   }
-  if (
-    calendar.type !== "WORK" &&
-    calendar.type !== "PERSONAL" &&
-    calendar.memberIds.length > OPEN_EVENT_EDIT_LIMIT
-  ) {
+  if (!isOpenCreateType(calendar.type) && calendar.memberIds.length > OPEN_EVENT_EDIT_LIMIT) {
     return "14명 이상 캘린더는 방장과 부관리자만 일정을 수정할 수 있습니다.";
   }
   return "이 캘린더에서는 일정을 수정할 수 없습니다.";
+}
+
+export function eventAuthorName(members: Member[], createdBy: string) {
+  if (!createdBy || createdBy === "ical") return "";
+  return members.find((member) => member.id === createdBy)?.name ?? "";
+}
+
+export const COUPLE_MEMBER_LIMIT = 2;
+
+export function coupleFullMessage(calendar: Pick<Calendar, "type" | "memberIds">) {
+  if (calendar.type === "COUPLE" && calendar.memberIds.length >= COUPLE_MEMBER_LIMIT) {
+    return "커플 캘린더는 두 명까지입니다.";
+  }
+  return null;
 }
 
 export const TYPE_LABEL: Record<CalendarType, string> = {
@@ -336,6 +354,7 @@ export const TYPE_LABEL: Record<CalendarType, string> = {
   SMALL: "소모임",
   WORK: "업무",
   PERSONAL: "개인",
+  COUPLE: "커플",
   ICAL: "iCal",
 };
 
@@ -362,4 +381,5 @@ export const MOBILE_BADGE: Record<
   SMALL: { bg: "#ffffff", fg: "#111111", border: "#2E7D32" },
   WORK: { bg: "#D95C1C", fg: "#ffffff" },
   PERSONAL: { bg: "#0891b2", fg: "#ffffff" },
+  COUPLE: { bg: "#db2777", fg: "#ffffff" },
 };

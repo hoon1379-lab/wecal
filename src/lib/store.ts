@@ -6,6 +6,7 @@ import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-cale
 import {
   canDeleteCalendarEvents,
   canEditCalendarEvents,
+  coupleFullMessage,
   eventEditDeniedMessage,
   visibleMemberPhone,
   type AppState,
@@ -37,6 +38,16 @@ function seed(): AppState {
       name: "내 일정",
       type: "PERSONAL",
       color: "#0891b2",
+      role: "OWNER",
+      canWrite: true,
+      isIcal: false,
+      memberIds: [ME],
+    },
+    {
+      id: "cal_couple_01",
+      name: "우리 둘",
+      type: "COUPLE",
+      color: "#db2777",
       role: "OWNER",
       canWrite: true,
       isIcal: false,
@@ -124,6 +135,19 @@ function seed(): AppState {
       endTime: isoOnDate("2026-10-13", 11),
       isAllDay: false,
       location: "합정 치과",
+      workType: null,
+      visibility: "PUBLIC",
+      hasPoll: false,
+      createdBy: ME,
+    },
+    {
+      id: "evt_couple_18",
+      calendarId: "cal_couple_01",
+      title: "저녁 약속",
+      startTime: isoOnDate("2026-10-18", 19),
+      endTime: isoOnDate("2026-10-18", 21),
+      isAllDay: false,
+      location: "합정",
       workType: null,
       visibility: "PUBLIC",
       hasPoll: false,
@@ -710,6 +734,8 @@ export function matchNamesToMembers(names: string[]) {
 export function inviteMember(calendarId: string, name: string) {
   const cal = box.current.calendars.find((c) => c.id === calendarId);
   if (!cal) return { error: "캘린더 없음" as const };
+  const coupleFull = coupleFullMessage(cal);
+  if (coupleFull) return { error: coupleFull };
   if (cal.type === "SMALL" && cal.memberIds.length >= 4) {
     return { needsConvert: true as const, calendarId };
   }
@@ -879,6 +905,8 @@ export function acceptInvite(token: string) {
     return { ok: true as const, calendarId: calendar.id, already: true };
   }
   delete metaBox.departures[departureKey(calendar.id, box.current.currentUserId)];
+  const coupleFull = coupleFullMessage(calendar);
+  if (coupleFull) return { error: coupleFull };
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
     return {
       error: "소모임은 4명까지입니다. 방장에게 동호회 전환을 요청한 뒤 다시 열어 주세요.",
@@ -981,7 +1009,9 @@ function joinSharedCalendarsMemory(memberId: string) {
   box.current = {
     ...box.current,
     calendars: box.current.calendars.map((calendar) => {
-      if (calendar.type === "PERSONAL" || calendar.isIcal) return calendar;
+      if (calendar.type === "PERSONAL" || calendar.type === "COUPLE" || calendar.isIcal) {
+        return calendar;
+      }
       if (calendar.memberIds.includes(memberId)) return calendar;
       if (metaBox.departures[departureKey(calendar.id, memberId)]) return calendar;
       return {

@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 
 const calendarTypes: Array<Exclude<CalendarType, "ICAL">> = [
   "PERSONAL",
+  "COUPLE",
   "CLUB",
   "KYE",
   "SMALL",
@@ -32,6 +33,7 @@ const calendarTypes: Array<Exclude<CalendarType, "ICAL">> = [
 
 const typeColors: Record<Exclude<CalendarType, "ICAL">, string> = {
   PERSONAL: "#0891b2",
+  COUPLE: "#db2777",
   CLUB: "#ca8a04",
   KYE: "#16a34a",
   SMALL: "#ea580c",
@@ -39,11 +41,12 @@ const typeColors: Record<Exclude<CalendarType, "ICAL">, string> = {
 };
 
 const typeHints: Record<Exclude<CalendarType, "ICAL">, string> = {
-  PERSONAL: "나만 보는 개인 일정. 참석 투표는 넣지 않습니다.",
+  PERSONAL: "개인 일정. 멤버면 누구나 등록할 수 있고, 참석 투표는 넣지 않습니다.",
+  COUPLE: "두 명이 함께 보는 일정. 둘 다 등록할 수 있습니다.",
   CLUB: "정기 모임과 참석 투표를 운영합니다.",
   KYE: "곗날과 회비를 같이 관리합니다.",
   SMALL: "최대 4명까지 일정을 겹쳐 봅니다.",
-  WORK: "외근·연차 태그와 바쁨 표시를 씁니다.",
+  WORK: "외근·연차 태그와 바쁨 표시를 씁니다. 멤버면 누구나 일정을 등록합니다.",
 };
 
 const colorOptions = [
