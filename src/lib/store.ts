@@ -2,7 +2,7 @@ import { billingGate, paidFeatureDenied } from "./billing-plans";
 import { EXISTING_ACCOUNT_MESSAGE, hashBillingKey, isDuplicateIdentity, maskEmail, normalizePersonName } from "./identity";
 import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-records";
 import { applyCalendarRoleChange } from "./member-roles";
-import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
+import { applyRsvp, bulkCreate, displayTitle, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import { inviteJoinBlocked, toInvitePreviewEvent, type InvitePreview } from "./invite";
 import { formatBankLine, splitBill, splitPokeMessage } from "./split-bill";
@@ -582,13 +582,33 @@ export function getState(): AppState {
       ...calendar,
       role: calendar.memberRoles?.[me] ?? "MEMBER",
     }));
+  const calendarIds = new Set(state.calendars.map((calendar) => calendar.id));
+  const calendarById = new Map(state.calendars.map((calendar) => [calendar.id, calendar]));
+  state.events = state.events
+    .filter((event) => calendarIds.has(event.calendarId))
+    .map((event) => ({
+      ...event,
+      title: displayTitle(event, me, calendarById.get(event.calendarId)?.type ?? "PERSONAL"),
+    }));
+  const eventIds = new Set(state.events.map((event) => event.id));
+  state.responses = state.responses.filter((item) => eventIds.has(item.eventId));
+  state.dues = state.dues.filter((item) => calendarIds.has(item.calendarId));
+  state.expenses = state.expenses.filter((item) => calendarIds.has(item.calendarId));
+  state.notifications = state.notifications.filter((item) => calendarIds.has(item.calendarId));
+  state.reminders = state.reminders.filter((item) => eventIds.has(item.eventId));
+  const visibleMemberIds = new Set<string>([me]);
+  for (const calendar of state.calendars) {
+    for (const memberId of calendar.memberIds) visibleMemberIds.add(memberId);
+  }
   state.trialUsed = Object.values(metaBox.emails).some(
     (item) => item.memberId === state.currentUserId && Boolean(item.trialUsedAt),
   );
-  state.members = state.members.map((member) => ({
-    ...member,
-    phone: visibleMemberPhone(state.currentUserId, member, state.calendars),
-  }));
+  state.members = state.members
+    .filter((member) => visibleMemberIds.has(member.id))
+    .map((member) => ({
+      ...member,
+      phone: visibleMemberPhone(state.currentUserId, member, state.calendars),
+    }));
   return state;
 }
 

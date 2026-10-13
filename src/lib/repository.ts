@@ -2,7 +2,7 @@ import { billingGate, paidFeatureDenied, parseBillingPlan } from "./billing-plan
 import { applyCalendarRoleChange } from "./member-roles";
 import { normalizeCalendarPrefs, parseCalendarPrefs } from "./calendar-prefs";
 import { isKakaoJsConfigured, isKakaoRestConfigured } from "./kakao-oauth";
-import { applyRsvp, bulkCreate, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
+import { applyRsvp, bulkCreate, displayTitle, nid, NO_POLL_TYPES, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
 import { UnauthorizedError } from "./api-session";
 import { readSessionToken } from "./session";
@@ -227,7 +227,9 @@ export async function getAppState(): Promise<AppState> {
     }));
   const events: CalendarEvent[] = (eventsResult.data ?? [])
     .filter((row) => calendarIds.has(row.calendar_id as string))
-    .map((row) => ({
+    .map((row) => {
+    const calendar = calendars.find((item) => item.id === row.calendar_id);
+    const event: CalendarEvent = {
     id: row.id,
     calendarId: row.calendar_id,
     title: row.title,
@@ -249,7 +251,12 @@ export async function getAppState(): Promise<AppState> {
     createdBy: row.created_by,
     recurrenceNote: row.recurrence_note ?? undefined,
     updatedAt: row.updated_at ?? row.created_at ?? undefined,
-  }));
+    };
+    return {
+      ...event,
+      title: displayTitle(event, viewerId, calendar?.type ?? "PERSONAL"),
+    };
+  });
   const eventIds = new Set(events.map((event) => event.id));
   const responses: PollResponse[] = (responsesResult.data ?? [])
     .filter((row) => eventIds.has(row.event_id as string))
