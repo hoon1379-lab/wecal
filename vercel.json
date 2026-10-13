@@ -3,6 +3,10 @@
     {
       "path": "/api/v1/billing/renew",
       "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/v1/reminders/dispatch",
+      "schedule": "*/15 * * * *"
     }
   ]
 }

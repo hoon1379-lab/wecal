@@ -532,6 +532,15 @@ export async function rsvpApp(
 ) {
   if (!isSupabaseConfigured()) {
     const result = memory.rsvp(eventId, status, guestCount);
+    if (result.promoted) {
+      const event = memory.getState().events.find((item) => item.id === eventId);
+      await deliverPokePush(
+        [result.promoted.userId],
+        "대기 승격",
+        `🎉 자리가 나서 [${event?.title ?? "일정"}] 참석이 확정되었습니다.`,
+        `/?calendar=${event?.calendarId ?? ""}`,
+      );
+    }
     return { ...result, state: memory.getState() };
   }
 
@@ -583,6 +592,15 @@ export async function rsvpApp(
     );
     assertNoError(insert.error, "승격 알림 저장 실패");
   }
+  if (result.promoted) {
+    const event = before.events.find((item) => item.id === eventId);
+    await deliverPokePush(
+      [result.promoted.userId],
+      "대기 승격",
+      `🎉 자리가 나서 [${event?.title ?? "일정"}] 참석이 확정되었습니다.`,
+      `/?calendar=${event?.calendarId ?? ""}`,
+    );
+  }
   return { ...result, state: result.state };
 }
 
@@ -616,7 +634,7 @@ export async function pokeApp(calendarId: string, userId: string) {
   const { error } = await getSupabase().from("notifications").insert({
     id: nid("ntf"),
     workspace_id: workspaceId,
-    channel: "KAKAO",
+    channel: "PUSH",
     calendar_id: calendarId,
     created_at: new Date().toISOString(),
     title: "콕 찌르기",
@@ -953,7 +971,7 @@ export async function pokeUnpaidApp(calendarId: string) {
     unpaid.map((record, index) => ({
       id: nid("ntf"),
       workspace_id: workspaceId,
-      channel: "KAKAO",
+      channel: "PUSH",
       calendar_id: calendarId,
       created_at: createdAt,
       title: "회비 미납 콕콕",

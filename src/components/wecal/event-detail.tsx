@@ -136,6 +136,12 @@ export function EventDetail({
       if (me?.status === "WAITLIST") toast.message("정원 초과 · 대기 1번으로 등록되었습니다.");
       else if (status === "CONFIRMED") toast.success("참석으로 바꿨습니다.");
       else toast.success("불참으로 바꿨습니다.");
+      if (json.promoted?.userId && json.promoted.userId !== state.currentUserId) {
+        const name =
+          json.state.members.find((member: { id: string; name: string }) => member.id === json.promoted.userId)
+            ?.name ?? "대기자";
+        toast.message(`${name}님이 대기에서 참석 확정으로 올라갔습니다.`);
+      }
     } catch {
       if (gen !== voteGen.current) return;
       setOptimisticVote(

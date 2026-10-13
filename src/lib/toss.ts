@@ -9,7 +9,18 @@ export function tossSecretKey() {
 }
 
 export function tossCronSecret() {
-  return process.env.TOSS_CRON_SECRET?.trim() ?? "";
+  return process.env.TOSS_CRON_SECRET?.trim() || process.env.CRON_SECRET?.trim() || "";
+}
+
+export function cronAuthorized(request: Request) {
+  const secrets = [process.env.TOSS_CRON_SECRET?.trim(), process.env.CRON_SECRET?.trim()].filter(
+    (value): value is string => Boolean(value),
+  );
+  if (secrets.length === 0) return false;
+  const header = request.headers.get("authorization") ?? "";
+  const bearer = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const query = new URL(request.url).searchParams.get("secret") ?? "";
+  return secrets.includes(bearer) || secrets.includes(query);
 }
 
 export function isTossConfigured() {

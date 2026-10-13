@@ -1,17 +1,8 @@
 import { renewDueSubscriptions } from "@/lib/billing";
-import { tossCronSecret } from "@/lib/toss";
-
-function authorized(request: Request) {
-  const secret = tossCronSecret();
-  if (!secret) return false;
-  const header = request.headers.get("authorization") ?? "";
-  const bearer = header.startsWith("Bearer ") ? header.slice(7) : "";
-  const query = new URL(request.url).searchParams.get("secret") ?? "";
-  return bearer === secret || query === secret;
-}
+import { cronAuthorized } from "@/lib/toss";
 
 async function run(request: Request) {
-  if (!authorized(request)) {
+  if (!cronAuthorized(request)) {
     return Response.json({ error: "자동청구 권한이 없습니다." }, { status: 401 });
   }
   const result = await renewDueSubscriptions();

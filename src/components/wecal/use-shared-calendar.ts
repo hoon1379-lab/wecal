@@ -16,6 +16,17 @@ const CHANNEL = "wecal-shared";
 const POLL_MS = 2500;
 
 function describeRemoteChange(prev: AppState, next: AppState) {
+  const me = next.currentUserId;
+  for (const row of next.responses) {
+    if (row.userId !== me || row.status !== "CONFIRMED") continue;
+    const before = prev.responses.find(
+      (item) => item.eventId === row.eventId && item.userId === me,
+    );
+    if (before?.status === "WAITLIST") {
+      const event = next.events.find((item) => item.id === row.eventId);
+      return `자리가 나서 「${event?.title ?? "일정"}」 참석이 확정되었습니다.`;
+    }
+  }
   const { added, updated, removed } = remoteEventChanges(prev, next);
   const titles = [
     ...added.map((event) => event.title),
@@ -125,6 +136,13 @@ export function useSharedCalendar(initial: AppState) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "poll_responses" },
+        () => {
+          void pull();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "calendar_members" },
         () => {
           void pull();
         },

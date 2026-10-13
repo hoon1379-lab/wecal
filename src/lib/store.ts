@@ -583,7 +583,7 @@ export function poke(calendarId: string, userId: string) {
     notifications: [
       {
         id: nid("ntf"),
-        channel: "KAKAO",
+        channel: "PUSH",
         calendarId,
         createdAt: new Date().toISOString(),
         title: "콕 찌르기",
@@ -663,7 +663,7 @@ export function pokeUnpaid(calendarId: string) {
     notifications: [
       ...unpaid.map((record, index) => ({
         id: nid("ntf"),
-        channel: "KAKAO" as const,
+        channel: "PUSH" as const,
         calendarId,
         createdAt,
         title: "회비 미납 콕콕",
@@ -996,6 +996,36 @@ export function deletePushSubscription(endpoint: string) {
 export function pushSubscriptionsFor(memberIds: string[]) {
   const want = new Set(memberIds);
   return Object.values(metaBox.push).filter((item) => want.has(item.memberId));
+}
+
+export function dispatchDueReminders(now = new Date()) {
+  const due: Array<{
+    eventId: string;
+    calendarId: string;
+    title: string;
+    offsetMinutes: number;
+    memberIds: string[];
+  }> = [];
+  box.current = {
+    ...box.current,
+    reminders: box.current.reminders.map((reminder) => {
+      if (reminder.sentAt) return reminder;
+      const event = box.current.events.find((item) => item.id === reminder.eventId);
+      if (!event) return reminder;
+      const fireAt = new Date(event.startTime).getTime() - reminder.offsetMinutes * 60_000;
+      if (now.getTime() < fireAt) return reminder;
+      const calendar = box.current.calendars.find((item) => item.id === event.calendarId);
+      due.push({
+        eventId: event.id,
+        calendarId: event.calendarId,
+        title: event.title,
+        offsetMinutes: reminder.offsetMinutes,
+        memberIds: calendar?.memberIds ?? [],
+      });
+      return { ...reminder, sentAt: now.toISOString() };
+    }),
+  };
+  return due;
 }
 
 export function addImprovement(titleRaw: string, bodyRaw: string) {
