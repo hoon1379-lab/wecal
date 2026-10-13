@@ -9,7 +9,7 @@ import {
   weekKeys,
   WEEKDAYS,
 } from "@/lib/korean-calendar";
-import { eventDateKey } from "@/lib/format";
+import { dayDdayClass, ddayLabel, eventDateKey } from "@/lib/format";
 import { conflictGroups, groupSameTimeEvents } from "@/lib/events";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
 import { COLOR_LUNAR } from "@/lib/types";
@@ -73,6 +73,7 @@ export function MonthView({
             ? groupSameTimeEvents(dayEvents)
             : dayEvents.map((event) => [event]);
           const isToday = cell.dateKey === today;
+          const dday = ddayLabel(cell.dateKey, today);
           const inThisWeek = thisWeek.has(cell.dateKey);
           const weekStart = inThisWeek && cell.dateKey === [...thisWeek][0];
           const limit = inThisWeek ? 5 : 3;
@@ -119,6 +120,11 @@ export function MonthView({
                   ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-0.5">
+                  {cell.inMonth ? (
+                    <span className={cn("text-[10px] leading-4 font-bold", dayDdayClass(dday))}>
+                      {dday}
+                    </span>
+                  ) : null}
                   {holiday ? (
                     <span className="max-w-14 truncate rounded bg-red-50 px-1 text-[9px] text-[#FF4D4F]">
                       {holiday.name}

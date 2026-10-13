@@ -10,6 +10,18 @@ export function eventTimeLabel(event: CalendarEvent) {
   return `${timeLabel(event.startTime)}–${timeLabel(event.endTime)}`;
 }
 
+/** 달력 칩용. 시작 시각만 보여 한 줄에 이름과 나란히 둡니다. */
+export function chipStartLabel(event: CalendarEvent) {
+  if (event.isAllDay) return "종일";
+  return timeLabel(event.startTime);
+}
+
+export function dayDdayClass(label: string) {
+  if (label === "D-Day") return "text-[#FF4D4F]";
+  if (label.startsWith("D-")) return "text-[#1677FF]";
+  return "text-zinc-600";
+}
+
 export function ctaLabel(dateCount: number, calendarCount: number) {
   if (calendarCount === 0 || dateCount === 0) return "등록하기";
   const total = calendarCount * dateCount;

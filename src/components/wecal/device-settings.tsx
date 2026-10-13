@@ -93,7 +93,8 @@ export function DeviceSettings() {
 
   return (
     <section className="space-y-3 rounded-lg border p-3">
-      <p className="text-sm font-semibold">이 컴퓨터 설정</p>
+      <p className="text-sm font-semibold lg:hidden">이 기기 설정</p>
+      <p className="hidden text-sm font-semibold lg:block">이 컴퓨터 설정</p>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium">자동 로그인</p>
@@ -107,39 +108,41 @@ export function DeviceSettings() {
           onCheckedChange={(value) => void toggleAutoLogin(Boolean(value))}
         />
       </div>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium">컴퓨터 켤 때 자동 실행</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {ready ? startGuide(kind) : "이 컴퓨터의 시작 방법을 확인하는 중…"}
-          </p>
+      <div className="hidden space-y-3 lg:block">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium">컴퓨터 켤 때 자동 실행</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {ready ? startGuide(kind) : "이 컴퓨터의 시작 방법을 확인하는 중…"}
+            </p>
+          </div>
+          <Switch
+            checked={autoStart}
+            disabled={!ready}
+            onCheckedChange={(value) => toggleAutoStart(Boolean(value))}
+          />
         </div>
-        <Switch
-          checked={autoStart}
-          disabled={!ready}
-          onCheckedChange={(value) => toggleAutoStart(Boolean(value))}
-        />
+        {autoStart ? (
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 w-full text-xs"
+              onClick={() => {
+                downloadStartupShortcut();
+                toast.success("시작 바로가기를 다시 받았습니다.");
+              }}
+            >
+              시작 바로가기 다시 받기
+            </Button>
+            <p className="text-[11px] text-muted-foreground">
+              브라우저만으로는 시작 프로그램 폴더를 직접 고칠 수 없습니다. 받은 파일을 한 번만
+              넣어 두면, 다음 부팅부터 WeCal이 열립니다. 자동 로그인을 켜 두면 바로 캘린더로
+              들어갑니다.
+            </p>
+          </div>
+        ) : null}
       </div>
-      {autoStart ? (
-        <div className="space-y-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9 w-full text-xs"
-            onClick={() => {
-              downloadStartupShortcut();
-              toast.success("시작 바로가기를 다시 받았습니다.");
-            }}
-          >
-            시작 바로가기 다시 받기
-          </Button>
-          <p className="text-[11px] text-muted-foreground">
-            브라우저만으로는 시작 프로그램 폴더를 직접 고칠 수 없습니다. 받은 파일을 한 번만
-            넣어 두면, 다음 부팅부터 WeCal이 열립니다. 자동 로그인을 켜 두면 바로 캘린더로
-            들어갑니다.
-          </p>
-        </div>
-      ) : null}
     </section>
   );
 }

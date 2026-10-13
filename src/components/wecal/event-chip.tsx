@@ -1,8 +1,7 @@
 "use client";
 
 import { confirmedSeats, displayTitle } from "@/lib/events";
-import { ddayLabel, ddayTone, eventDateKey, eventTimeLabel } from "@/lib/format";
-import { todayKey } from "@/lib/korean-calendar";
+import { chipStartLabel } from "@/lib/format";
 import { eventAuthorName, type AppState, type Calendar, type CalendarEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -35,8 +34,10 @@ export function EventChip({
       : null;
   const merged = calendars.length > 1;
   const background = merged ? "#111111" : calendars[0].color;
-  const dday = ddayLabel(eventDateKey(primary.startTime), todayKey());
   const author = eventAuthorName(state.members, primary.createdBy);
+  const time = chipStartLabel(primary);
+  const title = `${conflict ? "⚠️ " : ""}${displayTitle(primary, state.currentUserId, calendars[0].type)}${seats ? ` ${seats}` : ""}`;
+  const tight = compact && !emphasize;
 
   return (
     <button
@@ -45,51 +46,20 @@ export function EventChip({
         event.stopPropagation();
         onSelect(primary);
       }}
-      className={
-        emphasize
-          ? "relative flex w-full items-start gap-0.5 rounded px-1 py-0.5 pr-8 text-left text-[10px] leading-4 font-semibold text-white"
-          : compact
-            ? "relative flex w-full items-start gap-0.5 truncate rounded px-1 py-px pr-7 text-left text-[9px] leading-3 text-white"
-            : "relative w-full rounded px-1.5 py-1 pr-10 text-left text-[11px] text-white"
-      }
-      style={{ background }}
-      title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${eventTimeLabel(primary)}${author ? ` · ${author}` : ""} · ${dday}`}
-    >
-      <span
-        className={cn(
-          "absolute top-0.5 right-0.5 rounded px-1 text-[8px] font-bold leading-3",
-          ddayTone(dday),
-        )}
-      >
-        {dday}
-      </span>
-      {merged ? null : (
-        <span className="flex shrink-0 items-center">
-          <span
-            className="size-1.5 rounded-full ring-1 ring-white/70"
-            style={{ background: calendars[0].color }}
-          />
-        </span>
+      className={cn(
+        "w-full rounded-md text-left text-white",
+        tight ? "px-1 py-0.5 text-[9px] leading-3" : "px-1.5 py-1 text-[11px] leading-4",
+        emphasize && "text-[10px] leading-4 font-semibold",
       )}
-      <span className="min-w-0">
-        <span className={compact && !emphasize ? "block truncate" : "block font-medium"}>
-          {conflict ? "⚠️ " : ""}
-          {displayTitle(primary, state.currentUserId, calendars[0].type)}
-          {seats ? ` ${seats}` : ""}
-        </span>
-        <span
-          className={
-            compact || emphasize
-              ? "flex min-w-0 items-baseline gap-1 truncate text-[8px] leading-3 font-normal"
-              : "flex min-w-0 items-baseline gap-1 text-[10px] leading-4 font-normal"
-          }
-        >
-          <span className="shrink-0 opacity-90">{eventTimeLabel(primary)}</span>
-          {author ? (
-            <span className="min-w-0 truncate font-normal text-zinc-300">{author}</span>
-          ) : null}
-        </span>
+      style={{ background }}
+      title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${time}${author ? ` · ${author}` : ""} · ${title}`}
+    >
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+        <span className="shrink-0 font-semibold">{time}</span>
+        {author ? <span className="min-w-0 truncate font-medium">{author}</span> : null}
+        {!author ? <span className="min-w-0 break-words font-medium">{title}</span> : null}
       </span>
+      {author ? <span className="block min-w-0 break-words font-medium">{title}</span> : null}
     </button>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { dateNumberColor, getHoliday, getLunar, weekKeys, WEEKDAYS } from "@/lib/korean-calendar";
-import { eventDateKey } from "@/lib/format";
+import { dayDdayClass, ddayLabel, eventDateKey } from "@/lib/format";
 import { conflictGroups, groupSameTimeEvents } from "@/lib/events";
 import type { AppState, Calendar, CalendarEvent } from "@/lib/types";
 import { COLOR_LUNAR } from "@/lib/types";
@@ -42,6 +42,7 @@ export function WeekView({
           ? groupSameTimeEvents(dayEvents)
           : dayEvents.map((event) => [event]);
         const isToday = key === today;
+        const dday = ddayLabel(key, today);
         return (
           <div
             key={key}
@@ -62,15 +63,18 @@ export function WeekView({
             <div className="text-center text-xs font-semibold" style={{ color: dateNumberColor(key) }}>
               {WEEKDAYS[i]}
             </div>
-            <div className="mt-1 flex items-center justify-center gap-1">
-              <div
-                className={cn(
-                  "flex size-8 items-center justify-center rounded-full text-sm font-bold",
-                  isToday && "bg-[#1677FF] text-white",
-                )}
-                style={isToday ? undefined : { color: dateNumberColor(key) }}
-              >
-                {Number(key.slice(8))}
+            <div className="mt-1 flex items-center justify-between gap-1">
+              <div className="flex min-w-0 items-center gap-1">
+                <div
+                  className={cn(
+                    "flex size-8 items-center justify-center rounded-full text-sm font-bold",
+                    isToday && "bg-[#1677FF] text-white",
+                  )}
+                  style={isToday ? undefined : { color: dateNumberColor(key) }}
+                >
+                  {Number(key.slice(8))}
+                </div>
+                <span className={cn("text-[10px] font-bold", dayDdayClass(dday))}>{dday}</span>
               </div>
               <button
                 type="button"
