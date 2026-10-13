@@ -326,6 +326,11 @@ export function WecalApp({
     router.replace(next ? `/?${next}` : "/");
   }, [router]);
 
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+    void navigator.serviceWorker.register("/sw.js");
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#1F2328]">
       <CalendarSettings
@@ -351,6 +356,12 @@ export function WecalApp({
         onShowAll={showAllCalendars}
         onHideAll={hideAllCalendars}
         onSelectCalendar={setSettingsTarget}
+        onLeave={(next) => {
+          setState(next);
+          setSettingsOpen(false);
+          setSettingsTarget(ALL_ID);
+          setActive(ALL_ID);
+        }}
       />
       <EventModal
         key={`${modal ? "open" : "closed"}-${modalDate ?? "default"}`}

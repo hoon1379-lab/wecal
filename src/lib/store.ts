@@ -431,6 +431,10 @@ const globalForMemory = globalThis as typeof globalThis & {
     checkouts: Record<string, BillingCheckoutRecord>;
     usedAuthKeys: Record<string, { calendarId: string; plan: BillingPlanId }>;
   };
+  __wecalMeta?: {
+    departures: Record<string, true>;
+    push: Record<string, { memberId: string; endpoint: string; p256dh: string; auth: string }>;
+  };
 };
 const box = (globalForMemory.__wecalMemory ??= { current: seed() });
 const billingBox = (globalForMemory.__wecalBilling ??= {
@@ -438,6 +442,11 @@ const billingBox = (globalForMemory.__wecalBilling ??= {
   checkouts: {},
   usedAuthKeys: {},
 });
+const metaBox = (globalForMemory.__wecalMeta ??= { departures: {}, push: {} });
+
+function departureKey(calendarId: string, memberId: string) {
+  return `${calendarId}:${memberId}`;
+}
 
 function withPublicBilling(calendars: Calendar[]): Calendar[] {
   return calendars.map((calendar) => {
@@ -455,7 +464,9 @@ function withPublicBilling(calendars: Calendar[]): Calendar[] {
 
 export function getState(): AppState {
   const state = structuredClone(box.current);
-  state.calendars = withPublicBilling(state.calendars);
+  state.calendars = withPublicBilling(state.calendars).filter((calendar) =>
+    calendar.memberIds.includes(state.currentUserId),
+  );
   return state;
 }
 
@@ -622,6 +633,7 @@ export function pokePoll(eventId: string) {
     names: recipients.map(
       (id) => box.current.members.find((member) => member.id === id)?.name ?? id,
     ),
+    recipientIds: recipients,
   };
 }
 
@@ -640,7 +652,7 @@ export function pokeUnpaid(calendarId: string) {
       !record.userId.startsWith("hidden:"),
   );
   if (unpaid.length === 0) {
-    return { pokedCount: 0, names: [] as string[] };
+    return { pokedCount: 0, names: [] as string[], recipientIds: [] as string[] };
   }
   const createdAt = new Date().toISOString();
   const names = unpaid.map(
@@ -660,7 +672,11 @@ export function pokeUnpaid(calendarId: string) {
       ...box.current.notifications,
     ],
   };
-  return { pokedCount: unpaid.length, names };
+  return {
+    pokedCount: unpaid.length,
+    names,
+    recipientIds: unpaid.map((record) => record.userId),
+  };
 }
 
 export function markPaid(calendarId: string, userId: string, source: string) {
@@ -695,6 +711,7 @@ export function inviteMember(calendarId: string, name: string) {
     box.current = { ...box.current, members: [...box.current.members, member] };
   }
   if (cal.memberIds.includes(member.id)) return { error: "이미 멤버입니다" as const };
+  delete metaBox.departures[departureKey(calendarId, member.id)];
   box.current = {
     ...box.current,
     calendars: box.current.calendars.map((c) =>
@@ -851,6 +868,7 @@ export function acceptInvite(token: string) {
   if (calendar.memberIds.includes(box.current.currentUserId)) {
     return { ok: true as const, calendarId: calendar.id, already: true };
   }
+  delete metaBox.departures[departureKey(calendar.id, box.current.currentUserId)];
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
     return {
       error: "소모임은 4명까지입니다. 방장에게 동호회 전환을 요청한 뒤 다시 열어 주세요.",
@@ -930,6 +948,54 @@ export function setShareDuesHistory(calendarId: string, share: boolean) {
     ),
   };
   return { ok: true as const, state: getState() };
+}
+
+export function leaveCalendar(calendarId: string) {
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "캘린더를 찾지 못했습니다." };
+  if (calendar.type === "PERSONAL") return { error: "개인 캘린더는 나갈 수 없습니다." };
+  if (calendar.role === "OWNER") {
+    return { error: "방장은 다른 멤버에게 권한을 넘긴 뒤에 나갈 수 있습니다." };
+  }
+  const me = box.current.currentUserId;
+  if (!calendar.memberIds.includes(me)) return { error: "이미 이 캘린더에 없습니다." };
+  metaBox.departures[departureKey(calendarId, me)] = true;
+  box.current = {
+    ...box.current,
+    calendars: box.current.calendars.map((item) => {
+      if (item.id !== calendarId) return item;
+      const memberRoles = { ...item.memberRoles };
+      delete memberRoles[me];
+      return {
+        ...item,
+        memberIds: item.memberIds.filter((id) => id !== me),
+        memberRoles,
+      };
+    }),
+    calendarPrefs: {
+      order: box.current.calendarPrefs.order.filter((id) => id !== calendarId),
+      visibleIds: box.current.calendarPrefs.visibleIds.filter((id) => id !== calendarId),
+    },
+  };
+  return { ok: true as const, calendarId, state: getState() };
+}
+
+export function savePushSubscription(input: {
+  memberId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}) {
+  metaBox.push[input.endpoint] = input;
+}
+
+export function deletePushSubscription(endpoint: string) {
+  delete metaBox.push[endpoint];
+}
+
+export function pushSubscriptionsFor(memberIds: string[]) {
+  const want = new Set(memberIds);
+  return Object.values(metaBox.push).filter((item) => want.has(item.memberId));
 }
 
 export function addImprovement(titleRaw: string, bodyRaw: string) {

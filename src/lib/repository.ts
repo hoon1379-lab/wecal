@@ -7,6 +7,7 @@ import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-cale
 import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
+import { sendPushToMembers } from "./push";
 import {
   canDeleteCalendarEvents,
   canEditCalendarEvents,
@@ -62,6 +63,19 @@ async function getWorkspaceId() {
 
 function assertNoError(error: { message: string } | null, context: string) {
   if (error) throw new Error(`${context}: ${error.message}`);
+}
+
+async function deliverPokePush(
+  memberIds: string[],
+  title: string,
+  body: string,
+  url?: string,
+) {
+  try {
+    await sendPushToMembers(memberIds, { title, body, url });
+  } catch {
+    // 콕콕 기록은 남기고 푸시 실패는 무시한다.
+  }
 }
 
 export async function getAppState(): Promise<AppState> {
@@ -186,7 +200,7 @@ export async function getAppState(): Promise<AppState> {
       billingNextChargeAt: row.billing_next_charge_at ?? undefined,
       billingLastChargedAt: row.billing_last_charged_at ?? undefined,
     };
-  });
+  }).filter((calendar) => calendar.memberIds.includes(viewerId));
   const events: CalendarEvent[] = (eventsResult.data ?? []).map((row) => ({
     id: row.id,
     calendarId: row.calendar_id,
@@ -575,6 +589,9 @@ export async function rsvpApp(
 export async function pokeApp(calendarId: string, userId: string) {
   if (!isSupabaseConfigured()) {
     const result = memory.poke(calendarId, userId);
+    if (!("error" in result) && result.message) {
+      await deliverPokePush([userId], "회비 미납 콕콕", result.message, `/?calendar=${calendarId}`);
+    }
     return { ...result, state: memory.getState() };
   }
   const state = await getAppState();
@@ -606,12 +623,22 @@ export async function pokeApp(calendarId: string, userId: string) {
     message,
   });
   assertNoError(error, "콕 찌르기 저장 실패");
+  await deliverPokePush([userId], "회비 미납 콕콕", message, `/?calendar=${calendarId}`);
   return { message, state: await getAppState() };
 }
 
 export async function pokePollApp(eventId: string) {
   if (!isSupabaseConfigured()) {
     const result = memory.pokePoll(eventId);
+    if (!("error" in result) && result.recipientIds.length > 0) {
+      const event = memory.getState().events.find((item) => item.id === eventId);
+      await deliverPokePush(
+        result.recipientIds,
+        "투표 콕콕 찌르기",
+        `⏰ [${event?.title ?? "일정"} 투표] 아직 투표하지 않으셨어요. 참석 여부를 체크해 주세요!`,
+        `/?calendar=${event?.calendarId ?? ""}`,
+      );
+    }
     return { ...result, state: memory.getState() };
   }
 
@@ -657,6 +684,12 @@ export async function pokePollApp(eventId: string) {
     })),
   );
   assertNoError(error, "투표 콕콕 찌르기 저장 실패");
+  await deliverPokePush(
+    recipients,
+    "투표 콕콕 찌르기",
+    `⏰ [${event.title} 투표] 아직 투표하지 않으셨어요. 참석 여부를 체크해 주세요!`,
+    `/?calendar=${calendar.id}`,
+  );
   return {
     pokedCount: recipients.length,
     names,
@@ -724,6 +757,11 @@ export async function inviteMemberApp(calendarId: string, name: string) {
   if (calendar.memberIds.includes(member.id)) {
     return { error: "이미 멤버입니다", state: await getAppState() };
   }
+  await getSupabase()
+    .from("calendar_departures")
+    .delete()
+    .eq("calendar_id", calendarId)
+    .eq("member_id", member.id);
   const { error } = await getSupabase().from("calendar_members").insert({
     calendar_id: calendarId,
     member_id: member.id,
@@ -879,6 +917,14 @@ export async function requirePaidOfficerCalendar(calendarId: string) {
 export async function pokeUnpaidApp(calendarId: string) {
   if (!isSupabaseConfigured()) {
     const result = memory.pokeUnpaid(calendarId);
+    if (!("error" in result) && result.recipientIds.length > 0) {
+      await deliverPokePush(
+        result.recipientIds,
+        "회비 미납 콕콕",
+        "💌 이번 달 회비 입금을 기다리고 있어요.",
+        `/?calendar=${calendarId}`,
+      );
+    }
     return { ...result, state: memory.getState() };
   }
   const state = await getAppState();
@@ -915,6 +961,12 @@ export async function pokeUnpaidApp(calendarId: string) {
     })),
   );
   assertNoError(error, "미납 콕콕 저장 실패");
+  await deliverPokePush(
+    unpaid.map((record) => record.userId),
+    "회비 미납 콕콕",
+    "💌 이번 달 회비 입금을 기다리고 있어요.",
+    `/?calendar=${calendarId}`,
+  );
   return { pokedCount: unpaid.length, names, state: await getAppState() };
 }
 
@@ -1030,6 +1082,11 @@ export async function acceptInviteApp(token: string) {
   if (calendar.memberIds.includes(state.currentUserId)) {
     return { ok: true as const, calendarId: calendar.id, already: true };
   }
+  await getSupabase()
+    .from("calendar_departures")
+    .delete()
+    .eq("calendar_id", calendar.id)
+    .eq("member_id", state.currentUserId);
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
     return {
       error: "소모임은 4명까지입니다. 방장에게 동호회 전환을 요청한 뒤 다시 열어 주세요.",
@@ -1050,6 +1107,45 @@ export async function acceptInviteApp(token: string) {
     throw new Error(`초대 수락 실패: ${error.message}`);
   }
   return { ok: true as const, calendarId: calendar.id };
+}
+
+export async function leaveCalendarApp(calendarId: string) {
+  if (!isSupabaseConfigured()) return memory.leaveCalendar(calendarId);
+  const state = await getAppState();
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "캘린더를 찾지 못했습니다." };
+  if (calendar.type === "PERSONAL") return { error: "개인 캘린더는 나갈 수 없습니다." };
+  if (calendar.role === "OWNER") {
+    return { error: "방장은 다른 멤버에게 권한을 넘긴 뒤에 나갈 수 있습니다." };
+  }
+  if (!calendar.memberIds.includes(state.currentUserId)) {
+    return { error: "이미 이 캘린더에 없습니다." };
+  }
+  const supabase = getSupabase();
+  const { error: departureError } = await supabase.from("calendar_departures").upsert({
+    calendar_id: calendarId,
+    member_id: state.currentUserId,
+  });
+  assertNoError(departureError, "나가기 기록 실패");
+  const { error } = await supabase
+    .from("calendar_members")
+    .delete()
+    .eq("calendar_id", calendarId)
+    .eq("member_id", state.currentUserId);
+  assertNoError(error, "나가기 실패");
+  const token = await readSessionToken();
+  if (token) {
+    const nextPrefs = {
+      order: state.calendarPrefs.order.filter((id) => id !== calendarId),
+      visibleIds: state.calendarPrefs.visibleIds.filter((id) => id !== calendarId),
+    };
+    const { error: prefsError } = await supabase
+      .from("accounts")
+      .update({ calendar_prefs: nextPrefs })
+      .eq("session_token", token);
+    assertNoError(prefsError, "캘린더 표시 저장 실패");
+  }
+  return { ok: true as const, calendarId, state: await getAppState() };
 }
 
 export async function createImprovementApp(titleRaw: string, bodyRaw: string) {

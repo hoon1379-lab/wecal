@@ -54,8 +54,14 @@ export async function joinSharedCalendars(memberId: string) {
     .eq("member_id", memberId);
   assertNoError(existingError, "캘린더 멤버 조회 실패");
   const have = new Set((existing ?? []).map((row) => row.calendar_id));
+  const { data: departed, error: departedError } = await supabase
+    .from("calendar_departures")
+    .select("calendar_id")
+    .eq("member_id", memberId);
+  assertNoError(departedError, "나간 캘린더 조회 실패");
+  const left = new Set((departed ?? []).map((row) => row.calendar_id));
   const rows = shared
-    .filter((calendar) => !have.has(calendar.id))
+    .filter((calendar) => !have.has(calendar.id) && !left.has(calendar.id))
     .map((calendar) => ({
       calendar_id: calendar.id,
       member_id: memberId,

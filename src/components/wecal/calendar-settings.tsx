@@ -26,6 +26,7 @@ import {
 import { CalendarLayerList } from "@/components/wecal/calendar-layer-list";
 import { DuesPanel } from "@/components/wecal/dues-panel";
 import { ImprovePanel } from "@/components/wecal/improve-panel";
+import { PushSettings } from "@/components/wecal/push-settings";
 import { AttendanceOverview } from "@/components/wecal/insights-menu";
 import { InviteLinkBox } from "@/components/wecal/invite-dialog";
 import { ALL_ID } from "@/components/wecal/event-modal";
@@ -76,6 +77,7 @@ export function CalendarSettings({
   onShowAll,
   onHideAll,
   onSelectCalendar,
+  onLeave,
 }: {
   calendar: Calendar | null;
   targetId: string;
@@ -91,6 +93,7 @@ export function CalendarSettings({
   onShowAll: () => void;
   onHideAll: () => void;
   onSelectCalendar: (id: string) => void;
+  onLeave: (state: AppState) => void;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -116,6 +119,7 @@ export function CalendarSettings({
             onOpenChange={onOpenChange}
             onState={onState}
             onBackToAll={() => onSelectCalendar(ALL_ID)}
+            onLeave={onLeave}
           />
         ) : (
           <p className="px-4 text-sm text-muted-foreground">캘린더를 찾을 수 없습니다.</p>
@@ -178,7 +182,8 @@ function AllSummarySettings({
             겹쳐 볼 캘린더를 체크하면 전체 요약에 일정이 다시 나타납니다.
           </p>
         ) : null}
-        <div className="mt-6 border-t pt-4">
+        <div className="mt-6 space-y-4 border-t pt-4">
+          <PushSettings />
           <ImprovePanel state={state} onState={onState} embedded />
         </div>
       </div>
@@ -193,6 +198,7 @@ function SingleCalendarSettings({
   onOpenChange,
   onState,
   onBackToAll,
+  onLeave,
 }: {
   calendar: Calendar;
   state: AppState;
@@ -200,12 +206,17 @@ function SingleCalendarSettings({
   onOpenChange: (open: boolean) => void;
   onState: (state: AppState) => void;
   onBackToAll: () => void;
+  onLeave: (state: AppState) => void;
 }) {
   const [tab, setTab] = useState<SettingsTab>(() =>
     calendar.type === "KYE" || calendar.type === "CLUB" || calendar.type === "SMALL"
       ? "polls"
       : "members",
   );
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const canLeave = calendar.type !== "PERSONAL";
+  const ownerBlocked = calendar.role === "OWNER";
   const members = state.members
     .filter((member) => calendar.memberIds.includes(member.id))
     .sort((a, b) => {
@@ -214,17 +225,50 @@ function SingleCalendarSettings({
       return a.name.localeCompare(b.name, "ko");
     });
 
+  async function confirmLeave() {
+    if (ownerBlocked) {
+      setLeaveOpen(false);
+      return;
+    }
+    setLeaving(true);
+    try {
+      const response = await fetch(`/api/v1/calendars/${calendar.id}/leave`, { method: "POST" });
+      const result = (await response.json()) as { error?: string; state?: AppState };
+      if (!response.ok || result.error) {
+        toast.error(result.error ?? "캘린더에서 나가지 못했습니다.");
+        return;
+      }
+      if (result.state) onLeave(result.state);
+      toast.success("캘린더에서 나왔습니다. 다시 들어오려면 초대가 필요합니다.");
+    } catch {
+      toast.error("네트워크 오류로 나가지 못했습니다.");
+    } finally {
+      setLeaving(false);
+      setLeaveOpen(false);
+    }
+  }
+
   return (
     <>
-      <SheetHeader>
+      <SheetHeader className="pr-8">
         <SheetTitle>{calendar.name} 설정</SheetTitle>
         <SheetDescription>
           {TYPE_LABEL[calendar.type]} · 멤버 {members.length}명
-          {" · "}
-          <button type="button" className="text-[#1677FF]" onClick={onBackToAll}>
+        </SheetDescription>
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" className="text-sm text-[#1677FF]" onClick={onBackToAll}>
             전체 요약 설정
           </button>
-        </SheetDescription>
+          {canLeave ? (
+            <button
+              type="button"
+              className="text-sm font-medium text-red-600"
+              onClick={() => setLeaveOpen(true)}
+            >
+              나가기
+            </button>
+          ) : null}
+        </div>
       </SheetHeader>
       <div className="space-y-1 px-4 text-sm">
         <div className="flex items-center gap-2">
@@ -311,6 +355,39 @@ function SingleCalendarSettings({
           초대 창 더 열기
         </Button>
       </div>
+      <AlertDialog open={leaveOpen} onOpenChange={(open) => !leaving && setLeaveOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {ownerBlocked ? "지금은 나갈 수 없습니다" : "이 캘린더에서 나갈까요?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {ownerBlocked
+                ? "방장은 다른 멤버에게 권한을 넘긴 뒤에 나갈 수 있습니다."
+                : "나가면 초대받기 전까지 다시 들어올 수 없습니다."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {ownerBlocked ? (
+              <AlertDialogAction onClick={() => setLeaveOpen(false)}>확인</AlertDialogAction>
+            ) : (
+              <>
+                <AlertDialogCancel disabled={leaving}>취소</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={leaving}
+                  className="bg-red-600 hover:bg-red-700"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void confirmLeave();
+                  }}
+                >
+                  {leaving ? "나가는 중..." : "나가기"}
+                </AlertDialogAction>
+              </>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
