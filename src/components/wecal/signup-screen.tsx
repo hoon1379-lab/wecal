@@ -9,10 +9,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
 import { AUTO_LOGIN_PREF, readLocalFlag, writeLocalFlag } from "@/lib/device-prefs";
+import { cn } from "@/lib/utils";
 
 type Mode = "pick" | "signup" | "login" | "findId" | "reset";
 
-export function SignupScreen({ returnTo }: { returnTo?: string }) {
+export function SignupScreen({
+  returnTo,
+  embedded,
+  calendarName,
+  inviteToken,
+}: {
+  returnTo?: string;
+  embedded?: boolean;
+  calendarName?: string;
+  inviteToken?: string;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("pick");
   const [name, setName] = useState("");
@@ -102,6 +113,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
         birthDate,
         emailCode,
         autoLogin,
+        inviteToken,
       }),
     });
     const json = (await res.json()) as { error?: string; name?: string };
@@ -118,7 +130,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
     const res = await fetch("/api/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, autoLogin }),
+      body: JSON.stringify({ email, password, autoLogin, inviteToken }),
     });
     const json = (await res.json()) as { error?: string; name?: string };
     setSaving(false);
@@ -176,6 +188,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
     switchMode("login");
   }
 
+  const invite = Boolean(embedded && calendarName);
   const title =
     mode === "login"
       ? "로그인"
@@ -185,27 +198,42 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
           ? "아이디 찾기"
           : mode === "reset"
             ? "비밀번호 찾기"
-            : "WeCal에 들어오세요";
+            : invite
+              ? "멤버로 들어오기"
+              : "WeCal에 들어오세요";
+  const pickCopy = invite
+    ? `지금은 「${calendarName}」 일정만 웹사이트처럼 봅니다. 가입하거나 로그인하면 이 캘린더 멤버가 됩니다.`
+    : "초대받은 캘린더를 보려면 가입하거나 로그인해 주세요.";
 
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F4F6F8] px-4 py-10">
-      <section className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-sm sm:p-8">
-        <WeCalMark
-          href="/"
-          className="text-xs font-semibold tracking-wide text-[#1677FF]"
-          iconClassName="size-4"
-        />
-        <h1 className="mt-2 text-2xl font-black">{title}</h1>
+  const card = (
+      <section
+        className={cn(
+          "w-full rounded-2xl border bg-white p-6 shadow-sm",
+          embedded ? "" : "max-w-md sm:p-8",
+        )}
+      >
+        {embedded ? null : (
+          <WeCalMark
+            href="/"
+            className="text-xs font-semibold tracking-wide text-[#1677FF]"
+            iconClassName="size-4"
+          />
+        )}
+        <h1 className={cn("text-2xl font-black", embedded ? "mt-0" : "mt-2")}>{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {mode === "pick"
-            ? "초대받은 캘린더를 보려면 가입하거나 로그인해 주세요."
+            ? pickCopy
             : mode === "signup"
-              ? "이메일로 인증번호를 받은 뒤에 가입됩니다. 이미 있는 사람과 두 가지 이상이 겹치면 가입되지 않습니다."
+              ? invite
+                ? "가입이 끝나면 이 캘린더 멤버로 들어갑니다. 이메일로 인증번호를 받은 뒤에 가입됩니다."
+                : "이메일로 인증번호를 받은 뒤에 가입됩니다. 이미 있는 사람과 두 가지 이상이 겹치면 가입되지 않습니다."
               : mode === "findId"
                 ? "이름, 생년월일, 전화번호가 같으면 가입하신 메일로 아이디를 보내 드립니다."
                 : mode === "reset"
                   ? "가입한 이메일로 인증번호를 받은 뒤 새 비밀번호를 넣습니다."
-                  : "가입할 때 넣은 이메일과 비밀번호로 들어옵니다."}
+                  : invite
+                    ? "로그인하면 이 캘린더 멤버로 들어갑니다."
+                    : "가입할 때 넣은 이메일과 비밀번호로 들어옵니다."}
         </p>
 
         {mode === "pick" ? (
@@ -322,7 +350,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
                 !phone.trim()
               }
             >
-              {saving ? "가입 중..." : "가입하고 들어가기"}
+              {saving ? "가입 중..." : invite ? "가입하고 멤버로 들어가기" : "가입하고 들어가기"}
             </Button>
             <Button type="button" variant="ghost" className="w-full" onClick={() => switchMode("pick")}>
               뒤로
@@ -461,7 +489,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
             </Field>
             <AutoLoginRow checked={autoLogin} onChange={setAutoLogin} />
             <Button type="submit" className="w-full bg-[#1677FF]" disabled={saving || !email.trim() || !password}>
-              {saving ? "로그인 중..." : "로그인"}
+              {saving ? "로그인 중..." : invite ? "로그인하고 멤버로 들어가기" : "로그인"}
             </Button>
             <div className="flex justify-center gap-3 text-xs text-muted-foreground">
               <button type="button" className="underline" onClick={() => switchMode("findId")}>
@@ -478,6 +506,12 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
           </form>
         )}
       </section>
+  );
+
+  if (embedded) return card;
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#F4F6F8] px-4 py-10">
+      {card}
     </main>
   );
 }

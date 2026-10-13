@@ -32,8 +32,8 @@ export function InviteDialog({
           멤버 초대
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          초대 링크를 복사해 단체방에 보내면, 각자 가입한 뒤 링크로 들어옵니다. 여러 명이 들어올 수
-          있습니다.
+          초대 링크를 복사해 단체방에 보내면, 가입 전에는 일정을 웹사이트처럼 보기만 하고 가입해서
+          들어오면 멤버가 됩니다. 여러 명이 들어올 수 있습니다.
         </p>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2.5">
@@ -120,7 +120,8 @@ export function InviteLinkBox({ calendar }: { calendar: Calendar }) {
     <div className="rounded-xl border border-[#1677FF]/30 bg-blue-50/50 p-2.5">
       <Label className="block text-sm font-semibold">초대 링크</Label>
       <p className="mt-0.5 text-[11px] text-muted-foreground">
-        각자 회원가입한 뒤 이 링크로 들어옵니다. 단체방에 보내면 여러 명이 들어올 수 있습니다.
+        링크를 연 사람은 가입 전에 일정을 보기만 하고, 가입하면 이 캘린더 멤버가 됩니다. 단체방에
+        보내면 여러 명이 들어올 수 있습니다.
       </p>
       <Input
         className="mt-1.5 bg-white"

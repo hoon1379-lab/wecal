@@ -4,6 +4,7 @@ import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-rec
 import { applyCalendarRoleChange } from "./member-roles";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
+import { toInvitePreviewEvent, type InvitePreview } from "./invite";
 import { formatBankLine, splitBill, splitPokeMessage } from "./split-bill";
 import {
   canCreateCalendarEvents,
@@ -574,9 +575,12 @@ export function publicUsageStats() {
 
 export function getState(): AppState {
   const state = structuredClone(box.current);
-  state.calendars = withPublicBilling(state.calendars).filter((calendar) =>
-    calendar.memberIds.includes(state.currentUserId),
-  );
+  state.calendars = withPublicBilling(state.calendars)
+    .filter((calendar) => calendar.memberIds.includes(state.currentUserId))
+    .map((calendar) => ({
+      ...calendar,
+      role: calendar.memberRoles?.[state.currentUserId] ?? calendar.role,
+    }));
   state.trialUsed = Object.values(metaBox.emails).some(
     (item) => item.memberId === state.currentUserId && Boolean(item.trialUsedAt),
   );
@@ -999,7 +1003,11 @@ export function billingNoticeMemberIds(calendarId: string, payerId = "") {
   return [...ids];
 }
 
-const inviteTokens = new Map<string, string>();
+const inviteTokens = new Map<string, string>([
+  ["acaabc0c-7e8a-49e5-96c8-493704b699d4", "cal_club_01"],
+  ["03281983-851b-4a12-b958-35d3abf45eb9", "cal_kye_01"],
+  ["d0aa1db2-e644-48af-9104-4f6b2de7a00b", "cal_small_board_01"],
+]);
 
 export function ensureInviteLink(calendarId: string, origin: string) {
   const calendar = box.current.calendars.find((item) => item.id === calendarId);
@@ -1016,6 +1024,21 @@ export function ensureInviteLink(calendarId: string, origin: string) {
     inviteTokens.set(token, calendarId);
   }
   return { url: `${origin}/invite/${token}` };
+}
+
+export function getInvitePreview(token: string): InvitePreview | { error: string } {
+  const calendarId = inviteTokens.get(token);
+  const calendar = box.current.calendars.find((item) => item.id === calendarId);
+  if (!calendar) return { error: "초대 링크가 유효하지 않습니다." };
+  return {
+    calendarId: calendar.id,
+    name: calendar.name,
+    type: calendar.type,
+    color: calendar.color,
+    events: box.current.events
+      .filter((event) => event.calendarId === calendar.id)
+      .map((event) => toInvitePreviewEvent(event, calendar.type)),
+  };
 }
 
 export function acceptInvite(token: string) {
@@ -1254,6 +1277,7 @@ export function signUpWithEmail(input: {
   passwordHash: string;
   phone: string;
   birthDate: string;
+  skipSharedJoin?: boolean;
 }) {
   if (metaBox.emails[input.email]) return { error: "이미 가입된 이메일입니다." };
   if (
@@ -1283,18 +1307,23 @@ export function signUpWithEmail(input: {
       { id: memberId, name: input.name, isMe: true, provider: "email" as const, phone: input.phone },
     ].map((member) => ({ ...member, isMe: member.id === memberId })),
   };
-  joinSharedCalendarsMemory(memberId);
+  if (!input.skipSharedJoin) joinSharedCalendarsMemory(memberId);
   return { token, memberId, name: input.name, provider: "email" as const };
 }
 
-export function loginWithEmail(email: string, passwordHashMatch: boolean, stored?: { memberId: string; name: string; token: string }) {
+export function loginWithEmail(
+  email: string,
+  passwordHashMatch: boolean,
+  stored?: { memberId: string; name: string; token: string },
+  options?: { skipSharedJoin?: boolean },
+) {
   if (!stored || !passwordHashMatch) return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
   box.current = {
     ...box.current,
     currentUserId: stored.memberId,
     members: box.current.members.map((member) => ({ ...member, isMe: member.id === stored.memberId })),
   };
-  joinSharedCalendarsMemory(stored.memberId);
+  if (!options?.skipSharedJoin) joinSharedCalendarsMemory(stored.memberId);
   return { token: stored.token, memberId: stored.memberId, name: stored.name, provider: "email" as const };
 }
 

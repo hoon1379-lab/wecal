@@ -188,6 +188,7 @@ export async function signUpWithEmail(input: {
   phone: string;
   birthDate: string;
   emailCode: string;
+  skipSharedJoin?: boolean;
 }) {
   const parsed = parseSignupInput(input);
   if (!parsed.ok) return { error: parsed.error };
@@ -204,6 +205,7 @@ export async function signUpWithEmail(input: {
       phone,
       birthDate,
       passwordHash: hashPassword(password),
+      skipSharedJoin: input.skipSharedJoin,
     });
   }
 
@@ -232,7 +234,7 @@ export async function signUpWithEmail(input: {
     email_verified_at: new Date().toISOString(),
   });
   assertNoError(error, "계정 저장 실패");
-  await joinSharedCalendars(memberId);
+  if (!input.skipSharedJoin) await joinSharedCalendars(memberId);
   return { token, memberId, name, provider: "email" as const };
 }
 
@@ -353,14 +355,23 @@ export async function resetPasswordWithEmail(input: {
   return { ok: true as const };
 }
 
-export async function loginWithEmail(rawEmail: string, password: string) {
+export async function loginWithEmail(
+  rawEmail: string,
+  password: string,
+  options?: { skipSharedJoin?: boolean },
+) {
   const email = normalizeEmail(rawEmail);
   if (!isEmail(email) || !password) {
     return { error: "이메일과 비밀번호를 입력해 주세요." };
   }
   if (!isSupabaseConfigured()) {
     const stored = memory.emailAccount(email);
-    return memory.loginWithEmail(email, Boolean(stored && verifyPassword(password, stored.passwordHash)), stored);
+    return memory.loginWithEmail(
+      email,
+      Boolean(stored && verifyPassword(password, stored.passwordHash)),
+      stored,
+      { skipSharedJoin: options?.skipSharedJoin },
+    );
   }
   const supabase = getSupabase();
   const workspaceId = await getWorkspaceId();
@@ -374,7 +385,7 @@ export async function loginWithEmail(rawEmail: string, password: string) {
   if (!data?.password_hash || !verifyPassword(password, data.password_hash as string)) {
     return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
   }
-  await joinSharedCalendars(data.member_id as string);
+  if (!options?.skipSharedJoin) await joinSharedCalendars(data.member_id as string);
   return {
     token: data.session_token as string,
     memberId: data.member_id as string,

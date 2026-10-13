@@ -425,7 +425,7 @@ export function LandingPage({ stats }: { stats: PublicSiteStats }) {
             <div>
               <h2 className="text-2xl font-black tracking-tight">지금 모임을 캘린더에 올려 보세요</h2>
               <p className="mt-2 text-sm text-white/85">
-                가입은 이메일 인증까지 끝나면 완료됩니다. 초대 링크로 들어온 멤버도 바로 일정을 봅니다.
+                가입은 이메일 인증까지 끝나면 완료됩니다. 초대 링크는 가입 전에 일정을 보여 주고, 가입하면 멤버가 됩니다.
               </p>
             </div>
             <Link
