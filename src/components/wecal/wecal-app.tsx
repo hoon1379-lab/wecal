@@ -95,7 +95,12 @@ export function WecalApp({
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertId, setConvertId] = useState<string | null>(null);
   const today = todayKey();
-  const weekAnchor = `${year}-${String(month).padStart(2, "0")}-09`;
+  const todayYear = Number(today.slice(0, 4));
+  const todayMonth = Number(today.slice(5, 7));
+  const weekAnchor =
+    year === todayYear && month === todayMonth
+      ? today
+      : `${year}-${String(month).padStart(2, "0")}-09`;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [ackedReminders, setAckedReminders] = useState<Set<string>>(new Set());
   const [acksReady, setAcksReady] = useState(false);
