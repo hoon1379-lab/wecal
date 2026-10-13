@@ -27,8 +27,14 @@ import { CreateCalendarDialog } from "./create-calendar-dialog";
 import { CalendarSettings } from "./calendar-settings";
 import { InviteDialog } from "./invite-dialog";
 import { UpcomingPollBanner } from "./upcoming-poll";
+import { ReminderAlert } from "./reminder-alert";
 import { useSharedCalendar } from "./use-shared-calendar";
 import { WeCalMark } from "./wecal-mark";
+import {
+  dueReminderAlerts,
+  loadReminderAcks,
+  saveReminderAcks,
+} from "@/lib/reminder-alerts";
 import { PROVIDER_LABEL } from "@/lib/auth-providers";
 import { conflictGroups } from "@/lib/events";
 import { eventDateKey, monthTitle } from "@/lib/format";
@@ -86,6 +92,33 @@ export function WecalApp({
   const [convertId, setConvertId] = useState<string | null>(null);
   const today = todayKey();
   const weekAnchor = `${year}-${String(month).padStart(2, "0")}-09`;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [ackedReminders, setAckedReminders] = useState<Set<string>>(new Set());
+  const [acksReady, setAcksReady] = useState(false);
+  const reminderQueue = acksReady
+    ? dueReminderAlerts(state, nowMs, ackedReminders)
+    : [];
+  const reminderAlert = reminderQueue[0] ?? null;
+
+  useEffect(() => {
+    setAckedReminders(loadReminderAcks(state.currentUserId));
+    setAcksReady(true);
+  }, [state.currentUserId]);
+
+  useEffect(() => {
+    const tick = () => setNowMs(Date.now());
+    const timer = window.setInterval(tick, 15_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, []);
 
   const calendarsById = useMemo(
     () => new Map(state.calendars.map((c) => [c.id, c])),
@@ -803,6 +836,18 @@ export function WecalApp({
         </div>
       </div>
 
+      {reminderAlert ? (
+        <ReminderAlert
+          alert={reminderAlert}
+          remaining={reminderQueue.length}
+          onConfirm={() => {
+            const next = new Set(ackedReminders);
+            for (const key of reminderAlert.reminderKeys) next.add(key);
+            setAckedReminders(next);
+            saveReminderAcks(state.currentUserId, next);
+          }}
+        />
+      ) : null}
       <InviteDialog
         open={inviteOpen}
         calendars={inviteTargets}
