@@ -27,6 +27,7 @@ import {
 import { CalendarLayerList } from "@/components/wecal/calendar-layer-list";
 import { DuesPanel } from "@/components/wecal/dues-panel";
 import { ImprovePanel } from "@/components/wecal/improve-panel";
+import { DeviceSettings } from "@/components/wecal/device-settings";
 import { PushSettings } from "@/components/wecal/push-settings";
 import { AttendanceOverview } from "@/components/wecal/insights-menu";
 import { InviteLinkBox } from "@/components/wecal/invite-dialog";
@@ -185,6 +186,7 @@ function AllSummarySettings({
           </p>
         ) : null}
         <div className="mt-6 space-y-4 border-t pt-4">
+          <DeviceSettings />
           <PushSettings />
           <ImprovePanel state={state} onState={onState} embedded />
         </div>

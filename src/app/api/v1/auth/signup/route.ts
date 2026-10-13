@@ -8,6 +8,7 @@ export async function POST(request: Request) {
     password?: string;
     passwordConfirm?: string;
     phone?: string;
+    autoLogin?: boolean;
   };
   const result = await signUpWithEmail({
     name: body.name ?? "",
@@ -19,6 +20,6 @@ export async function POST(request: Request) {
   if ("error" in result) {
     return Response.json({ error: result.error }, { status: 400 });
   }
-  await writeSessionToken(result.token);
+  await writeSessionToken(result.token, body.autoLogin !== false);
   return Response.json({ ok: true, name: result.name, provider: result.provider });
 }

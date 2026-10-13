@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WeCalMark } from "@/components/wecal/wecal-mark";
+import { AUTO_LOGIN_PREF, readLocalFlag, writeLocalFlag } from "@/lib/device-prefs";
 
 export function SignupScreen({ returnTo }: { returnTo?: string }) {
   const router = useRouter();
@@ -16,9 +18,15 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [phone, setPhone] = useState("");
+  const [autoLogin, setAutoLogin] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setAutoLogin(readLocalFlag(AUTO_LOGIN_PREF, true));
+  }, []);
+
   function goAfter(nameValue: string, kind: "가입" | "로그인") {
+    writeLocalFlag(AUTO_LOGIN_PREF, autoLogin);
     toast.success(`${nameValue}님, ${kind}했습니다.`);
     if (returnTo?.startsWith("/") && !returnTo.startsWith("//")) router.push(returnTo);
     else router.refresh();
@@ -29,7 +37,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
     const res = await fetch("/api/v1/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password, passwordConfirm, phone }),
+      body: JSON.stringify({ name, email, password, passwordConfirm, phone, autoLogin }),
     });
     const json = (await res.json()) as { error?: string; name?: string };
     setSaving(false);
@@ -45,7 +53,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
     const res = await fetch("/api/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, autoLogin }),
     });
     const json = (await res.json()) as { error?: string; name?: string };
     setSaving(false);
@@ -137,6 +145,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
                 onChange={(event) => setPhone(event.target.value)}
               />
             </Field>
+            <AutoLoginRow checked={autoLogin} onChange={setAutoLogin} />
             <Button
               type="submit"
               className="w-full bg-[#1677FF]"
@@ -173,6 +182,7 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
                 onChange={(event) => setPassword(event.target.value)}
               />
             </Field>
+            <AutoLoginRow checked={autoLogin} onChange={setAutoLogin} />
             <Button type="submit" className="w-full bg-[#1677FF]" disabled={saving || !email.trim() || !password}>
               {saving ? "로그인 중..." : "로그인"}
             </Button>
@@ -191,6 +201,34 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     <label className="block">
       <Label className="mb-1 block">{label}</Label>
       {children}
+    </label>
+  );
+}
+
+function AutoLoginRow({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
+      <Checkbox
+        checked={checked}
+        className="mt-0.5"
+        onCheckedChange={(value) => {
+          const next = Boolean(value);
+          onChange(next);
+          writeLocalFlag(AUTO_LOGIN_PREF, next);
+        }}
+      />
+      <span>
+        <span className="block font-medium">자동 로그인</span>
+        <span className="text-[11px] text-muted-foreground">
+          이 브라우저를 닫아도 90일 동안 로그인 상태를 유지합니다.
+        </span>
+      </span>
     </label>
   );
 }
