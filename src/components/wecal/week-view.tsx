@@ -30,10 +30,17 @@ export function WeekView({
   onPickDate: (dateKey: string) => void;
 }) {
   const keys = weekKeys(anchor);
-  const thisWeek = new Set(weekKeys(today));
+  const thisWeekKeys = weekKeys(today);
+  const isThisWeek = keys[0] === thisWeekKeys[0];
+  const thisWeek = new Set(thisWeekKeys);
   const conflicts = conflictGroups(events);
   return (
-    <div className="grid grid-cols-7 overflow-hidden rounded-xl border bg-white">
+    <div
+      className={cn(
+        "grid grid-cols-7 overflow-hidden rounded-xl border bg-white",
+        isThisWeek && "border-[3px] border-[#1677FF]",
+      )}
+    >
       {keys.map((key, i) => {
         const holiday = getHoliday(key);
         const lunar = showLunar ? getLunar(key) : null;
@@ -56,33 +63,21 @@ export function WeekView({
             }}
             className={cn(
               "min-h-[420px] cursor-pointer border-r p-2 last:border-r-0 hover:bg-blue-50/30",
-              isToday && "bg-blue-50/50",
+              isThisWeek && "bg-[#E8F1FF]",
+              isToday && "bg-[#D6E8FF]",
             )}
           >
             <div className="text-center text-xs font-semibold" style={{ color: dateNumberColor(key) }}>
               {WEEKDAYS[i]}
             </div>
-            <div className="mt-1 flex items-center justify-center gap-1">
-              <div
-                className={cn(
-                  "flex size-8 items-center justify-center rounded-full text-sm font-bold",
-                  isToday && "bg-[#1677FF] text-white",
-                )}
-                style={isToday ? undefined : { color: dateNumberColor(key) }}
-              >
-                {Number(key.slice(8))}
-              </div>
-              <button
-                type="button"
-                aria-label={`${Number(key.slice(8))}일 일정 추가`}
-                className="size-6 rounded text-sm font-bold text-[#1677FF] hover:bg-blue-100"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onPickDate(key);
-                }}
-              >
-                +
-              </button>
+            <div
+              className={cn(
+                "mx-auto mt-1 flex size-8 items-center justify-center rounded-full text-sm font-bold",
+                isToday && "bg-[#1677FF] text-white",
+              )}
+              style={isToday ? undefined : { color: dateNumberColor(key) }}
+            >
+              {Number(key.slice(8))}
             </div>
             {holiday ? (
               <p className="mt-1 text-center text-[10px] text-[#FF4D4F]">{holiday.name}</p>
