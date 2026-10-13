@@ -24,6 +24,7 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
     audience: "4~13명 소모임",
     tagline: "원할 때 카톡 콕콕을 엽니다",
     highlights: [
+      "고른 이 캘린더에만 적용됩니다",
       "13명까지 무료로 쓰다가 원할 때 켭니다",
       "미투표자에게 카톡 콕콕을 보냅니다",
       "미납자에게 회비 카톡 콕콕을 보냅니다",
@@ -45,6 +46,7 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
     audience: "14~99명 모임",
     tagline: "카톡 콕콕을 열고 14–99명까지 초대합니다",
     highlights: [
+      "고른 이 캘린더에만 적용됩니다",
       "미투표자·미납자 카톡 콕콕을 포함합니다",
       "14–99명까지 초대할 수 있습니다",
       "통장 CSV·입금 알림을 회비에 바로 맞춥니다",
@@ -65,6 +67,7 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
     audience: "100명 이상 대형 모임",
     tagline: "카톡 콕콕을 열고 100명 이상도 운영합니다",
     highlights: [
+      "고른 이 캘린더에만 적용됩니다",
       "미투표자·미납자 카톡 콕콕을 포함합니다",
       "100명 이상도 이 캘린더 하나로 운영합니다",
       "인원이 많을수록 1인당 요금이 더 낮아집니다",
@@ -113,7 +116,7 @@ export const PLAN_COMPARE_ROWS: Array<{
   { label: "CSV·입금 알림 매칭", values: [false, true, true, true], paidPlus: true },
   { label: "연간 현황·투표왕·참석왕", values: [false, true, true, true], paidPlus: true },
   { label: "멤버는 안 냄", values: [true, true, true, true] },
-  { label: "이 캘린더만 결제", values: [false, true, true, true] },
+  { label: "고른 캘린더만 적용", values: [false, true, true, true] },
 ];
 
 export const PAID_FEATURE_ERROR =

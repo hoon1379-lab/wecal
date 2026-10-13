@@ -3,6 +3,12 @@ import { isOfficerRole, type Calendar } from "./types";
 export const BILLING_TRIAL_DAYS = 10;
 export const BILLING_DECISION_DAY = 11;
 export const BILLING_LAPSE_DAY = 12;
+export const TRIAL_CALENDAR_LIMIT = 1;
+
+export const TRIAL_SCOPE_NOTICE = `10일 무료 체험은 계정당 1회이며, 기능을 해제할 캘린더를 ${TRIAL_CALENDAR_LIMIT}개만 고를 수 있습니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 고른 그 캘린더에만 적용됩니다.`;
+
+export const PAID_PLAN_SCOPE_NOTICE =
+  "소모임 콕콕권, 방장 콕콕권, 회장 콕콕권은 선택한 그 캘린더에만 적용됩니다. 다른 캘린더는 13명까지 무료로 두고, 콕콕이 필요하면 그 캘린더를 따로 고릅니다.";
 
 export const TRIAL_NOTICES = {
   twoDay: {

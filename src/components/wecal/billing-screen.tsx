@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Minus, Sparkles, Ban, Lock } from "lucide-react";
+import { Check, Minus, Sparkles, Ban, Lock, Circle, CircleDot } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,7 +33,10 @@ import {
   isBillingCanceling,
   isBillingTrial,
   isBillingWriteLocked,
+  PAID_PLAN_SCOPE_NOTICE,
   REFUND_NOTICE,
+  TRIAL_CALENDAR_LIMIT,
+  TRIAL_SCOPE_NOTICE,
   trialElapsedDay,
   trialNeedsDecision,
 } from "@/lib/billing-trial";
@@ -334,13 +337,25 @@ function PickStep({
   onPayNow: (calendar: Calendar) => void;
   onAskCancel: (calendar: Calendar) => void;
 }) {
+  const trialCalendar = calendars.find((calendar) => isBillingTrial(calendar)) ?? null;
+  const defaultUnlockId = trialCalendar
+    ? trialCalendar.id
+    : focusCalendarId && calendars.some((calendar) => calendar.id === focusCalendarId)
+      ? focusCalendarId
+      : (calendars.find((calendar) => canManageCalendarBilling(calendar))?.id ??
+        calendars[0]?.id ??
+        "");
+  const [unlockId, setUnlockId] = useState(defaultUnlockId);
+
   return (
     <section>
-      <TrialEventBanner trialUsed={trialUsed} />
+      <TrialEventBanner trialUsed={trialUsed} trialCalendarName={trialCalendar?.name} />
       <CompareTable />
       <p className="mt-2 text-center text-sm text-[#5f6368]">
-        13명까지는 무료입니다. 카톡 콕콕이 필요하면 계정당 1회, 10일 무료 체험으로 먼저 켭니다. 이미
-        쓴 계정은 카드 등록 후 바로 결제됩니다. 멤버는 내지 않습니다.
+        13명까지는 무료입니다. 카톡 콕콕이 필요하면 기능을 해제할 캘린더를 {TRIAL_CALENDAR_LIMIT}개
+        고르고, 계정당 1회 10일 무료 체험으로 먼저 켭니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도
+        고른 그 캘린더에만 적용됩니다. 이미 쓴 계정은 카드 등록 후 바로 결제됩니다. 멤버는 내지
+        않습니다.
       </p>
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -409,12 +424,11 @@ function PickStep({
         ))}
       </div>
 
-      <h2 className="mt-7 text-lg font-medium">내 캘린더에 적용</h2>
+      <h2 className="mt-7 text-lg font-medium">기능을 해제할 캘린더</h2>
       <p className="mt-1 text-sm text-[#5f6368]">
-        13명까지는 무료로 일정·투표·회비를 씁니다. 카톡 콕콕은 원할 때 켭니다. 14번째 초대부터는
-        방장 콕콕권이 필요합니다.
+        {TRIAL_SCOPE_NOTICE} {PAID_PLAN_SCOPE_NOTICE} 14번째 초대부터는 방장 콕콕권이 필요합니다.
       </p>
-      <div className="mt-3 space-y-2.5">
+      <div className="mt-3 space-y-2.5" role="radiogroup" aria-label="기능을 해제할 캘린더">
         {calendars.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-[#dadce0] p-3 text-sm text-[#5f6368]">
             이용권 대상 캘린더가 없습니다. 개인·커플·구독 캘린더는 결제하지 않습니다.
@@ -425,6 +439,12 @@ function PickStep({
               key={calendar.id}
               calendar={calendar}
               focused={calendar.id === focusCalendarId}
+              selected={calendar.id === unlockId}
+              onSelect={() => setUnlockId(calendar.id)}
+              trialUsed={trialUsed}
+              trialCalendarName={
+                trialCalendar && trialCalendar.id !== calendar.id ? trialCalendar.name : undefined
+              }
               onChoose={onChoose}
               busy={busyId === calendar.id}
               onPayNow={onPayNow}
@@ -443,9 +463,47 @@ function PickStep({
   );
 }
 
+function calendarUnlockHint({
+  selected,
+  unlocked,
+  trial,
+  trialUsed,
+  trialCalendarName,
+}: {
+  selected: boolean;
+  unlocked: boolean;
+  trial: boolean;
+  trialUsed: boolean;
+  trialCalendarName?: string;
+}) {
+  if (unlocked) {
+    if (!selected) return "";
+    return trial
+      ? `무료 체험은 이 캘린더 ${TRIAL_CALENDAR_LIMIT}개에만 적용 중입니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 이 캘린더에서만 쓸 수 있습니다.`
+      : "소모임 콕콕권·방장 콕콕권·회장 콕콕권은 고른 이 캘린더에만 적용됩니다.";
+  }
+  if (trialCalendarName) {
+    return selected
+      ? `무료 체험은 「${trialCalendarName}」에서 쓰고 있습니다. 아래에서 고른 이용권은 이 캘린더에만 바로 결제됩니다.`
+      : `무료 체험은 「${trialCalendarName}」에서 쓰고 있습니다. 이 캘린더를 고르면 소모임·방장·회장 콕콕권을 이 캘린더만 따로 결제합니다.`;
+  }
+  if (trialUsed) {
+    return selected
+      ? "무료 체험은 이미 사용했습니다. 아래에서 고른 이용권은 이 캘린더에만 바로 결제됩니다."
+      : "무료 체험은 이미 사용했습니다. 이 캘린더를 고르면 소모임·방장·회장 콕콕권을 이 캘린더만 결제합니다.";
+  }
+  return selected
+    ? `이 캘린더에서 기능을 해제합니다. 10일 무료 체험은 캘린더 ${TRIAL_CALENDAR_LIMIT}개만 활용할 수 있으며, 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 이 캘린더에만 적용됩니다.`
+    : `이 캘린더를 선택하면 10일 무료 체험으로 기능을 해제합니다. 체험은 캘린더 ${TRIAL_CALENDAR_LIMIT}개만 가능합니다.`;
+}
+
 function CalendarBillingCard({
   calendar,
   focused,
+  selected,
+  onSelect,
+  trialUsed,
+  trialCalendarName,
   onChoose,
   busy,
   onPayNow,
@@ -453,6 +511,10 @@ function CalendarBillingCard({
 }: {
   calendar: Calendar;
   focused?: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  trialUsed: boolean;
+  trialCalendarName?: string;
   onChoose: (calendar: Calendar, planId: BillingPlanId) => void;
   busy: boolean;
   onPayNow: (calendar: Calendar) => void;
@@ -468,123 +530,151 @@ function CalendarBillingCard({
   const trial = isBillingTrial(calendar);
   const decide = trialNeedsDecision(calendar);
   const paid = hasPaidBenefits(calendar) && !trial;
+  const unlocked = trial || paid || locked;
+  const showPlans = officer && (selected || unlocked);
   const canPaySaved = officer && Boolean(calendar.billingCardLabel) && (trial || locked);
   const canCancel = officer && paid && !canceling;
+  const scopeHint = officer
+    ? calendarUnlockHint({ selected, unlocked, trial, trialUsed, trialCalendarName })
+    : "";
 
   return (
     <article
       className={cn(
         "rounded-2xl border bg-white p-3",
-        focused ? "border-[#1a73e8] ring-1 ring-[#1a73e8]" : "border-[#dadce0]",
+        selected
+          ? "border-[#1a73e8] ring-1 ring-[#1a73e8]"
+          : focused
+            ? "border-[#1a73e8]"
+            : "border-[#dadce0]",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="size-2.5 rounded-full" style={{ background: calendar.color }} />
-            <p className="truncate font-medium">{calendar.name}</p>
-          </div>
-          <p className="mt-1 text-xs text-[#5f6368]">
-            {TYPE_LABEL[calendar.type]} · 내 권한 {ROLE_LABEL[calendar.role]} · 유료 정원 {seats}명
-          </p>
-        </div>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        onClick={onSelect}
+        className="flex w-full items-start gap-3 text-left"
+      >
         <span
-          className={cn(
-            "max-w-[11rem] shrink-0 rounded-full px-2.5 py-1 text-center text-xs leading-snug font-medium",
-            locked
-              ? "bg-[#fce8e6] text-[#c5221f]"
-              : canceling
-                ? "bg-[#fff3e0] text-[#b06000]"
-                : trial
-                  ? "bg-[#fff3e0] text-[#b06000]"
-                  : paid
-                    ? "bg-[#e8f0fe] text-[#1967d2]"
-                    : status.need
-                      ? "bg-[#fce8e6] text-[#c5221f]"
-                      : "bg-[#e6f4ea] text-[#137333]",
-          )}
+          className={cn("mt-0.5 shrink-0", selected ? "text-[#1a73e8]" : "text-[#80868b]")}
+          aria-hidden
         >
-          {locked
-            ? "보기만 가능"
-            : canceling
-              ? `${current?.name ?? "이용권"} 해지 예약`
-              : trial
-                ? `${current?.name} 체험 ${trialElapsedDay(calendar.billingTrialStartedAt ?? "")}일차`
-                : paid
-                  ? `${current?.name} 이용 중`
-                  : status.need
-                    ? `${need?.name} 필요`
-                    : "무료"}
+          {selected ? <CircleDot className="size-5" /> : <Circle className="size-5" />}
         </span>
-      </div>
+        <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="size-2.5 rounded-full" style={{ background: calendar.color }} />
+              <p className="truncate font-medium">{calendar.name}</p>
+            </div>
+            <p className="mt-1 text-xs text-[#5f6368]">
+              {TYPE_LABEL[calendar.type]} · 내 권한 {ROLE_LABEL[calendar.role]} · 유료 정원 {seats}명
+            </p>
+          </div>
+          <span
+            className={cn(
+              "max-w-[11rem] shrink-0 rounded-full px-2.5 py-1 text-center text-xs leading-snug font-medium",
+              locked
+                ? "bg-[#fce8e6] text-[#c5221f]"
+                : canceling
+                  ? "bg-[#fff3e0] text-[#b06000]"
+                  : trial
+                    ? "bg-[#fff3e0] text-[#b06000]"
+                    : paid
+                      ? "bg-[#e8f0fe] text-[#1967d2]"
+                      : status.need
+                        ? "bg-[#fce8e6] text-[#c5221f]"
+                        : "bg-[#e6f4ea] text-[#137333]",
+            )}
+          >
+            {locked
+              ? "보기만 가능"
+              : canceling
+                ? `${current?.name ?? "이용권"} 해지 예약`
+                : trial
+                  ? `${current?.name} 체험 ${trialElapsedDay(calendar.billingTrialStartedAt ?? "")}일차`
+                  : paid
+                    ? `${current?.name} 이용 중`
+                    : status.need
+                      ? `${need?.name} 필요`
+                      : "무료"}
+          </span>
+        </div>
+      </button>
+      {scopeHint ? <p className="mt-2 pl-8 text-xs leading-5 text-[#5f6368]">{scopeHint}</p> : null}
       {locked ? (
-        <p className="mt-2 text-xs leading-5 text-[#c5221f]">
+        <p className="mt-2 pl-8 text-xs leading-5 text-[#c5221f]">
           13명을 넘는 모임은 이용권이 없어 방장·부관리자·멤버 모두 보기만 할 수 있습니다. 이후
           일정 권한은 결제하면 다시 열립니다.
         </p>
       ) : null}
       {canceling && calendar.billingNextChargeAt ? (
-        <p className="mt-2 text-xs leading-5 text-[#b06000]">
+        <p className="mt-2 pl-8 text-xs leading-5 text-[#b06000]">
           이달 만료일 {formatKstLong(calendar.billingNextChargeAt)}까지는 그대로 쓸 수 있습니다.
           다음 결제일 이후에는 권한이 회수됩니다.
         </p>
       ) : null}
       {decide ? (
-        <p className="mt-2 text-xs leading-5 text-[#b06000]">
+        <p className="mt-2 pl-8 text-xs leading-5 text-[#b06000]">
           11일차입니다. 지금 결제하면 이용권이 이어지고, 반응이 없으면 권한이 회수됩니다.
         </p>
       ) : null}
       {officer ? (
-        <>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {BILLING_PLANS.map((plan) => (
-              <button
-                key={plan.id}
-                type="button"
-                onClick={() => onChoose(calendar, plan.id)}
-                className={cn(
-                  "rounded-xl border px-3 py-2 text-left",
-                  calendar.billingPlan === plan.id
-                    ? "border-[#1a73e8] ring-1 ring-[#1a73e8]"
-                    : "border-[#dadce0]",
-                )}
-              >
-                <span className="block text-xs leading-snug font-medium">
-                  {plan.name}
-                  <span className="mt-0.5 block font-normal text-[#5f6368]">
-                    {formatWon(plan.price)}
+        showPlans ? (
+          <>
+            <div className="mt-3 grid grid-cols-3 gap-2 pl-8">
+              {BILLING_PLANS.map((plan) => (
+                <button
+                  key={plan.id}
+                  type="button"
+                  onClick={() => onChoose(calendar, plan.id)}
+                  className={cn(
+                    "rounded-xl border px-3 py-2 text-left",
+                    calendar.billingPlan === plan.id
+                      ? "border-[#1a73e8] ring-1 ring-[#1a73e8]"
+                      : "border-[#dadce0]",
+                  )}
+                >
+                  <span className="block text-xs leading-snug font-medium">
+                    {plan.name}
+                    <span className="mt-0.5 block font-normal text-[#5f6368]">
+                      {formatWon(plan.price)}
+                    </span>
                   </span>
-                </span>
-              </button>
-            ))}
-          </div>
-          {canPaySaved || canCancel ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {canPaySaved ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onPayNow(calendar)}
-                  className="h-10 rounded-full bg-[#1a73e8] px-4 text-sm font-medium text-white disabled:opacity-60"
-                >
-                  {busy ? "결제 중..." : "지금 결제하기"}
                 </button>
-              ) : null}
-              {canCancel ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onAskCancel(calendar)}
-                  className="h-10 rounded-full border border-[#d93025] px-4 text-sm font-medium text-[#d93025] disabled:opacity-60"
-                >
-                  이용권 취소
-                </button>
-              ) : null}
+              ))}
             </div>
-          ) : null}
-        </>
+            {canPaySaved || canCancel ? (
+              <div className="mt-3 flex flex-wrap gap-2 pl-8">
+                {canPaySaved ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onPayNow(calendar)}
+                    className="h-10 rounded-full bg-[#1a73e8] px-4 text-sm font-medium text-white disabled:opacity-60"
+                  >
+                    {busy ? "결제 중..." : "지금 결제하기"}
+                  </button>
+                ) : null}
+                {canCancel ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onAskCancel(calendar)}
+                    className="h-10 rounded-full border border-[#d93025] px-4 text-sm font-medium text-[#d93025] disabled:opacity-60"
+                  >
+                    이용권 취소
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <p className="mt-3 pl-8 text-sm font-medium text-[#1a73e8]">지정할 캘린더로 선택</p>
+        )
       ) : (
-        <p className="mt-3 text-sm text-[#5f6368]">
+        <p className="mt-3 pl-8 text-sm text-[#5f6368]">
           이 캘린더에서는 {ROLE_LABEL[calendar.role]}입니다. 이용권은 방장·부관리자가 이
           캘린더에만 결제합니다. 일반 멤버는 요금이 나가지 않습니다.
         </p>
@@ -611,8 +701,8 @@ function ReviewStep({
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
         {trialFlow
-          ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 체험은 계정당 1회입니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 진행 여부를 결정하고, 결제하지 않으면 권한이 회수됩니다.`
-          : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 등록 카드로 ${formatWon(plan.price)}이 결제됩니다. 무료 체험은 계정당 1회라서 이미 쓴 계정은 바로 청구됩니다.`}
+          ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 무료 체험은 계정당 1회, 캘린더 ${TRIAL_CALENDAR_LIMIT}개입니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 고른 이 캘린더에만 적용됩니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 진행 여부를 결정하고, 결제하지 않으면 권한이 회수됩니다.`
+          : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 소모임 콕콕권, 방장 콕콕권, 회장 콕콕권은 선택한 그 캘린더에서만 쓸 수 있습니다. 등록 카드로 ${formatWon(plan.price)}이 결제됩니다. 무료 체험은 계정당 1회·캘린더 ${TRIAL_CALENDAR_LIMIT}개라서 이미 쓴 계정은 바로 청구됩니다.`}
         {plan.id === "seat4" ? " 14명부터는 방장 콕콕권이 필요합니다." : ""}
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -629,12 +719,13 @@ function ReviewStep({
       </div>
       <dl className="mt-8 divide-y divide-[#dadce0] border-y border-[#dadce0] text-sm">
         <Row label="캘린더" value={calendar.name} />
+        <Row label="적용 범위" value={`「${calendar.name}」만 · 다른 캘린더는 따로 고름`} />
         <Row label="내 권한" value={ROLE_LABEL[calendar.role]} />
         <Row label="이용권" value={plan.name} />
         <Row label="대상" value={plan.audience} />
         {trialFlow ? (
           <>
-            <Row label="체험" value={`${BILLING_TRIAL_DAYS}일 무료`} />
+            <Row label="체험" value={`${BILLING_TRIAL_DAYS}일 무료 · 캘린더 ${TRIAL_CALENDAR_LIMIT}개`} />
             <Row
               label="결정일"
               value={
@@ -710,8 +801,8 @@ function DoneStep({
         {locked
           ? "13명을 넘는 모임은 이용권이 없어 방장·부관리자·멤버 모두 보기만 할 수 있습니다. 지금 결제하면 이후 일정 권한이 다시 열립니다."
           : trial
-            ? `투표 콕콕과 회비 콕콕을 지금 바로 쓸 수 있습니다. 9일차·10일차에 사전 알림을 보내고, 11일차에 진행 여부를 결정합니다. 자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다.`
-            : `투표 콕콕과 회비 콕콕을 이 캘린더에서 바로 쓸 수 있습니다. ${formatWon(plan.price)} / 월`}
+            ? `투표 콕콕과 회비 콕콕을 「${calendar.name}」에서 지금 바로 쓸 수 있습니다. 무료 체험은 이 캘린더 ${TRIAL_CALENDAR_LIMIT}개에만 적용됩니다. 다른 캘린더는 13명까지 무료이며, 콕콕이 필요하면 그 캘린더를 따로 고릅니다. 9일차·10일차에 사전 알림을 보내고, 11일차에 진행 여부를 결정합니다. 자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다.`
+            : `투표 콕콕과 회비 콕콕을 「${calendar.name}」에서 바로 쓸 수 있습니다. ${plan.name}은 이 캘린더에만 적용됩니다. ${formatWon(plan.price)} / 월`}
         {plan.id === "seat4" && !locked ? " · 14명부터는 방장 콕콕권" : ""}
       </p>
       {calendar.billingCardLabel ? (
@@ -757,17 +848,27 @@ function DoneStep({
   );
 }
 
-function TrialEventBanner({ trialUsed }: { trialUsed: boolean }) {
+function TrialEventBanner({
+  trialUsed,
+  trialCalendarName,
+}: {
+  trialUsed: boolean;
+  trialCalendarName?: string;
+}) {
   return (
     <div className="mb-5 rounded-2xl border border-[#1a73e8] bg-[#e8f0fe] px-4 py-4">
       <p className="text-xs font-semibold tracking-wide text-[#1967d2]">이벤트</p>
       <h2 className="mt-1 text-xl font-medium">
-        {trialUsed ? "무료 체험은 이미 사용했습니다" : "10일간 무료 체험 · 계정당 1회"}
+        {trialUsed && !trialCalendarName
+          ? "무료 체험은 이미 사용했습니다"
+          : `10일간 무료 체험 · 캘린더 ${TRIAL_CALENDAR_LIMIT}개 · 계정당 1회`}
       </h2>
       <p className="mt-2 text-sm leading-6 text-[#3c4043]">
-        {trialUsed
-          ? "이 계정은 무료 체험을 이미 썼습니다. 카드를 등록하면 이번 달 이용권이 바로 결제됩니다. 같은 카드로 다른 계정을 만들어도 체험은 다시 열리지 않습니다."
-          : `카드를 미리 등록하면 ${BILLING_TRIAL_DAYS}일 동안 이용권을 무료로 씁니다. 체험은 계정당 1회이며, 같은 카드로는 두 번 받을 수 없습니다. 9일차·10일차에 사전 알림을 보내고, 11일차에는 자동 결제 대신 진행 여부를 결정합니다. 반응이 없으면 권한이 회수되고, 13명을 넘는 모임은 보기만 할 수 있습니다.`}
+        {trialCalendarName
+          ? `무료 체험은 「${trialCalendarName}」에만 적용 중입니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 고른 그 캘린더에만 적용됩니다. 다른 캘린더 콕콕은 따로 결제합니다.`
+          : trialUsed
+            ? `이 계정은 무료 체험을 이미 썼습니다. 기능을 해제할 캘린더를 고르면 그 캘린더만 바로 결제됩니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 선택한 캘린더에만 적용됩니다. 같은 카드로 다른 계정을 만들어도 체험은 다시 열리지 않습니다.`
+            : `${TRIAL_SCOPE_NOTICE} 카드를 미리 등록하면 ${BILLING_TRIAL_DAYS}일 동안 그 캘린더 이용권을 무료로 씁니다. 같은 카드로는 두 번 받을 수 없습니다. 9일차·10일차에 사전 알림을 보내고, 11일차에는 자동 결제 대신 진행 여부를 결정합니다. 반응이 없으면 권한이 회수되고, 13명을 넘는 모임은 보기만 할 수 있습니다.`}
       </p>
       <p className="mt-2 text-sm font-medium text-[#c5221f]">{REFUND_NOTICE}</p>
     </div>
