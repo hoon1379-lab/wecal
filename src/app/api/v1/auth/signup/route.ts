@@ -9,6 +9,7 @@ export async function POST(request: Request) {
     passwordConfirm?: string;
     phone?: string;
     birthDate?: string;
+    emailCode?: string;
     autoLogin?: boolean;
   };
   const result = await signUpWithEmail({
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
     passwordConfirm: body.passwordConfirm ?? "",
     phone: body.phone ?? "",
     birthDate: body.birthDate ?? "",
+    emailCode: body.emailCode ?? "",
   });
   if ("error" in result) {
     return Response.json({ error: result.error }, { status: 400 });

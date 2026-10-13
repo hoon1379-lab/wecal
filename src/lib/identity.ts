@@ -2,6 +2,13 @@ import { createHash } from "node:crypto";
 
 export const EXISTING_ACCOUNT_MESSAGE = "기존아이디가 있습니다.";
 
+export function maskEmail(email: string) {
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return "***";
+  const keep = local.slice(0, Math.min(2, local.length));
+  return `${keep}***@${domain}`;
+}
+
 export function hashBillingKey(billingKey: string) {
   return createHash("sha256").update(billingKey).digest("hex");
 }

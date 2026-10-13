@@ -1,10 +1,14 @@
+import { issueEmailOtp, verifyEmailOtp } from "./email-otp";
 import { nid } from "./events";
 import {
   EXISTING_ACCOUNT_MESSAGE,
   hashBillingKey,
   isDuplicateIdentity,
+  maskEmail,
+  normalizePersonName,
   parseBirthDate,
 } from "./identity";
+import { sendMail } from "./mail";
 import { hashPassword, isEmail, normalizeEmail, normalizePhone, verifyPassword } from "./passwords";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
@@ -81,7 +85,7 @@ export async function joinSharedCalendars(memberId: string) {
   assertNoError(insertError, "공유 캘린더 참여 실패");
 }
 
-export async function signUpWithEmail(input: {
+function parseSignupInput(input: {
   name: string;
   email: string;
   password: string;
@@ -94,37 +98,41 @@ export async function signUpWithEmail(input: {
   const phone = normalizePhone(input.phone);
   const birthDate = parseBirthDate(input.birthDate);
   if (name.length < 1 || name.length > 20) {
-    return { error: "이름은 1자에서 20자까지 입력해 주세요." };
+    return { ok: false as const, error: "이름은 1자에서 20자까지 입력해 주세요." };
   }
-  if (!isEmail(email)) return { error: "아이디는 이메일 형태로 입력해 주세요." };
-  if (input.password.length < 8) return { error: "비밀번호는 8자 이상이어야 합니다." };
+  if (!isEmail(email)) return { ok: false as const, error: "아이디는 이메일 형태로 입력해 주세요." };
+  if (input.password.length < 8) return { ok: false as const, error: "비밀번호는 8자 이상이어야 합니다." };
   if (input.password !== input.passwordConfirm) {
-    return { error: "비밀번호 확인이 같지 않습니다." };
+    return { ok: false as const, error: "비밀번호 확인이 같지 않습니다." };
   }
-  if (!phone) return { error: "휴대폰 번호를 올바르게 입력해 주세요." };
-  if (!birthDate) return { error: "생년월일을 올바르게 입력해 주세요." };
+  if (!phone) return { ok: false as const, error: "휴대폰 번호를 올바르게 입력해 주세요." };
+  if (!birthDate) return { ok: false as const, error: "생년월일을 올바르게 입력해 주세요." };
+  return { ok: true as const, name, email, phone, birthDate, password: input.password };
+}
 
+async function assertSignupAvailable(input: {
+  name: string;
+  email: string;
+  phone: string;
+  birthDate: string;
+}) {
   if (!isSupabaseConfigured()) {
-    return memory.signUpWithEmail({
-      name,
-      email,
-      phone,
-      birthDate,
-      passwordHash: hashPassword(input.password),
-    });
+    if (memory.emailAccount(input.email)) return { error: "이미 가입된 이메일입니다." };
+    if (isDuplicateIdentity({ name: input.name, birthDate: input.birthDate, phone: input.phone }, memory.emailIdentities())) {
+      return { error: EXISTING_ACCOUNT_MESSAGE };
+    }
+    return { ok: true as const };
   }
-
   const supabase = getSupabase();
   const workspaceId = await getWorkspaceId();
   const { data: existing, error: findError } = await supabase
     .from("accounts")
     .select("id")
     .eq("workspace_id", workspaceId)
-    .eq("email", email)
+    .eq("email", input.email)
     .maybeSingle();
   assertNoError(findError, "계정 조회 실패");
   if (existing) return { error: "이미 가입된 이메일입니다." };
-
   const { data: people, error: peopleError } = await supabase
     .from("members")
     .select("name,phone,birth_date")
@@ -132,7 +140,7 @@ export async function signUpWithEmail(input: {
   assertNoError(peopleError, "회원 조회 실패");
   if (
     isDuplicateIdentity(
-      { name, birthDate, phone },
+      { name: input.name, birthDate: input.birthDate, phone: input.phone },
       (people ?? []).map((row) => ({
         name: (row.name as string) ?? "",
         phone: normalizePhone((row.phone as string) ?? "") || ((row.phone as string) ?? ""),
@@ -142,7 +150,65 @@ export async function signUpWithEmail(input: {
   ) {
     return { error: EXISTING_ACCOUNT_MESSAGE };
   }
+  return { ok: true as const };
+}
 
+export async function sendSignupEmailCode(input: {
+  name: string;
+  email: string;
+  password: string;
+  passwordConfirm: string;
+  phone: string;
+  birthDate: string;
+}) {
+  const name = input.name.trim();
+  const email = normalizeEmail(input.email);
+  const phone = normalizePhone(input.phone);
+  const birthDate = parseBirthDate(input.birthDate);
+  if (name.length < 1 || name.length > 20) {
+    return { ok: false as const, error: "이름은 1자에서 20자까지 입력해 주세요." };
+  }
+  if (!isEmail(email)) return { ok: false as const, error: "아이디는 이메일 형태로 입력해 주세요." };
+  if (!phone) return { ok: false as const, error: "휴대폰 번호를 올바르게 입력해 주세요." };
+  if (!birthDate) return { ok: false as const, error: "생년월일을 올바르게 입력해 주세요." };
+  if (input.password || input.passwordConfirm) {
+    const parsed = parseSignupInput(input);
+    if (!parsed.ok) return { ok: false as const, error: parsed.error };
+  }
+  const available = await assertSignupAvailable({ name, email, phone, birthDate });
+  if (!available.ok) return { ok: false as const, error: available.error };
+  return issueEmailOtp(email, "signup");
+}
+
+export async function signUpWithEmail(input: {
+  name: string;
+  email: string;
+  password: string;
+  passwordConfirm: string;
+  phone: string;
+  birthDate: string;
+  emailCode: string;
+}) {
+  const parsed = parseSignupInput(input);
+  if (!parsed.ok) return { error: parsed.error };
+  const available = await assertSignupAvailable(parsed);
+  if (!available.ok) return { error: available.error };
+  const verified = await verifyEmailOtp(parsed.email, "signup", input.emailCode);
+  if (!verified.ok) return { error: verified.error };
+  const { name, email, phone, birthDate, password } = parsed;
+
+  if (!isSupabaseConfigured()) {
+    return memory.signUpWithEmail({
+      name,
+      email,
+      phone,
+      birthDate,
+      passwordHash: hashPassword(password),
+    });
+  }
+
+  const supabase = getSupabase();
+  const workspaceId = await getWorkspaceId();
   const memberId = nid("user");
   const { error: memberError } = await supabase.from("members").insert({
     id: memberId,
@@ -161,12 +227,130 @@ export async function signUpWithEmail(input: {
     provider: "email",
     display_name: name,
     email,
-    password_hash: hashPassword(input.password),
+    password_hash: hashPassword(password),
     session_token: token,
+    email_verified_at: new Date().toISOString(),
   });
   assertNoError(error, "계정 저장 실패");
   await joinSharedCalendars(memberId);
   return { token, memberId, name, provider: "email" as const };
+}
+
+export async function findIdByProfile(input: { name: string; birthDate: string; phone: string }) {
+  const name = input.name.trim();
+  const phone = normalizePhone(input.phone);
+  const birthDate = parseBirthDate(input.birthDate);
+  if (name.length < 1 || name.length > 20) {
+    return { error: "이름을 입력해 주세요." };
+  }
+  if (!birthDate) return { error: "생년월일을 올바르게 입력해 주세요." };
+  if (!phone) return { error: "휴대폰 번호를 올바르게 입력해 주세요." };
+
+  if (!isSupabaseConfigured()) {
+    const found = memory.findEmailByProfile({ name, birthDate, phone });
+    if (!found) return { error: "일치하는 계정을 찾지 못했습니다." };
+    const mailed = await sendMail({
+      to: found.email,
+      subject: "[WeCal] 아이디 안내",
+      text: `${found.name}님의 WeCal 아이디는 ${found.email} 입니다. 이 메일은 아이디 찾기 요청으로 보내졌습니다.`,
+    });
+    if (mailed.error) return { error: mailed.error };
+    return {
+      ok: true as const,
+      maskedEmail: found.maskedEmail,
+      mailed: mailed.sent,
+      previewEmail: mailed.sent ? undefined : found.email,
+    };
+  }
+
+  const supabase = getSupabase();
+  const workspaceId = await getWorkspaceId();
+  const { data: accounts, error } = await supabase
+    .from("accounts")
+    .select("email,display_name,member_id")
+    .eq("workspace_id", workspaceId)
+    .eq("provider", "email");
+  assertNoError(error, "아이디 조회 실패");
+  const memberIds = (accounts ?? []).map((row) => row.member_id as string).filter(Boolean);
+  const { data: people, error: peopleError } = memberIds.length
+    ? await supabase.from("members").select("id,name,phone,birth_date").in("id", memberIds)
+    : { data: [], error: null };
+  assertNoError(peopleError, "회원 조회 실패");
+  const byId = new Map((people ?? []).map((row) => [row.id as string, row]));
+  const match = (accounts ?? []).find((row) => {
+    const member = byId.get(row.member_id as string);
+    if (!member || !row.email) return false;
+    const memberPhone = normalizePhone((member.phone as string) ?? "") || ((member.phone as string) ?? "");
+    const memberBirth = member.birth_date ? String(member.birth_date).slice(0, 10) : "";
+    return (
+      normalizePersonName((member.name as string) ?? "") === normalizePersonName(name) &&
+      memberBirth === birthDate &&
+      memberPhone === phone
+    );
+  });
+  if (!match?.email) return { error: "일치하는 계정을 찾지 못했습니다." };
+  const emailed = String(match.email);
+  const mailed = await sendMail({
+    to: emailed,
+    subject: "[WeCal] 아이디 안내",
+    text: `${match.display_name ?? name}님의 WeCal 아이디는 ${emailed} 입니다. 이 메일은 아이디 찾기 요청으로 보내졌습니다.`,
+  });
+  if (mailed.error) return { error: mailed.error };
+  return {
+    ok: true as const,
+    maskedEmail: maskEmail(emailed),
+    mailed: mailed.sent,
+    previewEmail: mailed.sent ? undefined : emailed,
+  };
+}
+
+export async function sendResetPasswordCode(rawEmail: string) {
+  const email = normalizeEmail(rawEmail);
+  if (!isEmail(email)) return { ok: false as const, error: "아이디는 이메일 형태로 입력해 주세요." };
+  const exists = isSupabaseConfigured()
+    ? await (async () => {
+        const workspaceId = await getWorkspaceId();
+        const { data, error } = await getSupabase()
+          .from("accounts")
+          .select("id")
+          .eq("workspace_id", workspaceId)
+          .eq("email", email)
+          .maybeSingle();
+        assertNoError(error, "계정 조회 실패");
+        return Boolean(data);
+      })()
+    : Boolean(memory.emailAccount(email));
+  if (!exists) return { ok: false as const, error: "가입된 이메일이 아닙니다." };
+  return issueEmailOtp(email, "reset_password");
+}
+
+export async function resetPasswordWithEmail(input: {
+  email: string;
+  code: string;
+  password: string;
+  passwordConfirm: string;
+}) {
+  const email = normalizeEmail(input.email);
+  if (!isEmail(email)) return { error: "아이디는 이메일 형태로 입력해 주세요." };
+  if (input.password.length < 8) return { error: "비밀번호는 8자 이상이어야 합니다." };
+  if (input.password !== input.passwordConfirm) {
+    return { error: "비밀번호 확인이 같지 않습니다." };
+  }
+  const verified = await verifyEmailOtp(email, "reset_password", input.code);
+  if (!verified.ok) return { error: verified.error };
+  const passwordHash = hashPassword(input.password);
+  if (!isSupabaseConfigured()) return memory.resetEmailPassword(email, passwordHash);
+  const workspaceId = await getWorkspaceId();
+  const { data, error } = await getSupabase()
+    .from("accounts")
+    .update({ password_hash: passwordHash })
+    .eq("workspace_id", workspaceId)
+    .eq("email", email)
+    .select("id")
+    .maybeSingle();
+  assertNoError(error, "비밀번호 저장 실패");
+  if (!data) return { error: "가입된 이메일이 아닙니다." };
+  return { ok: true as const };
 }
 
 export async function loginWithEmail(rawEmail: string, password: string) {
