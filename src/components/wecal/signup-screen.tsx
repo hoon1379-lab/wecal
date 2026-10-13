@@ -29,7 +29,8 @@ export function SignupScreen({ returnTo }: { returnTo?: string }) {
     writeLocalFlag(AUTO_LOGIN_PREF, autoLogin);
     toast.success(`${nameValue}님, ${kind}했습니다.`);
     if (returnTo?.startsWith("/") && !returnTo.startsWith("//")) router.push(returnTo);
-    else router.refresh();
+    else router.push("/app");
+    router.refresh();
   }
 
   async function submitSignup() {

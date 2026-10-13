@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Noto_Sans_KR } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
+import { SITE } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -22,12 +23,17 @@ const notoSansKr = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "WeCal — 모임·그룹 특화 공유 캘린더",
-  description:
-    "계모임·동호회·소모임·업무·개인·커플 일정을 한국 표준 캘린더와 다중 날짜·다중 캘린더 등록으로 운영합니다.",
+  title: `${SITE.name} — ${SITE.tagline}`,
+  description: SITE.description,
   icons: {
     icon: "/wecal-icon.png",
     apple: "/apple-icon.png",
+  },
+  openGraph: {
+    title: `${SITE.name} — ${SITE.tagline}`,
+    description: SITE.description,
+    locale: "ko_KR",
+    type: "website",
   },
 };
 

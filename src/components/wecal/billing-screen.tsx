@@ -118,7 +118,7 @@ export function BillingScreen({
     <main className="flex min-h-screen flex-col bg-white text-[#202124]">
       <header className="mx-auto flex w-full max-w-4xl items-center px-5 pt-4">
         <WeCalMark
-          href="/"
+          href="/app"
           subtitle="모임·그룹 특화 공유 캘린더"
           className="text-sm font-medium"
           iconClassName="size-4"
@@ -146,7 +146,7 @@ export function BillingScreen({
         <div className="border-t border-[#dadce0] px-5 py-4">
               <div className="mx-auto flex max-w-4xl justify-end">
             <Link
-              href="/"
+              href="/app"
               className="inline-flex h-12 items-center rounded-full bg-[#1a73e8] px-6 text-sm font-medium text-white"
             >
               캘린더로 돌아가기

@@ -164,7 +164,7 @@ export function WecalApp({
     setSelectedEventId(null);
     setModal(false);
     setInviteOpen(false);
-    if (pathname === "/") event.preventDefault();
+    if (pathname === "/app" || pathname === "/app/") event.preventDefault();
   }
 
   function openInvite(calendarId?: string) {
@@ -356,7 +356,7 @@ export function WecalApp({
     openInvite();
     params.delete("invite");
     const next = params.toString();
-    router.replace(next ? `/?${next}` : "/");
+    router.replace(next ? `/app?${next}` : "/app");
   }, [router]);
 
   useEffect(() => {
@@ -447,7 +447,7 @@ export function WecalApp({
           <div className="flex items-center justify-between">
             <div>
               <WeCalMark
-                href="/"
+                href="/app"
                 onClick={goHome}
                 subtitle="모임·그룹 특화 공유 캘린더"
                 className="text-base font-bold"
@@ -575,7 +575,7 @@ export function WecalApp({
       <div className="hidden min-h-screen lg:grid lg:grid-cols-[240px_1fr_288px]">
         <aside className="border-r bg-white p-4">
           <WeCalMark
-            href="/"
+            href="/app"
             onClick={goHome}
             subtitle="모임·그룹 특화 공유 캘린더"
             className="text-lg font-black tracking-tight"

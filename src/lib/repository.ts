@@ -550,7 +550,7 @@ export async function rsvpApp(
         [result.promoted.userId],
         "대기 승격",
         `🎉 자리가 나서 [${event?.title ?? "일정"}] 참석이 확정되었습니다.`,
-        `/?calendar=${event?.calendarId ?? ""}`,
+        `/app?calendar=${event?.calendarId ?? ""}`,
       );
     }
     return { ...result, state: memory.getState() };
@@ -610,7 +610,7 @@ export async function rsvpApp(
       [result.promoted.userId],
       "대기 승격",
       `🎉 자리가 나서 [${event?.title ?? "일정"}] 참석이 확정되었습니다.`,
-      `/?calendar=${event?.calendarId ?? ""}`,
+      `/app?calendar=${event?.calendarId ?? ""}`,
     );
   }
   return { ...result, state: result.state };
@@ -620,7 +620,7 @@ export async function pokeApp(calendarId: string, userId: string) {
   if (!isSupabaseConfigured()) {
     const result = memory.poke(calendarId, userId);
     if (!("error" in result) && result.message) {
-      await deliverPokePush([userId], "회비 미납 콕콕", result.message, `/?calendar=${calendarId}`);
+      await deliverPokePush([userId], "회비 미납 콕콕", result.message, `/app?calendar=${calendarId}`);
     }
     return { ...result, state: memory.getState() };
   }
@@ -653,7 +653,7 @@ export async function pokeApp(calendarId: string, userId: string) {
     message,
   });
   assertNoError(error, "콕 찌르기 저장 실패");
-  await deliverPokePush([userId], "회비 미납 콕콕", message, `/?calendar=${calendarId}`);
+  await deliverPokePush([userId], "회비 미납 콕콕", message, `/app?calendar=${calendarId}`);
   return { message, state: await getAppState() };
 }
 
@@ -666,7 +666,7 @@ export async function pokePollApp(eventId: string) {
         result.recipientIds,
         "투표 콕콕 찌르기",
         `⏰ [${event?.title ?? "일정"} 투표] 아직 투표하지 않으셨어요. 참석 여부를 체크해 주세요!`,
-        `/?calendar=${event?.calendarId ?? ""}`,
+        `/app?calendar=${event?.calendarId ?? ""}`,
       );
     }
     return { ...result, state: memory.getState() };
@@ -718,7 +718,7 @@ export async function pokePollApp(eventId: string) {
     recipients,
     "투표 콕콕 찌르기",
     `⏰ [${event.title} 투표] 아직 투표하지 않으셨어요. 참석 여부를 체크해 주세요!`,
-    `/?calendar=${calendar.id}`,
+    `/app?calendar=${calendar.id}`,
   );
   return {
     pokedCount: recipients.length,
@@ -954,7 +954,7 @@ export async function pokeUnpaidApp(calendarId: string) {
         result.recipientIds,
         "회비 미납 콕콕",
         "💌 이번 달 회비 입금을 기다리고 있어요.",
-        `/?calendar=${calendarId}`,
+        `/app?calendar=${calendarId}`,
       );
     }
     return { ...result, state: memory.getState() };
@@ -997,7 +997,7 @@ export async function pokeUnpaidApp(calendarId: string) {
     unpaid.map((record) => record.userId),
     "회비 미납 콕콕",
     "💌 이번 달 회비 입금을 기다리고 있어요.",
-    `/?calendar=${calendarId}`,
+    `/app?calendar=${calendarId}`,
   );
   return { pokedCount: unpaid.length, names, state: await getAppState() };
 }
@@ -1126,7 +1126,7 @@ export async function pokeSplitApp(input: {
         result.recipientIds,
         "엔빵 콕콕",
         result.message,
-        `/?calendar=${event?.calendarId ?? ""}`,
+        `/app?calendar=${event?.calendarId ?? ""}`,
       );
     }
     return { ...result, state: memory.getState() };
@@ -1189,7 +1189,7 @@ export async function pokeSplitApp(input: {
     })),
   );
   assertNoError(error, "엔빵 콕콕 저장 실패");
-  await deliverPokePush(uniqueIds, "엔빵 콕콕", message, `/?calendar=${calendar.id}`);
+  await deliverPokePush(uniqueIds, "엔빵 콕콕", message, `/app?calendar=${calendar.id}`);
   return {
     pokedCount: uniqueIds.length,
     names,

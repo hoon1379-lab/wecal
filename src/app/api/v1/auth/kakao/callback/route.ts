@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");
   const stored = (await cookies()).get("wecal_kakao_oauth")?.value ?? "";
-  const [expected, returnTo = "/"] = stored.split("::");
+  const [expected, returnTo = "/app"] = stored.split("::");
   (await cookies()).delete("wecal_kakao_oauth");
   const fail = new URL("/auth/kakao", request.nextUrl.origin);
   fail.searchParams.set("error", "카카오 인증에 실패했습니다.");
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
       return Response.redirect(fail);
     }
     await writeSessionToken(linked.token);
-    const next = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+    const next = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/app";
     return Response.redirect(new URL(next, request.nextUrl.origin));
   } catch (error) {
     fail.searchParams.set(

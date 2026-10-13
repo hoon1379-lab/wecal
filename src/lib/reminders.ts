@@ -23,7 +23,7 @@ export async function dispatchDueReminders(now = new Date()) {
         item.memberIds,
         item.title,
         `${reminderLabel(item.offsetMinutes)} · ${item.title}`,
-        `/?calendar=${item.calendarId}`,
+        `/app?calendar=${item.calendarId}`,
       );
     }
     return { sent: due.length };
@@ -70,7 +70,7 @@ export async function dispatchDueReminders(now = new Date()) {
       membersByCalendar.get(event.calendar_id as string) ?? [],
       title,
       `${reminderLabel(Number(row.offset_minutes))} · ${title}`,
-      `/?calendar=${event.calendar_id}`,
+      `/app?calendar=${event.calendar_id}`,
     );
     const { error: updateError } = await supabase
       .from("event_reminders")

@@ -11,7 +11,7 @@ export default async function TossBillingFailPage({
     <main className="flex min-h-screen flex-col bg-white text-[#202124]">
       <header className="mx-auto flex w-full max-w-4xl items-center px-5 pt-4">
         <WeCalMark
-          href="/"
+          href="/app"
           subtitle="모임·그룹 특화 공유 캘린더"
           className="text-sm font-medium"
           iconClassName="size-4"

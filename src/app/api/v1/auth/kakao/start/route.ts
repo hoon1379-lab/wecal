@@ -4,7 +4,7 @@ import { kakaoAuthorizeUrl, isKakaoJsConfigured, isKakaoRestConfigured } from "@
 
 function safeReturnTo(value: string | null) {
   if (value?.startsWith("/") && !value.startsWith("//")) return value;
-  return "/";
+  return "/app";
 }
 
 export async function GET(request: NextRequest) {

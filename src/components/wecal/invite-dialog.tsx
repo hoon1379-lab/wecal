@@ -160,7 +160,7 @@ export function InviteLinkBox({ calendar, kakao }: { calendar: Calendar; kakao?:
     }
     if (channel === "kakao") {
       if (!kakao?.authenticated) {
-        window.location.href = `/api/v1/auth/kakao/start?returnTo=${encodeURIComponent("/?invite=1")}`;
+        window.location.href = `/api/v1/auth/kakao/start?returnTo=${encodeURIComponent("/app?invite=1")}`;
         return;
       }
       const result = await shareInviteToKakao({

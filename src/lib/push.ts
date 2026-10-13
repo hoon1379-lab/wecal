@@ -97,7 +97,7 @@ export async function sendPushToMembers(memberIds: string[], payload: PushPayloa
             title: payload.title,
             body: payload.body,
             icon: "/wecal-icon.png",
-            url: payload.url ?? "/",
+            url: payload.url ?? "/app",
           }),
         );
         sent += 1;

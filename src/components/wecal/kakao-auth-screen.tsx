@@ -9,7 +9,7 @@ import { WeCalMark } from "@/components/wecal/wecal-mark";
 import { loginWithKakaoSdk } from "@/lib/kakao-share";
 
 export function KakaoAuthScreen({
-  returnTo = "/",
+  returnTo = "/app",
   error,
   jsConfigured,
   restConfigured,
@@ -22,7 +22,7 @@ export function KakaoAuthScreen({
   const router = useRouter();
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
-  const next = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+  const next = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/app";
 
   async function authorize() {
     setSaving(true);

@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   await sendPushToMembers([state.currentUserId], {
     title: "WeCal 앱 푸시가 켜졌어요",
     body: "투표·회비 콕콕이 이 기기로 옵니다.",
-    url: "/",
+    url: "/app",
   });
   return Response.json({ ok: true, subscribed: true });
 }

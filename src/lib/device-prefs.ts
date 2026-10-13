@@ -23,7 +23,7 @@ export function startupKind(): "windows" | "mac" | "linux" {
 
 export function downloadStartupShortcut(origin = window.location.origin) {
   const kind = startupKind();
-  const url = `${origin.replace(/\/$/, "")}/`;
+  const url = `${origin.replace(/\/$/, "")}/app`;
   if (kind === "windows") {
     downloadFile(
       "WeCal-시작.url",

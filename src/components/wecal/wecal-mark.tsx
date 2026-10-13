@@ -54,7 +54,7 @@ export function WeCalMark({
       <Link
         href={href}
         onClick={onClick}
-        aria-label="전체 캘린더로"
+        aria-label={href === "/" ? "WeCal 홈" : "전체 캘린더로"}
         className={cn("inline-flex flex-col items-start", className)}
       >
         {mark}
