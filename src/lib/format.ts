@@ -16,12 +16,6 @@ export function chipStartLabel(event: CalendarEvent) {
   return timeLabel(event.startTime);
 }
 
-export function dayDdayClass(label: string) {
-  if (label === "D-Day") return "text-[#FF4D4F]";
-  if (label.startsWith("D-")) return "text-[#1677FF]";
-  return "text-zinc-600";
-}
-
 export function ctaLabel(dateCount: number, calendarCount: number) {
   if (calendarCount === 0 || dateCount === 0) return "등록하기";
   const total = calendarCount * dateCount;

@@ -320,6 +320,22 @@ export function upcomingHorizon(fromDateKey: string) {
   return { start, end: addDays(start, 6) };
 }
 
+/** 오늘부터의 다가오는 일정을 시각·제목 기준으로 묶어 디데이 목록에 씁니다. */
+export function upcomingFromToday(events: CalendarEvent[], today: string, limit = 6) {
+  const seen = new Set<string>();
+  const list: CalendarEvent[] = [];
+  for (const event of [...events].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
+    const day = eventDateKey(event.startTime);
+    if (day < today) continue;
+    const stamp = `${day}|${event.title.trim()}|${event.startTime.slice(0, 16)}`;
+    if (seen.has(stamp)) continue;
+    seen.add(stamp);
+    list.push(event);
+    if (list.length >= limit) break;
+  }
+  return list;
+}
+
 export function nextUpcomingPoll(
   events: CalendarEvent[],
   responses: PollResponse[],

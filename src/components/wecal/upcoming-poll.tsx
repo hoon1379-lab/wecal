@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { confirmedSeats, nextUpcomingPoll } from "@/lib/events";
+import { confirmedSeats, nextUpcomingPoll, upcomingFromToday } from "@/lib/events";
 import { ddayLabel, ddayTone, eventTimeLabel } from "@/lib/format";
 import { eventDateKey, formatKoreanDate } from "@/lib/korean-calendar";
 import { eventAuthorName, type AppState, type CalendarEvent } from "@/lib/types";
@@ -22,63 +22,115 @@ export function UpcomingPollBanner({
   onOpen: (event: CalendarEvent) => void;
 }) {
   const event = nextUpcomingPoll(events, state.responses, state.currentUserId, today);
-  if (!event) {
-    return (
-      <div className="rounded-xl border bg-white px-3 py-2.5">
-        <p className="text-[11px] font-semibold tracking-wide text-[#1677FF]">다가오는 일정</p>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          다음 주에 아직 투표하지 않은 일정이 없습니다. 이미 남긴 참석은 그 일정을 눌러 바꿀 수 있습니다.
-        </p>
-      </div>
-    );
-  }
-
-  const current = event;
-  const calendar = state.calendars.find((item) => item.id === current.calendarId);
-  const confirmed = confirmedSeats(current, state.responses);
-  const declined = state.responses.filter(
-    (item) => item.eventId === current.id && item.status === "DECLINED",
-  ).length;
-  const wait = state.responses.filter(
-    (item) => item.eventId === current.id && item.status === "WAITLIST",
-  ).length;
-  const date = formatKoreanDate(eventDateKey(current.startTime));
-  const author = eventAuthorName(state.members, current.createdBy);
+  const ddayItems = upcomingFromToday(events, today);
 
   return (
-    <div className="rounded-xl border bg-white px-3 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold tracking-wide text-[#1677FF]">다가오는 일정</p>
-            <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${ddayTone(ddayLabel(eventDateKey(current.startTime), today), true)}`}
-            >
-              {ddayLabel(eventDateKey(current.startTime), today)}
-            </span>
-          </div>
-          <button type="button" className="mt-1 text-left" onClick={() => onOpen(current)}>
-            <p className="font-semibold" data-upcoming-title="">
-              {current.title}
+    <div className="rounded-xl border bg-white px-3 py-2.5">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold tracking-wide text-[#1677FF]">다가오는 일정</p>
+          {event ? (
+            <FeaturedPoll event={event} state={state} onState={onState} onOpen={onOpen} />
+          ) : (
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              다음 주에 아직 투표하지 않은 일정이 없습니다. 이미 남긴 참석은 그 일정을 눌러 바꿀 수
+              있습니다.
             </p>
-            <p className="text-xs text-muted-foreground">
-              {calendar?.name} · {date} · {eventTimeLabel(current)}
-            </p>
-            {author ? (
-              <p className="text-[11px] text-muted-foreground">작성 {author}</p>
-            ) : null}
-          </button>
-          <p className="mt-1 text-sm">
-            참석 {current.capacityLimit ? `${confirmed}/${current.capacityLimit}` : confirmed} · 불참{" "}
-            {declined} · 대기 {wait} · 아직 응답 없음
-          </p>
+          )}
         </div>
-        <BannerVote
-          eventId={current.id}
-          onState={onState}
-        />
+        <TodayDdayList items={ddayItems} today={today} onOpen={onOpen} />
       </div>
     </div>
+  );
+}
+
+function FeaturedPoll({
+  event,
+  state,
+  onState,
+  onOpen,
+}: {
+  event: CalendarEvent;
+  state: AppState;
+  onState: (state: AppState) => void;
+  onOpen: (event: CalendarEvent) => void;
+}) {
+  const calendar = state.calendars.find((item) => item.id === event.calendarId);
+  const confirmed = confirmedSeats(event, state.responses);
+  const declined = state.responses.filter(
+    (item) => item.eventId === event.id && item.status === "DECLINED",
+  ).length;
+  const wait = state.responses.filter(
+    (item) => item.eventId === event.id && item.status === "WAITLIST",
+  ).length;
+  const date = formatKoreanDate(eventDateKey(event.startTime));
+  const author = eventAuthorName(state.members, event.createdBy);
+
+  return (
+    <>
+      <button type="button" className="mt-1 w-full text-left" onClick={() => onOpen(event)}>
+        <p className="font-semibold" data-upcoming-title="">
+          {event.title}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {calendar?.name} · {date} · {eventTimeLabel(event)}
+        </p>
+        {author ? <p className="text-[11px] text-muted-foreground">작성 {author}</p> : null}
+      </button>
+      <p className="mt-1 text-sm">
+        참석 {event.capacityLimit ? `${confirmed}/${event.capacityLimit}` : confirmed} · 불참{" "}
+        {declined} · 대기 {wait} · 아직 응답 없음
+      </p>
+      <div className="mt-2">
+        <BannerVote eventId={event.id} onState={onState} />
+      </div>
+    </>
+  );
+}
+
+function TodayDdayList({
+  items,
+  today,
+  onOpen,
+}: {
+  items: CalendarEvent[];
+  today: string;
+  onOpen: (event: CalendarEvent) => void;
+}) {
+  return (
+    <aside className="w-[7.25rem] shrink-0 border-l border-[#e8eaed] pl-2.5">
+      <p className="text-[10px] font-semibold tracking-wide text-muted-foreground">오늘 기준</p>
+      {items.length === 0 ? (
+        <p className="mt-1 text-[10px] leading-4 text-muted-foreground">오늘 이후 일정이 없습니다.</p>
+      ) : (
+        <ul className="mt-1 space-y-1">
+          {items.map((item) => {
+            const label = ddayLabel(eventDateKey(item.startTime), today);
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(item)}
+                  className="flex w-full min-w-0 items-baseline gap-1 text-left"
+                >
+                  <span
+                    className={cn(
+                      "shrink-0 rounded px-1 py-px text-[9px] font-bold leading-3",
+                      ddayTone(label, true),
+                    )}
+                  >
+                    {label}
+                  </span>
+                  <span className="min-w-0 truncate text-[10px] leading-3 text-[#202124]">
+                    {item.title}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </aside>
   );
 }
 
