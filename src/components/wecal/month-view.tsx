@@ -92,9 +92,9 @@ export function MonthView({
                 }
               }}
               className={cn(
-                "flex min-h-[108px] cursor-pointer flex-col items-stretch justify-start border-t border-r p-1 text-left align-top last:border-r-0 hover:bg-blue-50/40",
+                "flex min-h-[96px] cursor-pointer flex-col items-stretch justify-start border-t border-r p-1 text-left align-top last:border-r-0 hover:bg-blue-50/40",
                 !cell.inMonth && "bg-zinc-50/70",
-                inThisWeek && "bg-[#E8F1FF] min-h-[132px]",
+                inThisWeek && "bg-[#E8F1FF] min-h-[112px]",
                 isToday && "bg-[#D6E8FF]",
               )}
             >

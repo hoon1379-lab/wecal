@@ -96,7 +96,7 @@ export function WeekView({
                 {lunar.label}
               </p>
             ) : null}
-            <div className="mt-2 space-y-1">
+            <div className="mt-2 space-y-px">
               {groups.map((group) => (
                 <EventChip
                   key={group.map((event) => event.id).join("-")}

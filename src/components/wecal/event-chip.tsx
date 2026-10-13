@@ -37,7 +37,6 @@ export function EventChip({
   const author = eventAuthorName(state.members, primary.createdBy);
   const time = chipStartLabel(primary);
   const title = `${conflict ? "⚠️ " : ""}${displayTitle(primary, state.currentUserId, calendars[0].type)}${seats ? ` ${seats}` : ""}`;
-  const tight = compact && !emphasize;
 
   return (
     <button
@@ -47,19 +46,18 @@ export function EventChip({
         onSelect(primary);
       }}
       className={cn(
-        "w-full rounded-md text-left text-white",
-        tight ? "px-1 py-0.5 text-[9px] leading-3" : "px-1.5 py-1 text-[11px] leading-4",
-        emphasize && "text-[10px] leading-4 font-semibold",
+        "w-full rounded text-left text-white",
+        compact ? "px-1 py-px text-[8px] leading-[10px]" : "px-1 py-0.5 text-[9px] leading-[12px]",
+        emphasize && "font-medium",
       )}
       style={{ background }}
       title={`${calendars.map((calendar) => calendar.name).join(" · ")} · ${time}${author ? ` · ${author}` : ""} · ${title}`}
     >
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
-        <span className="shrink-0 font-semibold">{time}</span>
-        {author ? <span className="min-w-0 truncate font-medium">{author}</span> : null}
-        {!author ? <span className="min-w-0 break-words font-medium">{title}</span> : null}
+      <span className="flex min-w-0 items-center gap-0.5 overflow-hidden whitespace-nowrap">
+        <span className="shrink-0">{time}</span>
+        {author ? <span className="min-w-0 truncate">{author}</span> : null}
       </span>
-      {author ? <span className="block min-w-0 break-words font-medium">{title}</span> : null}
+      <span className="block truncate">{title}</span>
     </button>
   );
 }
