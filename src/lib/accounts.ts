@@ -48,41 +48,48 @@ export async function findAccountByToken(token: string) {
   };
 }
 
-export async function joinSharedCalendars(memberId: string) {
-  if (!isSupabaseConfigured()) return;
+async function ensurePersonalCalendar(memberId: string) {
+  if (!isSupabaseConfigured()) {
+    memory.ensurePersonalCalendar(memberId);
+    return;
+  }
   const supabase = getSupabase();
-  const workspaceId = await getWorkspaceId();
-  const { data: calendars, error } = await supabase
-    .from("calendars")
-    .select("id,type,is_ical,can_write")
-    .eq("workspace_id", workspaceId);
-  assertNoError(error, "공유 캘린더 조회 실패");
-  const shared = (calendars ?? []).filter(
-    (calendar) => calendar.type !== "PERSONAL" && calendar.type !== "COUPLE" && !calendar.is_ical,
-  );
-  if (shared.length === 0) return;
-  const { data: existing, error: existingError } = await supabase
+  const { data: links, error } = await supabase
     .from("calendar_members")
     .select("calendar_id")
     .eq("member_id", memberId);
-  assertNoError(existingError, "캘린더 멤버 조회 실패");
-  const have = new Set((existing ?? []).map((row) => row.calendar_id));
-  const { data: departed, error: departedError } = await supabase
-    .from("calendar_departures")
-    .select("calendar_id")
-    .eq("member_id", memberId);
-  assertNoError(departedError, "나간 캘린더 조회 실패");
-  const left = new Set((departed ?? []).map((row) => row.calendar_id));
-  const rows = shared
-    .filter((calendar) => !have.has(calendar.id) && !left.has(calendar.id))
-    .map((calendar) => ({
-      calendar_id: calendar.id,
-      member_id: memberId,
-      role: calendar.can_write === false ? "VIEWER" : "MEMBER",
-    }));
-  if (rows.length === 0) return;
-  const { error: insertError } = await supabase.from("calendar_members").insert(rows);
-  assertNoError(insertError, "공유 캘린더 참여 실패");
+  assertNoError(error, "캘린더 멤버 조회 실패");
+  const ids = (links ?? []).map((row) => row.calendar_id as string);
+  if (ids.length > 0) {
+    const { data: calendars, error: calendarError } = await supabase
+      .from("calendars")
+      .select("id,type")
+      .in("id", ids);
+    assertNoError(calendarError, "캘린더 조회 실패");
+    if ((calendars ?? []).some((row) => row.type === "PERSONAL")) return;
+  }
+  const workspaceId = await getWorkspaceId();
+  const calendarId = nid("cal");
+  const inserted = await supabase.from("calendars").insert({
+    id: calendarId,
+    workspace_id: workspaceId,
+    name: "내 일정",
+    type: "PERSONAL",
+    color: "#0891b2",
+    role: "OWNER",
+    can_write: true,
+    is_ical: false,
+  });
+  assertNoError(inserted.error, "개인 캘린더 저장 실패");
+  const memberInsert = await supabase.from("calendar_members").insert({
+    calendar_id: calendarId,
+    member_id: memberId,
+    role: "OWNER",
+  });
+  if (memberInsert.error) {
+    await supabase.from("calendars").delete().eq("id", calendarId);
+    throw new Error(`개인 캘린더 멤버 저장 실패: ${memberInsert.error.message}`);
+  }
 }
 
 function parseSignupInput(input: {
@@ -188,7 +195,6 @@ export async function signUpWithEmail(input: {
   phone: string;
   birthDate: string;
   emailCode: string;
-  skipSharedJoin?: boolean;
 }) {
   const parsed = parseSignupInput(input);
   if (!parsed.ok) return { error: parsed.error };
@@ -205,7 +211,6 @@ export async function signUpWithEmail(input: {
       phone,
       birthDate,
       passwordHash: hashPassword(password),
-      skipSharedJoin: input.skipSharedJoin,
     });
   }
 
@@ -234,7 +239,7 @@ export async function signUpWithEmail(input: {
     email_verified_at: new Date().toISOString(),
   });
   assertNoError(error, "계정 저장 실패");
-  if (!input.skipSharedJoin) await joinSharedCalendars(memberId);
+  await ensurePersonalCalendar(memberId);
   return { token, memberId, name, provider: "email" as const };
 }
 
@@ -355,11 +360,7 @@ export async function resetPasswordWithEmail(input: {
   return { ok: true as const };
 }
 
-export async function loginWithEmail(
-  rawEmail: string,
-  password: string,
-  options?: { skipSharedJoin?: boolean },
-) {
+export async function loginWithEmail(rawEmail: string, password: string) {
   const email = normalizeEmail(rawEmail);
   if (!isEmail(email) || !password) {
     return { error: "이메일과 비밀번호를 입력해 주세요." };
@@ -370,7 +371,6 @@ export async function loginWithEmail(
       email,
       Boolean(stored && verifyPassword(password, stored.passwordHash)),
       stored,
-      { skipSharedJoin: options?.skipSharedJoin },
     );
   }
   const supabase = getSupabase();
@@ -385,7 +385,7 @@ export async function loginWithEmail(
   if (!data?.password_hash || !verifyPassword(password, data.password_hash as string)) {
     return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
   }
-  if (!options?.skipSharedJoin) await joinSharedCalendars(data.member_id as string);
+  await ensurePersonalCalendar(data.member_id as string);
   return {
     token: data.session_token as string,
     memberId: data.member_id as string,
@@ -417,7 +417,7 @@ export async function signUpAccount(provider: string, rawName: string) {
     .maybeSingle();
   assertNoError(findError, "계정 조회 실패");
   if (existing) {
-    await joinSharedCalendars(existing.member_id as string);
+    await ensurePersonalCalendar(existing.member_id as string);
     return {
       token: existing.session_token as string,
       memberId: existing.member_id as string,
@@ -443,7 +443,7 @@ export async function signUpAccount(provider: string, rawName: string) {
       .maybeSingle();
     assertNoError(linked.error, "계정 조회 실패");
     if (linked.data) {
-      await joinSharedCalendars(memberId);
+      await ensurePersonalCalendar(memberId);
       return {
         token: linked.data.session_token as string,
         memberId,
@@ -472,7 +472,7 @@ export async function signUpAccount(provider: string, rawName: string) {
     session_token: token,
   });
   assertNoError(error, "계정 저장 실패");
-  await joinSharedCalendars(memberId);
+  await ensurePersonalCalendar(memberId);
   return { token, memberId, name, provider: provider as AuthProvider };
 }
 
@@ -508,7 +508,7 @@ export async function linkKakaoAccount(input: {
       })
       .eq("kakao_id", input.kakaoId);
     assertNoError(error, "카카오 계정 갱신 실패");
-    await joinSharedCalendars(byKakao.member_id as string);
+    await ensurePersonalCalendar(byKakao.member_id as string);
     return {
       token: byKakao.session_token as string,
       memberId: byKakao.member_id as string,
@@ -531,7 +531,7 @@ export async function linkKakaoAccount(input: {
         })
         .eq("member_id", current.memberId);
       assertNoError(error, "카카오 계정 연결 실패");
-      await joinSharedCalendars(current.memberId);
+      await ensurePersonalCalendar(current.memberId);
       return {
         token: input.currentToken,
         memberId: current.memberId,

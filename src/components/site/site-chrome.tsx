@@ -10,7 +10,13 @@ const NAV = [
   { href: "/support", label: "고객지원" },
 ];
 
-export function SiteHeader() {
+export function SiteHeader({
+  ctaHref = APP_PATH,
+  ctaLabel = "캘린더 열기",
+}: {
+  ctaHref?: string;
+  ctaLabel?: string;
+}) {
   return (
     <header className="sticky top-0 z-30 border-b border-white/60 bg-white/85 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
@@ -29,10 +35,10 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-2">
           <Link
-            href={APP_PATH}
+            href={ctaHref}
             className="rounded-full bg-[#1677FF] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1366d8]"
           >
-            캘린더 열기
+            {ctaLabel}
           </Link>
         </div>
       </div>

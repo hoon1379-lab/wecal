@@ -8,7 +8,7 @@ import { readSessionToken } from "./session";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
 import * as memory from "./store";
 import { sendPushToMembers } from "./push";
-import { toInvitePreviewEvent, type InvitePreview } from "./invite";
+import { inviteJoinBlocked, toInvitePreviewEvent, type InvitePreview } from "./invite";
 import { formatBankLine, splitBill, splitPokeMessage } from "./split-bill";
 import {
   canCreateCalendarEvents,
@@ -1264,27 +1264,52 @@ export async function getInvitePreviewApp(token: string): Promise<InvitePreview 
   const calendarId = lookup.data?.calendar_id as string | undefined;
   if (!calendarId) return { error: "초대 링크가 유효하지 않습니다." };
 
-  const calendarResult = await getSupabase()
-    .from("calendars")
-    .select("id,name,type,color")
-    .eq("id", calendarId)
-    .maybeSingle();
+  const [calendarResult, memberships, eventsResult] = await Promise.all([
+    getSupabase()
+      .from("calendars")
+      .select(
+        "id,name,type,color,can_write,is_ical,billing_plan,billing_lapsed_at,billing_write_locked",
+      )
+      .eq("id", calendarId)
+      .maybeSingle(),
+    getSupabase().from("calendar_members").select("member_id,role").eq("calendar_id", calendarId),
+    getSupabase()
+      .from("events")
+      .select("id,title,start_time,is_all_day,visibility")
+      .eq("calendar_id", calendarId)
+      .order("start_time"),
+  ]);
   assertNoError(calendarResult.error, "캘린더 조회 실패");
+  assertNoError(memberships.error, "캘린더 멤버 조회 실패");
+  assertNoError(eventsResult.error, "일정 조회 실패");
   const calendar = calendarResult.data;
   if (!calendar) return { error: "초대 링크가 유효하지 않습니다." };
 
-  const eventsResult = await getSupabase()
-    .from("events")
-    .select("id,title,start_time,is_all_day,visibility")
-    .eq("calendar_id", calendar.id)
-    .order("start_time");
-  assertNoError(eventsResult.error, "일정 조회 실패");
+  const memberIds = (memberships.data ?? []).map((row) => row.member_id as string);
+  const memberRoles = Object.fromEntries(
+    (memberships.data ?? []).map((row) => [row.member_id, (row.role ?? "MEMBER") as Role]),
+  );
+  const previewCalendar: Calendar = {
+    id: calendar.id as string,
+    name: calendar.name as string,
+    type: calendar.type as Calendar["type"],
+    color: calendar.color as string,
+    role: "VIEWER",
+    canWrite: Boolean(calendar.can_write),
+    isIcal: Boolean(calendar.is_ical),
+    memberIds,
+    memberRoles,
+    billingPlan: calendar.billing_lapsed_at
+      ? null
+      : parseBillingPlan(calendar.billing_plan as string | null),
+    billingWriteLocked: Boolean(calendar.billing_write_locked),
+  };
 
   return {
-    calendarId: calendar.id as string,
-    name: calendar.name as string,
-    type: calendar.type as InvitePreview["type"],
-    color: calendar.color as string,
+    calendarId: previewCalendar.id,
+    name: previewCalendar.name,
+    type: previewCalendar.type,
+    color: previewCalendar.color,
     events: (eventsResult.data ?? []).map((row) =>
       toInvitePreviewEvent(
         {
@@ -1294,9 +1319,10 @@ export async function getInvitePreviewApp(token: string): Promise<InvitePreview 
           isAllDay: Boolean(row.is_all_day),
           visibility: (row.visibility as CalendarEvent["visibility"]) ?? "PUBLIC",
         },
-        calendar.type as InvitePreview["type"],
+        previewCalendar.type,
       ),
     ),
+    joinBlocked: inviteJoinBlocked(previewCalendar),
   };
 }
 
@@ -1358,11 +1384,6 @@ export async function acceptInviteApp(token: string) {
   if (calendar.billingWriteLocked) {
     return { error: "이용권이 없어 보기만 할 수 있습니다. 초대는 방장이 이용권을 결제하면 다시 열립니다." };
   }
-  await supabase
-    .from("calendar_departures")
-    .delete()
-    .eq("calendar_id", calendar.id)
-    .eq("member_id", currentUserId);
   const coupleFull = coupleFullMessage(calendar);
   if (coupleFull) return { error: coupleFull };
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
@@ -1376,6 +1397,11 @@ export async function acceptInviteApp(token: string) {
       error: "이 캘린더 인원에 맞는 이용권이 필요합니다. 방장·부방장 또는 회장·부회장에게 이용권을 요청해 주세요.",
     };
   }
+  await supabase
+    .from("calendar_departures")
+    .delete()
+    .eq("calendar_id", calendar.id)
+    .eq("member_id", currentUserId);
   const { error } = await supabase.from("calendar_members").insert({
     calendar_id: calendar.id,
     member_id: currentUserId,

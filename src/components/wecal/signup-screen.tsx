@@ -17,12 +17,12 @@ export function SignupScreen({
   returnTo,
   embedded,
   calendarName,
-  inviteToken,
+  joinBlocked,
 }: {
   returnTo?: string;
   embedded?: boolean;
   calendarName?: string;
-  inviteToken?: string;
+  joinBlocked?: string;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("pick");
@@ -113,7 +113,6 @@ export function SignupScreen({
         birthDate,
         emailCode,
         autoLogin,
-        inviteToken,
       }),
     });
     const json = (await res.json()) as { error?: string; name?: string };
@@ -130,7 +129,7 @@ export function SignupScreen({
     const res = await fetch("/api/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, autoLogin, inviteToken }),
+      body: JSON.stringify({ email, password, autoLogin }),
     });
     const json = (await res.json()) as { error?: string; name?: string };
     setSaving(false);
@@ -202,7 +201,9 @@ export function SignupScreen({
               ? "멤버로 들어오기"
               : "WeCal에 들어오세요";
   const pickCopy = invite
-    ? `지금은 「${calendarName}」 일정만 웹사이트처럼 봅니다. 가입하거나 로그인하면 이 캘린더 멤버가 됩니다.`
+    ? joinBlocked
+      ? `지금은 「${calendarName}」 일정만 웹사이트처럼 봅니다. ${joinBlocked}`
+      : `지금은 「${calendarName}」 일정만 웹사이트처럼 봅니다. 가입하거나 로그인하면 이 캘린더 멤버가 됩니다.`
     : "초대받은 캘린더를 보려면 가입하거나 로그인해 주세요.";
 
   const card = (

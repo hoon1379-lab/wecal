@@ -4,7 +4,7 @@ import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-rec
 import { applyCalendarRoleChange } from "./member-roles";
 import { applyRsvp, bulkCreate, nid, scopedSeriesEvents } from "./events";
 import { addDays, dateKeyDiffDays, eventDateKey, isoOnDate } from "./korean-calendar";
-import { toInvitePreviewEvent, type InvitePreview } from "./invite";
+import { inviteJoinBlocked, toInvitePreviewEvent, type InvitePreview } from "./invite";
 import { formatBankLine, splitBill, splitPokeMessage } from "./split-bill";
 import {
   canCreateCalendarEvents,
@@ -1038,6 +1038,7 @@ export function getInvitePreview(token: string): InvitePreview | { error: string
     events: box.current.events
       .filter((event) => event.calendarId === calendar.id)
       .map((event) => toInvitePreviewEvent(event, calendar.type)),
+    joinBlocked: inviteJoinBlocked(calendar),
   };
 }
 
@@ -1051,7 +1052,6 @@ export function acceptInvite(token: string) {
   if (calendar.billingWriteLocked) {
     return { error: "이용권이 없어 보기만 할 수 있습니다. 초대는 방장이 이용권을 결제하면 다시 열립니다." };
   }
-  delete metaBox.departures[departureKey(calendar.id, box.current.currentUserId)];
   const coupleFull = coupleFullMessage(calendar);
   if (coupleFull) return { error: coupleFull };
   if (calendar.type === "SMALL" && calendar.memberIds.length >= 4) {
@@ -1065,6 +1065,7 @@ export function acceptInvite(token: string) {
       error: "이 캘린더 인원에 맞는 이용권이 필요합니다. 방장·부방장 또는 회장·부회장에게 이용권을 요청해 주세요.",
     };
   }
+  delete metaBox.departures[departureKey(calendar.id, box.current.currentUserId)];
   box.current = {
     ...box.current,
     calendars: box.current.calendars.map((item) =>
@@ -1253,21 +1254,27 @@ export function findAccountByToken(token: string) {
   };
 }
 
-function joinSharedCalendarsMemory(memberId: string) {
+export function ensurePersonalCalendar(memberId: string) {
+  const has = box.current.calendars.some(
+    (calendar) => calendar.type === "PERSONAL" && calendar.memberIds.includes(memberId),
+  );
+  if (has) return;
   box.current = {
     ...box.current,
-    calendars: box.current.calendars.map((calendar) => {
-      if (calendar.type === "PERSONAL" || calendar.type === "COUPLE" || calendar.isIcal) {
-        return calendar;
-      }
-      if (calendar.memberIds.includes(memberId)) return calendar;
-      if (metaBox.departures[departureKey(calendar.id, memberId)]) return calendar;
-      return {
-        ...calendar,
-        memberIds: [...calendar.memberIds, memberId],
-        memberRoles: { ...calendar.memberRoles, [memberId]: "MEMBER" as const },
-      };
-    }),
+    calendars: [
+      ...box.current.calendars,
+      {
+        id: nid("cal"),
+        name: "내 일정",
+        type: "PERSONAL" as const,
+        color: "#0891b2",
+        role: "OWNER" as const,
+        canWrite: true,
+        isIcal: false,
+        memberIds: [memberId],
+        memberRoles: { [memberId]: "OWNER" as const },
+      },
+    ],
   };
 }
 
@@ -1277,7 +1284,6 @@ export function signUpWithEmail(input: {
   passwordHash: string;
   phone: string;
   birthDate: string;
-  skipSharedJoin?: boolean;
 }) {
   if (metaBox.emails[input.email]) return { error: "이미 가입된 이메일입니다." };
   if (
@@ -1307,7 +1313,7 @@ export function signUpWithEmail(input: {
       { id: memberId, name: input.name, isMe: true, provider: "email" as const, phone: input.phone },
     ].map((member) => ({ ...member, isMe: member.id === memberId })),
   };
-  if (!input.skipSharedJoin) joinSharedCalendarsMemory(memberId);
+  ensurePersonalCalendar(memberId);
   return { token, memberId, name: input.name, provider: "email" as const };
 }
 
@@ -1315,7 +1321,6 @@ export function loginWithEmail(
   email: string,
   passwordHashMatch: boolean,
   stored?: { memberId: string; name: string; token: string },
-  options?: { skipSharedJoin?: boolean },
 ) {
   if (!stored || !passwordHashMatch) return { error: "이메일 또는 비밀번호가 올바르지 않습니다." };
   box.current = {
@@ -1323,7 +1328,7 @@ export function loginWithEmail(
     currentUserId: stored.memberId,
     members: box.current.members.map((member) => ({ ...member, isMe: member.id === stored.memberId })),
   };
-  if (!options?.skipSharedJoin) joinSharedCalendarsMemory(stored.memberId);
+  ensurePersonalCalendar(stored.memberId);
   return { token: stored.token, memberId: stored.memberId, name: stored.name, provider: "email" as const };
 }
 

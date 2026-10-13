@@ -18,7 +18,13 @@ import {
 import { COLOR_LUNAR, TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function InvitePreviewBoard({ preview }: { preview: InvitePreview }) {
+export function InvitePreviewBoard({
+  preview,
+  blocked,
+}: {
+  preview: InvitePreview;
+  blocked?: boolean;
+}) {
   const today = todayKey();
   const { year: ty, month: tm } = parseDateKey(today);
   const [year, setYear] = useState(ty);
@@ -59,7 +65,7 @@ export function InvitePreviewBoard({ preview }: { preview: InvitePreview }) {
         <div>
           <p className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1677FF] ring-1 ring-[#1677FF]/20">
             <Eye className="size-3.5" />
-            웹사이트 보기 · 가입 전
+            {blocked ? "웹사이트 보기" : "웹사이트 보기 · 가입 전"}
           </p>
           <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{preview.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -78,6 +84,12 @@ export function InvitePreviewBoard({ preview }: { preview: InvitePreview }) {
           </Button>
         </div>
       </div>
+
+      {preview.joinBlocked ? (
+        <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {preview.joinBlocked}
+        </p>
+      ) : null}
 
       <div className="mt-4 overflow-hidden rounded-2xl border bg-white shadow-sm">
         <div className="grid grid-cols-7 border-b bg-zinc-50 text-center text-xs font-semibold">

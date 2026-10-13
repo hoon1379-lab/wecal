@@ -1,5 +1,4 @@
 import { loginWithEmail } from "@/lib/accounts";
-import { isInviteToken } from "@/lib/invite";
 import { writeSessionToken } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -7,11 +6,8 @@ export async function POST(request: Request) {
     email?: string;
     password?: string;
     autoLogin?: boolean;
-    inviteToken?: string;
   };
-  const result = await loginWithEmail(body.email ?? "", body.password ?? "", {
-    skipSharedJoin: isInviteToken(body.inviteToken),
-  });
+  const result = await loginWithEmail(body.email ?? "", body.password ?? "");
   if ("error" in result) {
     return Response.json({ error: result.error }, { status: 400 });
   }
