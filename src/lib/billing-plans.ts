@@ -84,6 +84,18 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
   },
 ];
 
+/** 계정당 첫 결제(실제로 돈이 나가는 첫 청구)에만 적용. 다음 달부터는 기존 월 요금. */
+export const FIRST_PAYMENT_DISCOUNT_WON = 1900;
+export const FIRST_PAYMENT_EVENT_LABEL = "첫결제 이벤트";
+
+export function firstPaymentPrice(listPrice: number) {
+  return Math.max(0, listPrice - FIRST_PAYMENT_DISCOUNT_WON);
+}
+
+export function chargeAmountForPlan(listPrice: number, firstPayment: boolean) {
+  return firstPayment ? firstPaymentPrice(listPrice) : listPrice;
+}
+
 export const FREE_PLAN = {
   id: "free" as const,
   name: "무료",
@@ -108,6 +120,16 @@ export const PLAN_COMPARE_ROWS: Array<{
   paidPlus?: boolean;
 }> = [
   { label: "월 요금", values: ["0원", "2,900원", "4,900원", "9,900원"] },
+  {
+    label: "첫결제 이벤트",
+    values: [
+      "-",
+      `${formatWon(firstPaymentPrice(2900))}`,
+      `${formatWon(firstPaymentPrice(4900))}`,
+      `${formatWon(firstPaymentPrice(9900))}`,
+    ],
+    paidPlus: true,
+  },
   { label: "14명 이상 초대", values: [false, false, true, true], paidPlus: true },
   { label: "100명 이상 운영", values: [false, false, false, true], paidPlus: true },
   { label: "일정·투표·회비 보기", values: [true, true, true, true] },

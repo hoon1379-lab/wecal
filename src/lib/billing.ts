@@ -1,12 +1,16 @@
 import {
   billingKeyAlreadyTried,
   claimTrialBillingKey,
+  hasUsedFirstPayment,
   hasUsedTrial,
+  markFirstPaid,
   markTrialUsed,
 } from "./accounts";
 import {
   billingPlanById,
   canManageCalendarBilling,
+  chargeAmountForPlan,
+  FIRST_PAYMENT_EVENT_LABEL,
   isBillableCalendar,
 } from "./billing-plans";
 import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-records";
@@ -75,6 +79,19 @@ export async function selectCalendarBillingPlan(calendarId: string, planId: stri
     selectedAt,
     state: await getAppState(),
   };
+}
+
+async function firstChargeQuote(listPrice: number, payerId: string) {
+  const firstPayment = !(await hasUsedFirstPayment(payerId));
+  return {
+    amount: chargeAmountForPlan(listPrice, firstPayment),
+    firstPayment,
+  };
+}
+
+function chargeOrderName(planName: string, calendarName: string | undefined, firstPayment: boolean) {
+  const base = calendarName ? `WeCal ${planName} · ${calendarName}` : `WeCal ${planName}`;
+  return firstPayment ? `${base} · ${FIRST_PAYMENT_EVENT_LABEL}` : base;
 }
 
 async function loadSecret(calendarId: string) {
@@ -251,6 +268,7 @@ async function chargeAndActivate(input: {
     lapsedAt: undefined,
   };
   await saveSecret(secret);
+  await markFirstPaid(secret.payerId);
   await saveCharge({
     calendarId: secret.calendarId,
     plan: secret.plan,
@@ -330,14 +348,15 @@ export async function startBillingCheckout(input: {
     };
   }
   if (existing?.billingKey) {
+    const quote = await firstChargeQuote(plan.price, state.currentUserId);
     const charged = await chargeAndActivate({
       secret: {
         ...existing,
         plan: plan.id,
         payerId: state.currentUserId,
       },
-      amount: plan.price,
-      orderName: `WeCal ${plan.name} · ${calendar.name}`,
+      amount: quote.amount,
+      orderName: chargeOrderName(plan.name, calendar.name, quote.firstPayment),
       customerName,
     });
     if ("error" in charged && charged.error) return { error: charged.error };
@@ -442,6 +461,7 @@ export async function confirmBillingAuth(input: { authKey: string; customerKey: 
     (await hasUsedTrial(payerId)) || (await billingKeyAlreadyTried(issued.data.billingKey));
 
   if (skipTrial) {
+    const quote = await firstChargeQuote(plan.price, payerId);
     const charged = await chargeAndActivate({
       secret: {
         calendarId: calendar.id,
@@ -451,8 +471,8 @@ export async function confirmBillingAuth(input: { authKey: string; customerKey: 
         cardLabel: cardLabel(issued.data.card),
         payerId,
       },
-      amount: plan.price,
-      orderName: `WeCal ${plan.name} · ${calendar.name}`,
+      amount: quote.amount,
+      orderName: chargeOrderName(plan.name, calendar.name, quote.firstPayment),
       customerName: me?.name ?? "WeCal",
     });
     if ("error" in charged && charged.error) return { error: charged.error };
@@ -583,10 +603,11 @@ export async function chargeSavedBilling(calendarId: string) {
   const plan = billingPlanById(secret.plan);
   if (!plan) return { error: "이용권을 다시 선택해 주세요." };
   const me = state.members.find((member) => member.id === state.currentUserId);
+  const quote = await firstChargeQuote(plan.price, state.currentUserId);
   const charged = await chargeAndActivate({
     secret: { ...secret, cancelAt: undefined, lapsedAt: undefined, writeLocked: false },
-    amount: plan.price,
-    orderName: `WeCal ${plan.name} · ${calendar.name}`,
+    amount: quote.amount,
+    orderName: chargeOrderName(plan.name, calendar.name, quote.firstPayment),
     customerName: me?.name ?? "WeCal",
   });
   if ("error" in charged && charged.error) return { error: charged.error };

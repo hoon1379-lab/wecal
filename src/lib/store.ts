@@ -450,6 +450,7 @@ function seed(): AppState {
     ],
     improvements: [],
     trialUsed: false,
+    firstPaymentUsed: false,
     settings: { showLunar: true, billingPlan: null },
     kakao: {
       jsConfigured: false,
@@ -484,6 +485,7 @@ const globalForMemory = globalThis as typeof globalThis & {
         passwordHash: string;
         token: string;
         trialUsedAt?: string;
+        firstPaidAt?: string;
         emailVerifiedAt?: string;
       }
     >;
@@ -603,6 +605,13 @@ export function getState(): AppState {
   state.trialUsed = Object.values(metaBox.emails).some(
     (item) => item.memberId === state.currentUserId && Boolean(item.trialUsedAt),
   );
+  state.firstPaymentUsed =
+    Object.values(metaBox.emails).some(
+      (item) => item.memberId === me && Boolean(item.firstPaidAt),
+    ) ||
+    Object.values(billingBox.secrets).some(
+      (secret) => secret.payerId === me && Boolean(secret.lastChargedAt),
+    );
   state.members = state.members
     .filter((member) => visibleMemberIds.has(member.id))
     .map((member) => ({
@@ -1408,6 +1417,23 @@ export function hasUsedTrial(memberId: string) {
 export function markTrialUsed(memberId: string) {
   for (const row of Object.values(metaBox.emails)) {
     if (row.memberId === memberId) row.trialUsedAt = new Date().toISOString();
+  }
+}
+
+export function hasUsedFirstPayment(memberId: string) {
+  if (
+    Object.values(metaBox.emails).some((item) => item.memberId === memberId && Boolean(item.firstPaidAt))
+  ) {
+    return true;
+  }
+  return Object.values(billingBox.secrets).some(
+    (secret) => secret.payerId === memberId && Boolean(secret.lastChargedAt),
+  );
+}
+
+export function markFirstPaid(memberId: string) {
+  for (const row of Object.values(metaBox.emails)) {
+    if (row.memberId === memberId) row.firstPaidAt = new Date().toISOString();
   }
 }
 

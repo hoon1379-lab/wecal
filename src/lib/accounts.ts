@@ -575,6 +575,32 @@ export async function hasUsedTrial(memberId: string) {
   return Boolean(data?.trial_used_at);
 }
 
+export async function hasUsedFirstPayment(memberId: string) {
+  if (!memberId) return false;
+  if (!isSupabaseConfigured()) return memory.hasUsedFirstPayment(memberId);
+  const { data, error } = await getSupabase()
+    .from("accounts")
+    .select("first_paid_at")
+    .eq("member_id", memberId)
+    .maybeSingle();
+  assertNoError(error, "첫결제 이력 조회 실패");
+  return Boolean(data?.first_paid_at);
+}
+
+export async function markFirstPaid(memberId: string) {
+  if (!memberId) return;
+  if (!isSupabaseConfigured()) {
+    memory.markFirstPaid(memberId);
+    return;
+  }
+  const { error } = await getSupabase()
+    .from("accounts")
+    .update({ first_paid_at: new Date().toISOString() })
+    .eq("member_id", memberId)
+    .is("first_paid_at", null);
+  assertNoError(error, "첫결제 이력 저장 실패");
+}
+
 export async function markTrialUsed(memberId: string) {
   if (!memberId) return;
   if (!isSupabaseConfigured()) {

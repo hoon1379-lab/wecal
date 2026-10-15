@@ -17,17 +17,24 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   BILLING_PLANS,
+  FIRST_PAYMENT_DISCOUNT_WON,
+  FIRST_PAYMENT_EVENT_LABEL,
   FREE_PLAN,
   PLAN_COMPARE_ROWS,
   billableMemberCount,
   billingPlanById,
   calendarPlanStatus,
   canManageCalendarBilling,
+  firstPaymentPrice,
   formatWon,
   hasPaidBenefits,
   isBillableCalendar,
   type BillingPlan,
 } from "@/lib/billing-plans";
+import {
+  FirstPaymentPrice,
+  firstPaymentSummary,
+} from "@/components/wecal/first-payment-price";
 import {
   BILLING_TRIAL_DAYS,
   isBillingCanceling,
@@ -207,6 +214,7 @@ export function BillingScreen({
             )}
             skipped={skipped}
             trialUsed={state.trialUsed}
+            firstPaymentUsed={state.firstPaymentUsed}
             focusCalendarId={focusCalendarId}
             onChoose={choose}
             busyId={busyId}
@@ -220,6 +228,7 @@ export function BillingScreen({
             plan={selected}
             error={error}
             trialFlow={offersTrial(target, state.trialUsed)}
+            firstPayment={!state.firstPaymentUsed && !target.billingLastChargedAt}
           />
         ) : null}
         {step === "done" && target ? (
@@ -227,6 +236,7 @@ export function BillingScreen({
             calendar={target}
             plan={selected}
             startedTrial={trial || isBillingTrial(target)}
+            firstPayment={!state.firstPaymentUsed && !target.billingLastChargedAt}
             busy={busyId === target.id}
             onPayNow={payNow}
             onAskCancel={setCancelAsk}
@@ -269,15 +279,32 @@ export function BillingScreen({
       ) : step === "review" ? (
         <div className="sticky bottom-0 border-t border-[#dadce0] bg-white px-5 py-4">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
-            <div className="min-w-0">
+            <div className="min-w-0 break-keep">
               <p className="truncate text-sm text-[#5f6368]">
                 {target?.name} · {selected.name}
               </p>
-              <p className="text-lg">
-                {target && offersTrial(target, state.trialUsed)
-                  ? `지금은 0원 · 11일차에 진행 여부 결정`
-                  : `${formatWon(selected.price)} / 월`}
-              </p>
+              {target && offersTrial(target, state.trialUsed) ? (
+                <>
+                  <p className="text-base">지금은 0원</p>
+                  <p className="text-sm font-semibold text-[#c5221f]">
+                    첫결제 {formatWon(firstPaymentPrice(selected.price))}
+                  </p>
+                  <p className="text-xs text-[#5f6368]">
+                    기존 {formatWon(selected.price)} · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+                  </p>
+                </>
+              ) : !state.firstPaymentUsed && !target?.billingLastChargedAt ? (
+                <>
+                  <p className="text-base font-semibold text-[#c5221f]">
+                    {FIRST_PAYMENT_EVENT_LABEL} {formatWon(firstPaymentPrice(selected.price))}
+                  </p>
+                  <p className="text-xs text-[#5f6368]">
+                    기존 {formatWon(selected.price)} · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+                  </p>
+                </>
+              ) : (
+                <p className="text-lg">{formatWon(selected.price)} / 월</p>
+              )}
               {error ? <p className="mt-1 text-sm text-[#d93025]">{error}</p> : null}
             </div>
             <div className="flex shrink-0 gap-2">
@@ -297,11 +324,11 @@ export function BillingScreen({
                 {saving
                   ? "카드 등록창 여는 중..."
                   : target && (isBillingWriteLocked(target) || trialNeedsDecision(target))
-                    ? `${formatWon(selected.price)} 지금 결제하기`
+                    ? `${payCta(selected.price, !state.firstPaymentUsed && !target.billingLastChargedAt)} 지금 결제하기`
                     : target && hasPaidBenefits(target) && !isBillingTrial(target)
                       ? `${formatWon(selected.price)} 결제하기`
                       : state.trialUsed
-                        ? `${formatWon(selected.price)} 카드 등록하고 결제`
+                        ? `${payCta(selected.price, !state.firstPaymentUsed)} 카드 등록하고 결제`
                         : "카드 등록하고 10일 무료 체험"}
               </button>
             </div>
@@ -318,10 +345,15 @@ function offersTrial(calendar: Calendar, trialUsed: boolean) {
   return true;
 }
 
+function payCta(listPrice: number, firstPayment: boolean) {
+  return firstPayment ? formatWon(firstPaymentPrice(listPrice)) : formatWon(listPrice);
+}
+
 function PickStep({
   calendars,
   skipped,
   trialUsed,
+  firstPaymentUsed,
   focusCalendarId,
   onChoose,
   busyId,
@@ -331,6 +363,7 @@ function PickStep({
   calendars: Calendar[];
   skipped: Calendar[];
   trialUsed: boolean;
+  firstPaymentUsed: boolean;
   focusCalendarId?: string;
   onChoose: (calendar: Calendar, planId: BillingPlanId) => void;
   busyId: string;
@@ -349,6 +382,7 @@ function PickStep({
 
   return (
     <section>
+      <FirstPaymentEventBanner used={firstPaymentUsed} />
       <TrialEventBanner trialUsed={trialUsed} trialCalendarName={trialCalendar?.name} />
       <CompareTable />
       <p className="mt-2 text-center text-sm text-[#5f6368]">
@@ -403,10 +437,14 @@ function PickStep({
               <p className="text-[11px] font-medium text-[#1967d2]">{plan.audience}</p>
               <h2 className="mt-0.5 text-lg leading-snug font-medium">{plan.name}</h2>
               <p className="mt-0.5 text-xs text-[#5f6368]">{plan.tagline}</p>
-              <p className="mt-2 flex items-end gap-1">
-                <span className="text-[28px] leading-none tracking-tight">{formatWon(plan.price)}</span>
-                <span className="mb-0.5 text-xs text-[#5f6368]">/ 월</span>
-              </p>
+              {firstPaymentUsed ? (
+                <p className="mt-2 flex items-end gap-1">
+                  <span className="text-[28px] leading-none tracking-tight">{formatWon(plan.price)}</span>
+                  <span className="mb-0.5 text-xs text-[#5f6368]">/ 월</span>
+                </p>
+              ) : (
+                <FirstPaymentPrice listPrice={plan.price} compact />
+              )}
               <p className="mt-3 flex items-center gap-1 text-[11px] font-semibold text-[#188038]">
                 <Sparkles className="size-3.5" />
                 장점
@@ -442,6 +480,7 @@ function PickStep({
               selected={calendar.id === unlockId}
               onSelect={() => setUnlockId(calendar.id)}
               trialUsed={trialUsed}
+              firstPaymentUsed={firstPaymentUsed}
               trialCalendarName={
                 trialCalendar && trialCalendar.id !== calendar.id ? trialCalendar.name : undefined
               }
@@ -503,6 +542,7 @@ function CalendarBillingCard({
   selected,
   onSelect,
   trialUsed,
+  firstPaymentUsed,
   trialCalendarName,
   onChoose,
   busy,
@@ -514,6 +554,7 @@ function CalendarBillingCard({
   selected: boolean;
   onSelect: () => void;
   trialUsed: boolean;
+  firstPaymentUsed: boolean;
   trialCalendarName?: string;
   onChoose: (calendar: Calendar, planId: BillingPlanId) => void;
   busy: boolean;
@@ -638,9 +679,21 @@ function CalendarBillingCard({
                 >
                   <span className="block text-xs leading-snug font-medium">
                     {plan.name}
-                    <span className="mt-0.5 block font-normal text-[#5f6368]">
-                      {formatWon(plan.price)}
-                    </span>
+                    {firstPaymentUsed || calendar.billingLastChargedAt ? (
+                      <span className="mt-0.5 block font-normal text-[#5f6368]">
+                        {formatWon(plan.price)}
+                      </span>
+                    ) : (
+                      <span className="mt-0.5 block font-normal">
+                        <span className="text-[#80868b] line-through">{formatWon(plan.price)}</span>
+                        <span className="mt-0.5 block font-semibold text-[#c5221f]">
+                          {formatWon(firstPaymentPrice(plan.price))}
+                          <span className="ml-1 font-normal">
+                            · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+                          </span>
+                        </span>
+                      </span>
+                    )}
                   </span>
                 </button>
               ))}
@@ -688,21 +741,28 @@ function ReviewStep({
   plan,
   error,
   trialFlow,
+  firstPayment,
 }: {
   calendar: Calendar;
   plan: BillingPlan;
   error: string;
   trialFlow: boolean;
+  firstPayment: boolean;
 }) {
   return (
     <section>
+      {firstPayment ? <FirstPaymentEventBanner used={false} /> : null}
       <h1 className="text-[32px] leading-tight font-normal tracking-tight">
         {trialFlow ? "10일 무료 체험" : "결제 확인"}
       </h1>
       <p className="mt-3 text-base text-[#5f6368]">
         {trialFlow
           ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 무료 체험은 계정당 1회, 캘린더 ${TRIAL_CALENDAR_LIMIT}개입니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 고른 이 캘린더에만 적용됩니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 진행 여부를 결정하고, 결제하지 않으면 권한이 회수됩니다.`
-          : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 소모임 콕콕권, 방장 콕콕권, 회장 콕콕권은 선택한 그 캘린더에서만 쓸 수 있습니다. 등록 카드로 ${formatWon(plan.price)}이 결제됩니다. 무료 체험은 계정당 1회·캘린더 ${TRIAL_CALENDAR_LIMIT}개라서 이미 쓴 계정은 바로 청구됩니다.`}
+          : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 소모임 콕콕권, 방장 콕콕권, 회장 콕콕권은 선택한 그 캘린더에서만 쓸 수 있습니다. ${
+              firstPayment
+                ? `${FIRST_PAYMENT_EVENT_LABEL}로 기존 ${formatWon(plan.price)}에서 ${formatWon(FIRST_PAYMENT_DISCOUNT_WON)}을 깎아 ${formatWon(firstPaymentPrice(plan.price))}이 결제됩니다. 다음 달부터는 ${formatWon(plan.price)}입니다.`
+                : `등록 카드로 ${formatWon(plan.price)}이 결제됩니다.`
+            } 무료 체험은 계정당 1회·캘린더 ${TRIAL_CALENDAR_LIMIT}개라서 이미 쓴 계정은 바로 청구됩니다.`}
         {plan.id === "seat4" ? " 14명부터는 방장 콕콕권이 필요합니다." : ""}
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -713,7 +773,8 @@ function ReviewStep({
         <div className="rounded-2xl border border-[#1a73e8] px-4 py-3 ring-1 ring-[#1a73e8]">
           <p className="text-xs font-medium text-[#1967d2]">{plan.name}</p>
           <p className="mt-1 text-sm">
-            투표·회비 콕콕 · {plan.audience} · {formatWon(plan.price)}
+            투표·회비 콕콕 · {plan.audience} ·{" "}
+            {firstPayment ? firstPaymentSummary(plan.price) : formatWon(plan.price)}
           </p>
         </div>
       </div>
@@ -734,13 +795,30 @@ function ReviewStep({
                   : "카드 등록일로부터 10일 뒤 (11일차)"
               }
             />
-            <Row label="금액" value={`지금은 0원 · 11일차에 ${formatWon(plan.price)} 결제 여부 결정`} />
+            <Row
+              label="금액"
+              value={
+                firstPayment
+                  ? `지금은 0원 · 첫결제는 ${firstPaymentSummary(plan.price)}`
+                  : `지금은 0원 · 11일차에 ${formatWon(plan.price)} 결제 여부 결정`
+              }
+            />
           </>
         ) : (
           <>
             <Row label="결제 주기" value="매월" />
             <Row label="다음 결제일" value={nextChargeLabel(calendar.billingNextChargeAt)} />
-            <Row label="금액" value={`${formatWon(plan.price)} / 월`} />
+            {firstPayment ? (
+              <>
+                <Row label="이벤트" value={FIRST_PAYMENT_EVENT_LABEL} />
+                <Row label="기존 가격" value={formatWon(plan.price)} />
+                <Row label="할인 금액" value={`${formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인`} />
+                <Row label="첫결제" value={formatWon(firstPaymentPrice(plan.price))} />
+                <Row label="다음 달부터" value={`${formatWon(plan.price)} / 월`} />
+              </>
+            ) : (
+              <Row label="금액" value={`${formatWon(plan.price)} / 월`} />
+            )}
           </>
         )}
       </dl>
@@ -773,6 +851,7 @@ function DoneStep({
   calendar,
   plan,
   startedTrial,
+  firstPayment,
   busy,
   onPayNow,
   onAskCancel,
@@ -780,6 +859,7 @@ function DoneStep({
   calendar: Calendar;
   plan: BillingPlan;
   startedTrial?: boolean;
+  firstPayment: boolean;
   busy: boolean;
   onPayNow: (calendar: Calendar) => void;
   onAskCancel: (calendar: Calendar) => void;
@@ -801,7 +881,7 @@ function DoneStep({
         {locked
           ? "13명을 넘는 모임은 이용권이 없어 방장·부관리자·멤버 모두 보기만 할 수 있습니다. 지금 결제하면 이후 일정 권한이 다시 열립니다."
           : trial
-            ? `투표 콕콕과 회비 콕콕을 「${calendar.name}」에서 지금 바로 쓸 수 있습니다. 무료 체험은 이 캘린더 ${TRIAL_CALENDAR_LIMIT}개에만 적용됩니다. 다른 캘린더는 13명까지 무료이며, 콕콕이 필요하면 그 캘린더를 따로 고릅니다. 9일차·10일차에 사전 알림을 보내고, 11일차에 진행 여부를 결정합니다. 자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다.`
+            ? `투표 콕콕과 회비 콕콕을 「${calendar.name}」에서 지금 바로 쓸 수 있습니다. 무료 체험은 이 캘린더 ${TRIAL_CALENDAR_LIMIT}개에만 적용됩니다. 다른 캘린더는 13명까지 무료이며, 콕콕이 필요하면 그 캘린더를 따로 고릅니다. 9일차·10일차에 사전 알림을 보내고, 11일차에 진행 여부를 결정합니다. ${firstPayment ? `${FIRST_PAYMENT_EVENT_LABEL}로 첫결제는 ${firstPaymentSummary(plan.price)}입니다. ` : ""}자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다.`
             : `투표 콕콕과 회비 콕콕을 「${calendar.name}」에서 바로 쓸 수 있습니다. ${plan.name}은 이 캘린더에만 적용됩니다. ${formatWon(plan.price)} / 월`}
         {plan.id === "seat4" && !locked ? " · 14명부터는 방장 콕콕권" : ""}
       </p>
@@ -826,7 +906,11 @@ function DoneStep({
               onClick={() => onPayNow(calendar)}
               className="h-11 rounded-full bg-[#1a73e8] px-5 text-sm font-medium text-white disabled:opacity-60"
             >
-              {busy ? "결제 중..." : "지금 결제하기"}
+              {busy
+                ? "결제 중..."
+                : firstPayment
+                  ? `${FIRST_PAYMENT_EVENT_LABEL} ${formatWon(firstPaymentPrice(plan.price))} 지금 결제하기`
+                  : "지금 결제하기"}
             </button>
           ) : null}
           {paid && !canceling ? (
@@ -845,6 +929,36 @@ function DoneStep({
         <RefundNote />
       </div>
     </section>
+  );
+}
+
+function FirstPaymentEventBanner({ used }: { used: boolean }) {
+  if (used) return null;
+  return (
+    <div className="mb-5 rounded-2xl border-2 border-[#c5221f] bg-[#fce8e6] px-4 py-4">
+      <p className="text-xs font-bold tracking-wide text-[#c5221f]">{FIRST_PAYMENT_EVENT_LABEL}</p>
+      <h2 className="mt-1 text-2xl font-black tracking-tight text-[#c5221f]">
+        첫 결제 {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-[#3c4043]">
+        계정당 첫 결제에만 적용됩니다. 기존 가격에서 {formatWon(FIRST_PAYMENT_DISCOUNT_WON)}을 깎고,
+        다음 달부터는 월 요금 그대로입니다.
+      </p>
+      <ul className="mt-3 space-y-1 text-sm font-medium text-[#202124]">
+        {BILLING_PLANS.map((plan) => (
+          <li key={plan.id} className="flex flex-wrap items-baseline gap-x-2">
+            <span>{plan.name}</span>
+            <span className="text-[#80868b] line-through">{formatWon(plan.price)}</span>
+            <span className="text-[#c5221f]">
+              {formatWon(firstPaymentPrice(plan.price))}
+            </span>
+            <span className="text-xs font-semibold text-[#c5221f]">
+              {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

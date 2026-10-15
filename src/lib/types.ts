@@ -174,6 +174,7 @@ export interface AppState {
   currentUserId: string;
   members: Member[];
   trialUsed: boolean;
+  firstPaymentUsed: boolean;
   kakao: KakaoAuthState;
   calendars: Calendar[];
   events: CalendarEvent[];

@@ -12,7 +12,14 @@ import {
   Vote,
   Wallet,
 } from "lucide-react";
-import { BILLING_PLANS, FREE_PLAN, formatWon } from "@/lib/billing-plans";
+import {
+  BILLING_PLANS,
+  FIRST_PAYMENT_DISCOUNT_WON,
+  FIRST_PAYMENT_EVENT_LABEL,
+  FREE_PLAN,
+  formatWon,
+} from "@/lib/billing-plans";
+import { FirstPaymentPrice } from "@/components/wecal/first-payment-price";
 import { APP_PATH, SITE } from "@/lib/site";
 import { formatCount, type PublicSiteStats } from "@/lib/site-stats";
 import { cn } from "@/lib/utils";
@@ -95,7 +102,7 @@ const FAQS = [
   },
   {
     q: "결제는 어떻게 이루어지나요?",
-    a: `${SITE.paymentProvider} 자동결제(빌링)입니다. 기능을 해제할 캘린더를 1개 고른 뒤 카드를 미리 등록하면 계정당 1회, 10일 무료 체험이 시작되고, 9일차·10일차에 사전 알림을 보낸 뒤 11일차에 진행 여부를 결정합니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 고른 그 캘린더에만 적용됩니다. 이미 체험한 계정이나 같은 카드는 바로 결제됩니다. 자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다. 13명을 넘는 모임은 결제하지 않으면 보기만 할 수 있습니다. 결제 후에는 같은 카드로 매월 자동 청구되며, 해지하면 이달 만료일까지는 그대로 쓸 수 있습니다. 해당 월은 환불이 불가능합니다.`,
+    a: `${SITE.paymentProvider} 자동결제(빌링)입니다. 첫결제 이벤트로 계정당 첫 결제에 1,900원을 할인합니다. 기존 가격(소모임 2,900원, 방장 4,900원, 회장 9,900원)에서 깎아 첫결제는 1,000원·3,000원·8,000원이고, 다음 달부터는 기존 월 요금입니다. 기능을 해제할 캘린더를 1개 고른 뒤 카드를 미리 등록하면 계정당 1회, 10일 무료 체험이 시작되고, 9일차·10일차에 사전 알림을 보낸 뒤 11일차에 진행 여부를 결정합니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 고른 그 캘린더에만 적용됩니다. 이미 체험한 계정이나 같은 카드는 바로 결제됩니다. 자동 결제되지 않으며 반응이 없으면 권한이 회수됩니다. 13명을 넘는 모임은 결제하지 않으면 보기만 할 수 있습니다. 결제 후에는 같은 카드로 매월 자동 청구되며, 해지하면 이달 만료일까지는 그대로 쓸 수 있습니다. 해당 월은 환불이 불가능합니다.`,
   },
   {
     q: "무료 체험을 여러 번 받을 수 있나요?",
@@ -124,12 +131,7 @@ function PlanPrice({ amount }: { amount: number }) {
       </p>
     );
   }
-  return (
-    <p className="mt-4 text-3xl font-black tracking-tight">
-      {formatWon(amount)}
-      <span className="ml-1 text-sm font-medium text-zinc-500">/월</span>
-    </p>
-  );
+  return <FirstPaymentPrice listPrice={amount} />;
 }
 
 export function LandingPage({ stats }: { stats: PublicSiteStats }) {
@@ -347,11 +349,14 @@ export function LandingPage({ stats }: { stats: PublicSiteStats }) {
         <section id="pricing" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-16">
           <h2 className="text-3xl font-black tracking-tight">이용권</h2>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-600">
-            캘린더마다 따로 고릅니다. 10일 무료 체험은 기능을 해제할 캘린더 1개만 활용할 수 있습니다.
-            소모임 콕콕권, 방장 콕콕권, 회장 콕콕권도 고른 그 캘린더에만 적용됩니다. 운영진만 결제하고,
-            결제는 {SITE.paymentProvider} 자동결제입니다. 카드를 등록하면 계정당 1회 10일 무료 체험이
-            시작되고 11일차에 진행 여부를 결정합니다. 이미 쓴 계정은 바로 결제됩니다. 결제 후 해당 월은
-            환불이 불가능하며, 해지하면 이달 만료일까지는 그대로 쓸 수 있습니다.
+            캘린더마다 따로 고릅니다.{" "}
+            <strong className="text-[#c5221f]">{FIRST_PAYMENT_EVENT_LABEL}</strong>로 첫 결제에{" "}
+            {formatWon(FIRST_PAYMENT_DISCOUNT_WON)}을 할인합니다. 10일 무료 체험은 기능을 해제할
+            캘린더 1개만 활용할 수 있습니다. 소모임 콕콕권, 방장 콕콕권, 회장 콕콕권도 고른 그
+            캘린더에만 적용됩니다. 운영진만 결제하고, 결제는 {SITE.paymentProvider} 자동결제입니다.
+            카드를 등록하면 계정당 1회 10일 무료 체험이 시작되고 11일차에 진행 여부를 결정합니다.
+            이미 쓴 계정은 바로 결제됩니다. 결제 후 해당 월은 환불이 불가능하며, 해지하면 이달
+            만료일까지는 그대로 쓸 수 있습니다.
           </p>
           <div className="mt-10 grid gap-4 lg:grid-cols-4">
             <article className="rounded-2xl border bg-white p-5 shadow-sm">
@@ -375,6 +380,9 @@ export function LandingPage({ stats }: { stats: PublicSiteStats }) {
                   }`}
                 >
                   <div className="mb-2 flex flex-wrap gap-1">
+                    <p className="inline-flex rounded-full bg-[#c5221f] px-2 py-0.5 text-[11px] font-semibold text-white">
+                      {FIRST_PAYMENT_EVENT_LABEL} · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+                    </p>
                     <p className="inline-flex rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[11px] font-semibold text-[#1677FF]">
                       10일 무료 체험 · 캘린더 1개
                     </p>
