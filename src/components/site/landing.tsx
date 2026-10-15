@@ -19,7 +19,7 @@ import {
   FREE_PLAN,
   formatWon,
 } from "@/lib/billing-plans";
-import { FirstPaymentPrice } from "@/components/wecal/first-payment-price";
+import { FirstPaymentPrice, firstPaymentTone } from "@/components/wecal/first-payment-price";
 import { APP_PATH, SITE } from "@/lib/site";
 import { formatCount, type PublicSiteStats } from "@/lib/site-stats";
 import { cn } from "@/lib/utils";
@@ -350,7 +350,7 @@ export function LandingPage({ stats }: { stats: PublicSiteStats }) {
           <h2 className="text-3xl font-black tracking-tight">이용권</h2>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-600">
             캘린더마다 따로 고릅니다.{" "}
-            <strong className="text-[#c5221f]">{FIRST_PAYMENT_EVENT_LABEL}</strong>로 첫 결제에{" "}
+            <strong className={firstPaymentTone.text}>{FIRST_PAYMENT_EVENT_LABEL}</strong>로 첫 결제에{" "}
             {formatWon(FIRST_PAYMENT_DISCOUNT_WON)}을 할인합니다. 10일 무료 체험은 기능을 해제할
             캘린더 1개만 활용할 수 있습니다. 소모임 콕콕권, 방장 콕콕권, 회장 콕콕권도 고른 그
             캘린더에만 적용됩니다. 운영진만 결제하고, 결제는 {SITE.paymentProvider} 자동결제입니다.
@@ -380,7 +380,7 @@ export function LandingPage({ stats }: { stats: PublicSiteStats }) {
                   }`}
                 >
                   <div className="mb-2 flex flex-wrap gap-1">
-                    <p className="inline-flex rounded-full bg-[#c5221f] px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <p className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${firstPaymentTone.badge}`}>
                       {FIRST_PAYMENT_EVENT_LABEL} · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
                     </p>
                     <p className="inline-flex rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[11px] font-semibold text-[#1677FF]">

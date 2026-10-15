@@ -34,6 +34,7 @@ import {
 import {
   FirstPaymentPrice,
   firstPaymentSummary,
+  firstPaymentTone,
 } from "@/components/wecal/first-payment-price";
 import {
   BILLING_TRIAL_DAYS,
@@ -286,7 +287,7 @@ export function BillingScreen({
               {target && offersTrial(target, state.trialUsed) ? (
                 <>
                   <p className="text-base">지금은 0원</p>
-                  <p className="text-sm font-semibold text-[#c5221f]">
+                  <p className={cn("text-sm font-semibold", firstPaymentTone.text)}>
                     첫결제 {formatWon(firstPaymentPrice(selected.price))}
                   </p>
                   <p className="text-xs text-[#5f6368]">
@@ -295,7 +296,7 @@ export function BillingScreen({
                 </>
               ) : !state.firstPaymentUsed && !target?.billingLastChargedAt ? (
                 <>
-                  <p className="text-base font-semibold text-[#c5221f]">
+                  <p className={cn("text-base font-semibold", firstPaymentTone.text)}>
                     {FIRST_PAYMENT_EVENT_LABEL} {formatWon(firstPaymentPrice(selected.price))}
                   </p>
                   <p className="text-xs text-[#5f6368]">
@@ -686,7 +687,7 @@ function CalendarBillingCard({
                     ) : (
                       <span className="mt-0.5 block font-normal">
                         <span className="text-[#80868b] line-through">{formatWon(plan.price)}</span>
-                        <span className="mt-0.5 block font-semibold text-[#c5221f]">
+                        <span className={cn("mt-0.5 block font-semibold", firstPaymentTone.text)}>
                           {formatWon(firstPaymentPrice(plan.price))}
                           <span className="ml-1 font-normal">
                             · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
@@ -935,9 +936,11 @@ function DoneStep({
 function FirstPaymentEventBanner({ used }: { used: boolean }) {
   if (used) return null;
   return (
-    <div className="mb-5 rounded-2xl border-2 border-[#c5221f] bg-[#fce8e6] px-4 py-4">
-      <p className="text-xs font-bold tracking-wide text-[#c5221f]">{FIRST_PAYMENT_EVENT_LABEL}</p>
-      <h2 className="mt-1 text-2xl font-black tracking-tight text-[#c5221f]">
+    <div className={cn("mb-5 rounded-2xl px-4 py-4", firstPaymentTone.banner)}>
+      <p className={cn("text-xs font-semibold tracking-wide", firstPaymentTone.text)}>
+        {FIRST_PAYMENT_EVENT_LABEL}
+      </p>
+      <h2 className={cn("mt-1 text-2xl font-semibold tracking-tight", firstPaymentTone.text)}>
         첫 결제 {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
       </h2>
       <p className="mt-2 text-sm leading-6 text-[#3c4043]">
@@ -949,10 +952,10 @@ function FirstPaymentEventBanner({ used }: { used: boolean }) {
           <li key={plan.id} className="flex flex-wrap items-baseline gap-x-2">
             <span>{plan.name}</span>
             <span className="text-[#80868b] line-through">{formatWon(plan.price)}</span>
-            <span className="text-[#c5221f]">
+            <span className={firstPaymentTone.text}>
               {formatWon(firstPaymentPrice(plan.price))}
             </span>
-            <span className="text-xs font-semibold text-[#c5221f]">
+            <span className={cn("text-xs font-medium", firstPaymentTone.text)}>
               {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
             </span>
           </li>

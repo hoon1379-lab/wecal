@@ -6,6 +6,12 @@ import {
 } from "@/lib/billing-plans";
 import { cn } from "@/lib/utils";
 
+export const firstPaymentTone = {
+  text: "text-[#7a5420]",
+  badge: "bg-[#f3ead8] text-[#7a5420]",
+  banner: "border border-[#e6d3b0] bg-[#fffaf2]",
+};
+
 export function FirstPaymentPrice({
   listPrice,
   compact = false,
@@ -20,7 +26,8 @@ export function FirstPaymentPrice({
     <div className={cn("mt-2", compact && "mt-1")}>
       <p
         className={cn(
-          "inline-flex rounded-full bg-[#c5221f] px-2 py-0.5 font-semibold tracking-wide text-white",
+          "inline-flex rounded-full px-2 py-0.5 font-semibold tracking-wide",
+          firstPaymentTone.badge,
           compact ? "text-[10px]" : "text-[11px]",
         )}
       >
@@ -30,7 +37,8 @@ export function FirstPaymentPrice({
         <span className="text-sm text-[#80868b] line-through">{formatWon(listPrice)}</span>
         <span
           className={cn(
-            "leading-none font-black tracking-tight text-[#c5221f]",
+            "leading-none font-bold tracking-tight",
+            firstPaymentTone.text,
             compact ? "text-[22px]" : "text-[28px]",
           )}
         >
@@ -38,7 +46,7 @@ export function FirstPaymentPrice({
         </span>
         <span className="mb-0.5 text-xs text-[#5f6368]">첫결제</span>
       </p>
-      <p className={cn("font-semibold text-[#c5221f]", compact ? "mt-0.5 text-[11px]" : "mt-1 text-sm")}>
+      <p className={cn("font-medium", firstPaymentTone.text, compact ? "mt-0.5 text-[11px]" : "mt-1 text-sm")}>
         {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
       </p>
       {showNextMonth ? (
