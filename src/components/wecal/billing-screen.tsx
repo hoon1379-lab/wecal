@@ -17,8 +17,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   BILLING_PLANS,
-  FIRST_PAYMENT_DISCOUNT_WON,
   FIRST_PAYMENT_EVENT_LABEL,
+  FIRST_PAYMENT_PRICE_WON,
   FREE_PLAN,
   PLAN_COMPARE_ROWS,
   billableMemberCount,
@@ -291,7 +291,7 @@ export function BillingScreen({
                     첫결제 {formatWon(firstPaymentPrice(selected.price))}
                   </p>
                   <p className="text-xs text-[#5f6368]">
-                    기존 {formatWon(selected.price)} · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+                    첫 달만 · 다음 달부터 {formatWon(selected.price)}
                   </p>
                 </>
               ) : !state.firstPaymentUsed && !target?.billingLastChargedAt ? (
@@ -300,7 +300,7 @@ export function BillingScreen({
                     {FIRST_PAYMENT_EVENT_LABEL} {formatWon(firstPaymentPrice(selected.price))}
                   </p>
                   <p className="text-xs text-[#5f6368]">
-                    기존 {formatWon(selected.price)} · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+                    첫 달만 · 다음 달부터 {formatWon(selected.price)}
                   </p>
                 </>
               ) : (
@@ -690,7 +690,7 @@ function CalendarBillingCard({
                         <span className={cn("mt-0.5 block font-semibold", firstPaymentTone.text)}>
                           {formatWon(firstPaymentPrice(plan.price))}
                           <span className="ml-1 font-normal">
-                            · {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+                            · 첫 달만
                           </span>
                         </span>
                       </span>
@@ -761,7 +761,7 @@ function ReviewStep({
           ? `${plan.name}을 「${calendar.name}」에서 ${BILLING_TRIAL_DAYS}일 동안 먼저 씁니다. 무료 체험은 계정당 1회, 캘린더 ${TRIAL_CALENDAR_LIMIT}개입니다. 소모임 콕콕권·방장 콕콕권·회장 콕콕권도 고른 이 캘린더에만 적용됩니다. 지금은 결제되지 않고, 카드를 미리 등록합니다. 11일차에 진행 여부를 결정하고, 결제하지 않으면 권한이 회수됩니다.`
           : `${plan.name}은 「${calendar.name}」에만 적용됩니다. 소모임 콕콕권, 방장 콕콕권, 회장 콕콕권은 선택한 그 캘린더에서만 쓸 수 있습니다. ${
               firstPayment
-                ? `${FIRST_PAYMENT_EVENT_LABEL}로 기존 ${formatWon(plan.price)}에서 ${formatWon(FIRST_PAYMENT_DISCOUNT_WON)}을 깎아 ${formatWon(firstPaymentPrice(plan.price))}이 결제됩니다. 다음 달부터는 ${formatWon(plan.price)}입니다.`
+                ? `${FIRST_PAYMENT_EVENT_LABEL}로 첫 달은 ${formatWon(FIRST_PAYMENT_PRICE_WON)}이 결제됩니다. 다음 달부터는 ${formatWon(plan.price)}입니다.`
                 : `등록 카드로 ${formatWon(plan.price)}이 결제됩니다.`
             } 무료 체험은 계정당 1회·캘린더 ${TRIAL_CALENDAR_LIMIT}개라서 이미 쓴 계정은 바로 청구됩니다.`}
         {plan.id === "seat4" ? " 14명부터는 방장 콕콕권이 필요합니다." : ""}
@@ -813,8 +813,8 @@ function ReviewStep({
               <>
                 <Row label="이벤트" value={FIRST_PAYMENT_EVENT_LABEL} />
                 <Row label="기존 가격" value={formatWon(plan.price)} />
-                <Row label="할인 금액" value={`${formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인`} />
-                <Row label="첫결제" value={formatWon(firstPaymentPrice(plan.price))} />
+                <Row label="첫 달" value={formatWon(firstPaymentPrice(plan.price))} />
+                <Row label="다음 달부터" value={`${formatWon(plan.price)} / 월`} />
                 <Row label="다음 달부터" value={`${formatWon(plan.price)} / 월`} />
               </>
             ) : (
@@ -941,11 +941,10 @@ function FirstPaymentEventBanner({ used }: { used: boolean }) {
         {FIRST_PAYMENT_EVENT_LABEL}
       </p>
       <h2 className={cn("mt-1 text-2xl font-semibold tracking-tight", firstPaymentTone.text)}>
-        첫 결제 {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+        첫 달 {formatWon(FIRST_PAYMENT_PRICE_WON)}
       </h2>
       <p className="mt-2 text-sm leading-6 text-[#3c4043]">
-        계정당 첫 결제에만 적용됩니다. 기존 가격에서 {formatWon(FIRST_PAYMENT_DISCOUNT_WON)}을 깎고,
-        다음 달부터는 월 요금 그대로입니다.
+        첫 이용 계정의 첫 유료 이용월에만 적용됩니다. 다음 달부터는 각 이용권의 정상 월 요금입니다.
       </p>
       <ul className="mt-3 space-y-1 text-sm font-medium text-[#202124]">
         {BILLING_PLANS.map((plan) => (
@@ -956,7 +955,7 @@ function FirstPaymentEventBanner({ used }: { used: boolean }) {
               {formatWon(firstPaymentPrice(plan.price))}
             </span>
             <span className={cn("text-xs font-medium", firstPaymentTone.text)}>
-              {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+              첫 달만
             </span>
           </li>
         ))}

@@ -1,6 +1,6 @@
 import {
-  FIRST_PAYMENT_DISCOUNT_WON,
   FIRST_PAYMENT_EVENT_LABEL,
+  FIRST_PAYMENT_PRICE_WON,
   firstPaymentPrice,
   formatWon,
 } from "@/lib/billing-plans";
@@ -47,7 +47,7 @@ export function FirstPaymentPrice({
         <span className="mb-0.5 text-xs text-[#5f6368]">첫결제</span>
       </p>
       <p className={cn("font-medium", firstPaymentTone.text, compact ? "mt-0.5 text-[11px]" : "mt-1 text-sm")}>
-        {formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인
+        첫 달만 {formatWon(FIRST_PAYMENT_PRICE_WON)}
       </p>
       {showNextMonth ? (
         <p className={cn("text-[#5f6368]", compact ? "text-[11px]" : "mt-0.5 text-xs")}>
@@ -59,5 +59,5 @@ export function FirstPaymentPrice({
 }
 
 export function firstPaymentSummary(listPrice: number) {
-  return `${formatWon(listPrice)} → ${formatWon(firstPaymentPrice(listPrice))} · ${formatWon(FIRST_PAYMENT_DISCOUNT_WON)} 할인`;
+  return `${formatWon(listPrice)} → 첫 달 ${formatWon(firstPaymentPrice(listPrice))}`;
 }

@@ -84,12 +84,12 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
   },
 ];
 
-/** 계정당 첫 결제(실제로 돈이 나가는 첫 청구)에만 적용. 다음 달부터는 기존 월 요금. */
-export const FIRST_PAYMENT_DISCOUNT_WON = 1900;
+/** 계정당 첫 유료 이용월(실제로 돈이 나가는 첫 청구)에만 적용. 다음 달부터는 기존 월 요금. */
+export const FIRST_PAYMENT_PRICE_WON = 990;
 export const FIRST_PAYMENT_EVENT_LABEL = "첫결제 이벤트";
 
 export function firstPaymentPrice(listPrice: number) {
-  return Math.max(0, listPrice - FIRST_PAYMENT_DISCOUNT_WON);
+  return Math.min(listPrice, FIRST_PAYMENT_PRICE_WON);
 }
 
 export function chargeAmountForPlan(listPrice: number, firstPayment: boolean) {
