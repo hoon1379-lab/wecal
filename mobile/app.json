@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "WeCal",
+    "slug": "wecal",
+    "version": "1.0.0",
+    "scheme": "wecal",
+    "orientation": "portrait",
+    "icon": "../public/wecal-icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#ffffff",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.hoon1379lab.wecal",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.INTERNET"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#087CF0",
+        "foregroundImage": "../public/wecal-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
