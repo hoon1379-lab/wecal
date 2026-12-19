@@ -18,6 +18,9 @@ Android 앱은 [`mobile/`](./mobile/)에 있습니다. Expo로 실행하고 설�
 Google Play용 AAB를 만드는 방법은 [`mobile/README.md`](./mobile/README.md)를
 참고하세요.
 
+Windows와 macOS 프로그램은 [`desktop/`](./desktop/)에 있습니다. 설치 파일과
+자동 빌드 방법은 [`desktop/README.md`](./desktop/README.md)를 참고하세요.
+
 `npm run dev`를 중복 실행해도 포트 충돌 오류를 내지 않습니다. WeCal이 이미
 43123 포트에서 실행 중이면 현재 주소를 안내하고 종료합니다. 다른 프로그램이
 43123 포트를 사용 중이면 43124부터 빈 포트를 찾아 실행합니다. 직접 포트를
