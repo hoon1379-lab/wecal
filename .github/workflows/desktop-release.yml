@@ -1,6 +1,9 @@
 name: Build desktop installers
 
 on:
+  push:
+    tags:
+      - "desktop-v*"
   workflow_dispatch:
     inputs:
       release_tag:
@@ -48,8 +51,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: desktop
-          tagName: ${{ inputs.release_tag }}
-          releaseName: WeCal Desktop ${{ inputs.release_tag }}
+          tagName: ${{ inputs.release_tag || github.ref_name }}
+          releaseName: WeCal Desktop ${{ inputs.release_tag || github.ref_name }}
           releaseBody: Windows 및 macOS 설치 파일입니다.
           releaseDraft: true
           prerelease: false
