@@ -42,6 +42,7 @@ function InviteGuestLayout({
       <SiteHeader
         ctaHref={signedIn ? "/app" : "#join"}
         ctaLabel={signedIn ? "내 캘린더" : "멤버로 들어오기"}
+        showLogin={false}
       />
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <InvitePreviewBoard preview={preview} blocked={Boolean(joinError || preview.joinBlocked)} />

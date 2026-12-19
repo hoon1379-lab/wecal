@@ -11,14 +11,16 @@ export const dynamic = "force-dynamic";
 export default async function AppPage({
   searchParams,
 }: {
-  searchParams: Promise<{ calendar?: string }>;
+  searchParams: Promise<{ calendar?: string; mode?: string }>;
 }) {
-  const { calendar } = await searchParams;
+  const { calendar, mode } = await searchParams;
   if (!isSupabaseConfigured()) {
     return <WecalApp initial={await getAppState()} initialCalendarId={calendar} />;
   }
   const token = await readSessionToken();
   const account = token ? await findAccountByToken(token) : null;
-  if (!account) return <SignupScreen returnTo={APP_PATH} />;
+  if (!account) {
+    return <SignupScreen returnTo={APP_PATH} initialMode={mode === "login" ? "login" : "pick"} />;
+  }
   return <WecalApp initial={await getAppState()} initialCalendarId={calendar} />;
 }

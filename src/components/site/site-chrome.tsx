@@ -13,9 +13,11 @@ const NAV = [
 export function SiteHeader({
   ctaHref = APP_PATH,
   ctaLabel = "캘린더 열기",
+  showLogin = true,
 }: {
   ctaHref?: string;
   ctaLabel?: string;
+  showLogin?: boolean;
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-white/60 bg-white/85 backdrop-blur">
@@ -34,6 +36,14 @@ export function SiteHeader({
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          {showLogin ? (
+            <Link
+              href={`${APP_PATH}?mode=login`}
+              className="rounded-full border border-[#1677FF] px-4 py-2 text-sm font-semibold text-[#1677FF] hover:bg-[#E8F1FF]"
+            >
+              로그인
+            </Link>
+          ) : null}
           <Link
             href={ctaHref}
             className="rounded-full bg-[#1677FF] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#1366d8]"

@@ -19,14 +19,16 @@ export function SignupScreen({
   embedded,
   calendarName,
   joinBlocked,
+  initialMode = "pick",
 }: {
   returnTo?: string;
   embedded?: boolean;
   calendarName?: string;
   joinBlocked?: string;
+  initialMode?: "pick" | "login";
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("pick");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
