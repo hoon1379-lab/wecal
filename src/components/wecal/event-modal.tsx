@@ -150,6 +150,7 @@ export function EventModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const calendarBlockRef = useRef<HTMLDivElement>(null);
+  const recurrenceBlockRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -210,6 +211,24 @@ export function EventModal({
     setDates((prev) =>
       prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key].sort(),
     );
+  }
+
+  function selectSolarRecurrence(value: SolarFrequency) {
+    setSolarRecurrence(value);
+    if (value !== "NONE") setLunarRecur(false);
+    if (value === "WEEKLY") {
+      setWeekdays(
+        [...new Set(dates.map((key) => weekdayIndex(key)))].sort((a, b) => a - b),
+      );
+    }
+    if (value === "MONTHLY") {
+      setMonthDays(
+        [...new Set(dates.map((key) => parseDateKey(key).day))].sort((a, b) => a - b),
+      );
+    }
+    if (value === "FIVE" || value === "TEN") {
+      setSchemeNumber((current) => clampDaySchemeNumber(value, current));
+    }
   }
 
   function showMonth(year: number, month: number) {
@@ -493,6 +512,57 @@ export function EventModal({
             </div>
           </div>
 
+          <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-2">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-blue-950">반복</p>
+                <p className="text-[11px] text-blue-800">반복 주기를 바로 선택하세요.</p>
+              </div>
+              <button
+                type="button"
+                className="shrink-0 text-[11px] font-medium text-blue-700 underline underline-offset-2"
+                onClick={() =>
+                  recurrenceBlockRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  })
+                }
+              >
+                세부 설정
+              </button>
+            </div>
+            <div className="mt-1.5 grid grid-cols-4 gap-1">
+              {(
+                [
+                  ["NONE", "없음"],
+                  ["WEEKLY", "매주"],
+                  ["MONTHLY", "매월"],
+                  ["YEARLY", "매년"],
+                ] as const
+              ).map(([value, label]) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="xs"
+                  variant={solarRecurrence === value ? "default" : "outline"}
+                  onClick={() => selectSolarRecurrence(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            {solarRecurrence !== "NONE" ? (
+              <p className="mt-1.5 text-[11px] text-blue-800">
+                {formatSolarRecurrenceNote(solarRecurrence, recurrenceCount, {
+                  weekdays,
+                  monthDays,
+                  daySchemeNumber: schemeNumber,
+                })}{" "}
+                · 총 {solarExpanded.length}건 생성 예정
+              </p>
+            ) : null}
+          </div>
+
           {!allDay ? (
             <div className="flex gap-2">
               <div className="flex-1">
@@ -718,7 +788,7 @@ export function EventModal({
             </div>
           </div>
 
-          <div className="rounded-lg border p-2">
+          <div ref={recurrenceBlockRef} className="scroll-mt-2 rounded-lg border p-2">
             <p className="text-xs font-medium">양력 반복</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {(
@@ -736,27 +806,7 @@ export function EventModal({
                   type="button"
                   size="xs"
                   variant={solarRecurrence === value ? "default" : "outline"}
-                  onClick={() => {
-                    setSolarRecurrence(value);
-                    if (value !== "NONE") setLunarRecur(false);
-                    if (value === "WEEKLY") {
-                      setWeekdays(
-                        [...new Set(dates.map((key) => weekdayIndex(key)))].sort(
-                          (a, b) => a - b,
-                        ),
-                      );
-                    }
-                    if (value === "MONTHLY") {
-                      setMonthDays(
-                        [...new Set(dates.map((key) => parseDateKey(key).day))].sort(
-                          (a, b) => a - b,
-                        ),
-                      );
-                    }
-                    if (value === "FIVE" || value === "TEN") {
-                      setSchemeNumber((current) => clampDaySchemeNumber(value, current));
-                    }
-                  }}
+                  onClick={() => selectSolarRecurrence(value)}
                 >
                   {label}
                 </Button>
