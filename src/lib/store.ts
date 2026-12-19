@@ -1,5 +1,5 @@
 import { billingGate, paidFeatureDenied } from "./billing-plans";
-import { EXISTING_ACCOUNT_MESSAGE, hashBillingKey, isDuplicateIdentity, maskEmail, normalizePersonName } from "./identity";
+import { EXISTING_ACCOUNT_MESSAGE, hashBillingKey, isDuplicateIdentity } from "./identity";
 import type { BillingCheckoutRecord, CalendarBillingSecret } from "./billing-records";
 import { applyCalendarRoleChange } from "./member-roles";
 import { applyRsvp, bulkCreate, displayTitle, nid, scopedSeriesEvents } from "./events";
@@ -486,23 +486,9 @@ const globalForMemory = globalThis as typeof globalThis & {
         token: string;
         trialUsedAt?: string;
         firstPaidAt?: string;
-        emailVerifiedAt?: string;
       }
     >;
     trialClaims: Record<string, string>;
-    otps: Record<
-      string,
-      {
-        id: string;
-        email: string;
-        purpose: "signup" | "reset_password";
-        codeHash: string;
-        attempts: number;
-        expiresAt: string;
-        sentAt: string;
-        consumedAt?: string;
-      }
-    >;
   };
 };
 const box = (globalForMemory.__wecalMemory ??= { current: seed() });
@@ -516,32 +502,9 @@ const metaBox = (globalForMemory.__wecalMeta ??= {
   push: {},
   emails: {},
   trialClaims: {},
-  otps: {},
 });
 metaBox.emails ??= {};
 metaBox.trialClaims ??= {};
-metaBox.otps ??= {};
-
-function otpKey(email: string, purpose: "signup" | "reset_password") {
-  return `${purpose}:${email}`;
-}
-
-export function getEmailOtp(email: string, purpose: "signup" | "reset_password") {
-  return metaBox.otps[otpKey(email, purpose)] ?? null;
-}
-
-export function putEmailOtp(row: {
-  id: string;
-  email: string;
-  purpose: "signup" | "reset_password";
-  codeHash: string;
-  attempts: number;
-  expiresAt: string;
-  sentAt: string;
-  consumedAt?: string;
-}) {
-  metaBox.otps[otpKey(row.email, row.purpose)] = row;
-}
 
 function departureKey(calendarId: string, memberId: string) {
   return `${calendarId}:${memberId}`;
@@ -1350,7 +1313,6 @@ export function signUpWithEmail(input: {
     birthDate: input.birthDate,
     passwordHash: input.passwordHash,
     token,
-    emailVerifiedAt: new Date().toISOString(),
   };
   box.current = {
     ...box.current,
@@ -1389,25 +1351,6 @@ export function emailIdentities() {
     phone: item.phone,
     birthDate: item.birthDate,
   }));
-}
-
-export function findEmailByProfile(input: { name: string; birthDate: string; phone: string }) {
-  const row = Object.entries(metaBox.emails).find(([, item]) => {
-    return (
-      normalizePersonName(item.name) === normalizePersonName(input.name) &&
-      item.birthDate === input.birthDate &&
-      item.phone === input.phone
-    );
-  });
-  if (!row) return null;
-  return { email: row[0], name: row[1].name, maskedEmail: maskEmail(row[0]) };
-}
-
-export function resetEmailPassword(email: string, passwordHash: string) {
-  const row = metaBox.emails[email];
-  if (!row) return { error: "가입된 이메일이 아닙니다." };
-  row.passwordHash = passwordHash;
-  return { ok: true as const };
 }
 
 export function hasUsedTrial(memberId: string) {

@@ -5,9 +5,6 @@ const SESSION_COOKIE = "wecal_session";
 const PUBLIC_API_PREFIXES = [
   "/api/v1/auth/login",
   "/api/v1/auth/signup",
-  "/api/v1/auth/email",
-  "/api/v1/auth/find-id",
-  "/api/v1/auth/password",
   "/api/v1/auth/kakao/start",
   "/api/v1/auth/kakao/callback",
   "/api/v1/auth/logout",
